@@ -48,6 +48,16 @@ export type ApplySyncResult =
 
 const ROW_HEIGHT = 32;
 const TABLE_HEADER_FALLBACK = 34;
+const TABLE_FILTER_FALLBACK = 34;
+const EMPTY_FILTER = '__empty__';
+type ColumnFilterKey =
+  | 'ecu'
+  | 'did'
+  | 'parameterKey'
+  | 'rawValue'
+  | 'hex'
+  | 'rawFrame'
+  | 'computed';
 const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
 const CURVES_KEY_PREFIX = 'ev-data-viewer.curves.v1.';
 const UNIT_KEY_PREFIX = 'ev-data-viewer.unit.v1.';
@@ -121,6 +131,16 @@ export class SeriesView {
   private filterTimer: number | null = null;
   private lastPlayingState: boolean | null = null;
   private chartDataTimer: number | null = null;
+  private readonly columnFilters: Record<ColumnFilterKey, string> = {
+    ecu: '',
+    did: '',
+    parameterKey: '',
+    rawValue: '',
+    hex: '',
+    rawFrame: '',
+    computed: '',
+  };
+  private readonly filterSelects = new Map<ColumnFilterKey, HTMLSelectElement>();
   private readonly formulas = new Map<string, string>();
   private readonly formulaSaveTimers = new Map<string, number>();
   private readonly units = new Map<string, string>();
@@ -147,13 +167,12 @@ export class SeriesView {
   private readonly syncHintEl: HTMLElement;
   private readonly syncControls: Array<HTMLButtonElement | HTMLInputElement>;
   private readonly anchorBtn: HTMLButtonElement;
-  private readonly paramFilter: HTMLSelectElement;
-  private readonly searchInput: HTMLInputElement;
   private readonly tableCountEl: HTMLElement;
   private readonly tableScroll: HTMLElement;
   private readonly tableSpacer: HTMLElement;
   private readonly tableRows: HTMLElement;
   private readonly tableHeader: HTMLElement;
+  private readonly tableFilterRow: HTMLElement;
   private readonly formulaHeaderEl: HTMLElement;
   private readonly formulaTooltipEl: HTMLElement;
 
@@ -252,14 +271,7 @@ export class SeriesView {
       </section>
       <section class="panel table-panel">
         <div class="panel-head table-head">
-          <div class="filters">
-            <label class="filter-field">Paramètre
-              <select data-filter-param><option value="">Tous</option></select>
-            </label>
-            <label class="filter-field">Recherche
-              <input type="search" data-filter-search placeholder="nom, DID, trame…" />
-            </label>
-          </div>
+          <h3>Mesures</h3>
           <div class="table-count" data-table-count></div>
         </div>
         <div class="table-scroll" data-table-scroll>
@@ -269,6 +281,18 @@ export class SeriesView {
             <div class="formula-header" data-formula-help>Formule</div>
             <div>Valeur calculée</div>
             <div>Unité</div>
+          </div>
+          <div class="table-row table-filter-row" data-table-filter>
+            <div></div><div></div><div></div>
+            <div><select class="col-filter" data-column-filter="ecu" title="Filtrer par ECU"><option value="">Tous</option></select></div>
+            <div><select class="col-filter" data-column-filter="did" title="Filtrer par DID"><option value="">Tous</option></select></div>
+            <div><select class="col-filter" data-column-filter="parameterKey" title="Filtrer par paramètre"><option value="">Tous</option></select></div>
+            <div><select class="col-filter" data-column-filter="rawValue" title="Filtrer par valeur brute"><option value="">Tous</option></select></div>
+            <div><select class="col-filter" data-column-filter="hex" title="Filtrer par valeur hexadécimale"><option value="">Tous</option></select></div>
+            <div><select class="col-filter" data-column-filter="rawFrame" title="Filtrer par trame brute"><option value="">Tous</option></select></div>
+            <div></div>
+            <div><select class="col-filter" data-column-filter="computed" title="Filtrer par valeur calculée"><option value="">Tous</option></select></div>
+            <div></div>
           </div>
           <div class="table-spacer" data-table-spacer>
             <div class="table-rows" data-table-rows></div>
@@ -298,13 +322,16 @@ export class SeriesView {
     this.offsetInput = query(container, '[data-offset-input]');
     this.syncHintEl = query(container, '[data-sync-hint]');
     this.anchorBtn = query(container, '[data-action="anchor"]');
-    this.paramFilter = query(container, '[data-filter-param]');
-    this.searchInput = query(container, '[data-filter-search]');
     this.tableCountEl = query(container, '[data-table-count]');
     this.tableScroll = query(container, '[data-table-scroll]');
     this.tableSpacer = query(container, '[data-table-spacer]');
     this.tableRows = query(container, '[data-table-rows]');
     this.tableHeader = query(container, '[data-table-header]');
+    this.tableFilterRow = query(container, '[data-table-filter]');
+    for (const select of container.querySelectorAll<HTMLSelectElement>('[data-column-filter]')) {
+      const key = select.dataset.columnFilter as ColumnFilterKey | undefined;
+      if (key) this.filterSelects.set(key, select);
+    }
     this.formulaHeaderEl = query(container, '[data-formula-help]');
     this.formulaTooltipEl = query(container, '[data-formula-tooltip]');
 
@@ -434,13 +461,12 @@ export class SeriesView {
         this.offsetInput.blur();
       }
     });
-    this.paramFilter.addEventListener('change', () => this.updateFilters());
-    this.searchInput.addEventListener('input', () => {
-      if (this.filterTimer != null) window.clearTimeout(this.filterTimer);
-      this.filterTimer = window.setTimeout(() => {
-        this.filterTimer = null;
-        this.updateFilters();
-      }, 100);
+    this.tableFilterRow.addEventListener('change', (event) => {
+      const target = event.target as HTMLSelectElement;
+      const key = target.dataset.columnFilter as ColumnFilterKey | undefined;
+      if (!key || !(key in this.columnFilters)) return;
+      this.columnFilters[key] = target.value;
+      this.updateFilters();
     });
     this.tableScroll.addEventListener('scroll', () => {
       this.hideFormulaTooltip();
@@ -525,6 +551,10 @@ export class SeriesView {
       window.clearTimeout(this.chartDataTimer);
       this.chartDataTimer = null;
     }
+    if (this.filterTimer != null) {
+      window.clearTimeout(this.filterTimer);
+      this.filterTimer = null;
+    }
     this.formulas.clear();
     this.units.clear();
     for (const parameter of series.parameters) {
@@ -546,8 +576,11 @@ export class SeriesView {
         this.calcKeys.add(parameter.key);
       }
     }
+    for (const key of Object.keys(this.columnFilters) as ColumnFilterKey[]) {
+      this.columnFilters[key] = '';
+    }
     this.buildChips();
-    this.buildParamFilter();
+    this.buildFilterOptions();
     this.applyChartData();
     this.updateStats();
     this.renderWarnings(series.warnings);
@@ -991,17 +1024,122 @@ export class SeriesView {
     this.chart.setVisibleCurves(this.rawKeys, this.calcKeys);
   }
 
-  private buildParamFilter(): void {
+  private fillFilterSelect(
+    key: ColumnFilterKey,
+    entries: Array<[string, string]>,
+  ): void {
+    const select = this.filterSelects.get(key);
+    if (!select) return;
+    select.innerHTML = '';
+    const all = document.createElement('option');
+    all.value = '';
+    all.textContent = 'Tous';
+    select.appendChild(all);
+    for (const [value, label] of entries) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      select.appendChild(option);
+    }
+    const previous = this.columnFilters[key];
+    select.value = entries.some(([value]) => value === previous) ? previous : '';
+    this.columnFilters[key] = select.value;
+    select.title = entries.length > 0 ? `${entries.length} valeur(s)` : 'Tous';
+  }
+
+  private buildFilterOptions(): void {
     const series = this.series;
     if (!series) return;
-    this.paramFilter.innerHTML = '<option value="">Tous les paramètres</option>';
-    for (const parameter of series.parameters) {
-      const option = document.createElement('option');
-      option.value = parameter.key;
-      option.textContent = `${parameter.name} (${parameter.ecu}/${parameter.did})`;
-      this.paramFilter.appendChild(option);
+    const rows = series.rows;
+    const sortedUnique = (values: string[]): string[] =>
+      [...new Set(values)].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true, sensitivity: 'base' }));
+
+    this.fillFilterSelect(
+      'ecu',
+      sortedUnique(rows.map((row) => row.ecu))
+        .filter((value) => value !== '')
+        .map((value) => [value, value]),
+    );
+    this.fillFilterSelect(
+      'did',
+      sortedUnique(rows.map((row) => row.did))
+        .filter((value) => value !== '')
+        .map((value) => [value, value]),
+    );
+    this.fillFilterSelect(
+      'parameterKey',
+      series.parameters.map((parameter) => [
+        parameter.key,
+        `${parameter.name} (${parameter.ecu}/${parameter.did})`,
+      ]),
+    );
+
+    const rawValues = [...new Set(rows.map((row) => row.rawValue))];
+    rawValues.sort((a, b) => {
+      if (a === '') return 1;
+      if (b === '') return -1;
+      const na = Number(a);
+      const nb = Number(b);
+      if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+      return a.localeCompare(b, 'fr', { numeric: true });
+    });
+    this.fillFilterSelect(
+      'rawValue',
+      rawValues.map((value) => [value === '' ? EMPTY_FILTER : value, value === '' ? '—' : value]),
+    );
+
+    const compareHex = (a: string, b: string): number => {
+      if (a === '') return 1;
+      if (b === '') return -1;
+      try {
+        const ba = BigInt(`0x${a.slice(2)}`);
+        const bb = BigInt(`0x${b.slice(2)}`);
+        return ba < bb ? -1 : ba > bb ? 1 : 0;
+      } catch {
+        return a.localeCompare(b, 'fr', { numeric: true });
+      }
+    };
+    const hexValues = [...new Set(rows.map((row) => decimalToHex(row.rawValue)))].sort(compareHex);
+    this.fillFilterSelect(
+      'hex',
+      hexValues.map((value) => [value === '' ? EMPTY_FILTER : value, value === '' ? '—' : value]),
+    );
+
+    const frames = sortedUnique(rows.map((row) => row.rawFrame));
+    this.fillFilterSelect(
+      'rawFrame',
+      frames.map((value) => [value === '' ? EMPTY_FILTER : value, value === '' ? '—' : value]),
+    );
+
+    this.rebuildComputedFilterOptions();
+  }
+
+  private rebuildComputedFilterOptions(): void {
+    const series = this.series;
+    const select = this.filterSelects.get('computed');
+    if (!series || !select) return;
+    const hasAnyFormula = series.parameters.some(
+      (parameter) => (this.formulas.get(parameter.key) ?? '').trim() !== '',
+    );
+    if (!hasAnyFormula) {
+      this.fillFilterSelect('computed', []);
+      return;
     }
-    this.paramFilter.value = '';
+    const values = new Map<string, string>();
+    for (const row of series.rows) {
+      const text = this.computeCell(this.formulas.get(row.parameterKey) ?? '', row).text;
+      const value = text === '' ? EMPTY_FILTER : text;
+      if (!values.has(value)) values.set(value, text === '' ? '—' : text);
+    }
+    const entries = [...values.entries()].sort((a, b) => {
+      if (a[0] === EMPTY_FILTER) return 1;
+      if (b[0] === EMPTY_FILTER) return -1;
+      const na = Number(a[0].replace(',', '.'));
+      const nb = Number(b[0].replace(',', '.'));
+      if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+      return a[1].localeCompare(b[1], 'fr', { numeric: true });
+    });
+    this.fillFilterSelect('computed', entries);
   }
 
   private updateStats(): void {
@@ -1225,17 +1363,28 @@ export class SeriesView {
   private updateFilters(): void {
     const series = this.series;
     if (!series) return;
-    const parameterKey = this.paramFilter.value;
-    const needle = this.searchInput.value.trim().toLowerCase();
+    const filters = this.columnFilters;
     this.filteredRows = series.rows.filter((row) => {
-      if (parameterKey && row.parameterKey !== parameterKey) return false;
-      if (needle) {
+      if (filters.ecu && row.ecu !== filters.ecu) return false;
+      if (filters.did && row.did !== filters.did) return false;
+      if (filters.parameterKey && row.parameterKey !== filters.parameterKey) return false;
+      if (filters.rawValue) {
+        const value = row.rawValue === '' ? EMPTY_FILTER : row.rawValue;
+        if (value !== filters.rawValue) return false;
+      }
+      if (filters.hex) {
         const hex = decimalToHex(row.rawValue);
-        const haystack = (
-          `${row.ecu} ${row.did} 0x${row.ecu} 0x${row.did} ${row.parameterName} ` +
-          `${row.rawValue} ${hex} ${hex.slice(2)} ${row.rawFrame}`
-        ).toLowerCase();
-        if (!haystack.includes(needle)) return false;
+        const value = hex === '' ? EMPTY_FILTER : hex;
+        if (value !== filters.hex) return false;
+      }
+      if (filters.rawFrame) {
+        const value = row.rawFrame === '' ? EMPTY_FILTER : row.rawFrame;
+        if (value !== filters.rawFrame) return false;
+      }
+      if (filters.computed) {
+        const text = this.computeCell(this.formulas.get(row.parameterKey) ?? '', row).text;
+        const value = text === '' ? EMPTY_FILTER : text;
+        if (value !== filters.computed) return false;
       }
       return true;
     });
@@ -1304,6 +1453,13 @@ export class SeriesView {
         this.applyChartData();
       }, 150);
     }
+    if (this.filterTimer != null) window.clearTimeout(this.filterTimer);
+    this.filterTimer = window.setTimeout(() => {
+      this.filterTimer = null;
+      const hadComputedFilter = this.columnFilters.computed !== '';
+      this.rebuildComputedFilterOptions();
+      if (hadComputedFilter || this.columnFilters.computed !== '') this.updateFilters();
+    }, 200);
     this.scheduleFormulaSave(parameterKey, formula);
   }
 
@@ -1408,7 +1564,7 @@ export class SeriesView {
         end: activeElement.selectionEnd,
       };
     }
-    const headerHeight = this.tableHeader.offsetHeight || TABLE_HEADER_FALLBACK;
+    const headerHeight = this.stickyHeaderHeight();
     const scrollTop = Math.max(0, this.tableScroll.scrollTop - headerHeight);
     const viewHeight = this.tableScroll.clientHeight || 380;
     const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - 4);
@@ -1465,8 +1621,15 @@ export class SeriesView {
     }
   }
 
+  private stickyHeaderHeight(): number {
+    return (
+      (this.tableHeader.offsetHeight || TABLE_HEADER_FALLBACK) +
+      (this.tableFilterRow.offsetHeight || TABLE_FILTER_FALLBACK)
+    );
+  }
+
   private scrollToRowPosition(position: number): void {
-    const headerHeight = this.tableHeader.offsetHeight || TABLE_HEADER_FALLBACK;
+    const headerHeight = this.stickyHeaderHeight();
     const rowTop = headerHeight + position * ROW_HEIGHT;
     const viewTop = this.tableScroll.scrollTop;
     const viewBottom = viewTop + this.tableScroll.clientHeight;
