@@ -50,7 +50,7 @@ export type ApplySyncResult =
 
 const ROW_HEIGHT = 32;
 const TABLE_HEADER_FALLBACK = 34;
-const TABLE_FILTER_FALLBACK = 34;
+const TABLE_FILTER_FALLBACK = 62;
 const EMPTY_FILTER = '__empty__';
 type ColumnFilterKey =
   | 'ecu'
@@ -133,14 +133,14 @@ export class SeriesView {
   private filterTimer: number | null = null;
   private lastPlayingState: boolean | null = null;
   private chartDataTimer: number | null = null;
-  private readonly columnFilters: Record<ColumnFilterKey, string> = {
-    ecu: '',
-    did: '',
-    parameterKey: '',
-    rawValue: '',
-    hex: '',
-    rawFrame: '',
-    computed: '',
+  private readonly columnFilters: Record<ColumnFilterKey, Set<string>> = {
+    ecu: new Set<string>(),
+    did: new Set<string>(),
+    parameterKey: new Set<string>(),
+    rawValue: new Set<string>(),
+    hex: new Set<string>(),
+    rawFrame: new Set<string>(),
+    computed: new Set<string>(),
   };
   private readonly filterSelects = new Map<ColumnFilterKey, HTMLSelectElement>();
   private readonly formulas = new Map<string, string>();
@@ -294,14 +294,14 @@ export class SeriesView {
           </div>
           <div class="table-row table-filter-row" data-table-filter>
             <div></div><div></div><div></div>
-            <div><select class="col-filter" data-column-filter="ecu" title="Filtrer par ECU"><option value="">Tous</option></select></div>
-            <div><select class="col-filter" data-column-filter="did" title="Filtrer par DID"><option value="">Tous</option></select></div>
-            <div><select class="col-filter" data-column-filter="parameterKey" title="Filtrer par paramètre"><option value="">Tous</option></select></div>
-            <div><select class="col-filter" data-column-filter="rawValue" title="Filtrer par valeur brute"><option value="">Tous</option></select></div>
-            <div><select class="col-filter" data-column-filter="hex" title="Filtrer par valeur hexadécimale"><option value="">Tous</option></select></div>
-            <div><select class="col-filter" data-column-filter="rawFrame" title="Filtrer par trame brute"><option value="">Tous</option></select></div>
+            <div><select class="col-filter" data-column-filter="ecu" multiple size="3" aria-label="Filtrer par ECU"></select></div>
+            <div><select class="col-filter" data-column-filter="did" multiple size="3" aria-label="Filtrer par DID"></select></div>
+            <div><select class="col-filter" data-column-filter="parameterKey" multiple size="3" aria-label="Filtrer par paramètre"></select></div>
+            <div><select class="col-filter" data-column-filter="rawValue" multiple size="3" aria-label="Filtrer par valeur brute"></select></div>
+            <div><select class="col-filter" data-column-filter="hex" multiple size="3" aria-label="Filtrer par valeur hexadécimale"></select></div>
+            <div><select class="col-filter" data-column-filter="rawFrame" multiple size="3" aria-label="Filtrer par trame brute"></select></div>
             <div></div>
-            <div><select class="col-filter" data-column-filter="computed" title="Filtrer par valeur calculée"><option value="">Tous</option></select></div>
+            <div><select class="col-filter" data-column-filter="computed" multiple size="3" aria-label="Filtrer par valeur calculée"></select></div>
             <div></div>
           </div>
           <div class="table-spacer" data-table-spacer>
@@ -495,7 +495,7 @@ export class SeriesView {
       const target = event.target as HTMLSelectElement;
       const key = target.dataset.columnFilter as ColumnFilterKey | undefined;
       if (!key || !(key in this.columnFilters)) return;
-      this.columnFilters[key] = target.value;
+      this.columnFilters[key] = new Set(Array.from(target.selectedOptions, (option) => option.value));
       this.updateFilters();
     });
     this.tableScroll.addEventListener('scroll', () => {
@@ -654,7 +654,7 @@ export class SeriesView {
       }
     }
     for (const key of Object.keys(this.columnFilters) as ColumnFilterKey[]) {
-      this.columnFilters[key] = '';
+      this.columnFilters[key].clear();
     }
     this.buildChips();
     this.buildFilterOptions();
@@ -1130,21 +1130,24 @@ export class SeriesView {
   ): void {
     const select = this.filterSelects.get(key);
     if (!select) return;
+    const previous = this.columnFilters[key];
+    const allowed = new Set(entries.map(([value]) => value));
+    for (const value of [...previous]) {
+      if (!allowed.has(value)) previous.delete(value);
+    }
     select.innerHTML = '';
-    const all = document.createElement('option');
-    all.value = '';
-    all.textContent = 'Tous';
-    select.appendChild(all);
     for (const [value, label] of entries) {
       const option = document.createElement('option');
       option.value = value;
       option.textContent = label;
+      option.selected = previous.has(value);
       select.appendChild(option);
     }
-    const previous = this.columnFilters[key];
-    select.value = entries.some(([value]) => value === previous) ? previous : '';
-    this.columnFilters[key] = select.value;
-    select.title = entries.length > 0 ? `${entries.length} valeur(s)` : 'Tous';
+    select.disabled = entries.length === 0;
+    select.title =
+      entries.length > 0
+        ? `${entries.length} valeur(s) — Ctrl+clic pour sélectionner plusieurs valeurs (aucune sélection = tout)`
+        : 'Aucune valeur';
   }
 
   private buildFilterOptions(): void {
@@ -1465,26 +1468,26 @@ export class SeriesView {
     if (!series) return;
     const filters = this.columnFilters;
     this.filteredRows = series.rows.filter((row) => {
-      if (filters.ecu && row.ecu !== filters.ecu) return false;
-      if (filters.did && row.did !== filters.did) return false;
-      if (filters.parameterKey && row.parameterKey !== filters.parameterKey) return false;
-      if (filters.rawValue) {
+      if (filters.ecu.size > 0 && !filters.ecu.has(row.ecu)) return false;
+      if (filters.did.size > 0 && !filters.did.has(row.did)) return false;
+      if (filters.parameterKey.size > 0 && !filters.parameterKey.has(row.parameterKey)) return false;
+      if (filters.rawValue.size > 0) {
         const value = row.rawValue === '' ? EMPTY_FILTER : row.rawValue;
-        if (value !== filters.rawValue) return false;
+        if (!filters.rawValue.has(value)) return false;
       }
-      if (filters.hex) {
+      if (filters.hex.size > 0) {
         const hex = decimalToHex(row.rawValue);
         const value = hex === '' ? EMPTY_FILTER : hex;
-        if (value !== filters.hex) return false;
+        if (!filters.hex.has(value)) return false;
       }
-      if (filters.rawFrame) {
+      if (filters.rawFrame.size > 0) {
         const value = row.rawFrame === '' ? EMPTY_FILTER : row.rawFrame;
-        if (value !== filters.rawFrame) return false;
+        if (!filters.rawFrame.has(value)) return false;
       }
-      if (filters.computed) {
+      if (filters.computed.size > 0) {
         const text = this.computeCell(this.formulas.get(row.parameterKey) ?? '', row).text;
         const value = text === '' ? EMPTY_FILTER : text;
-        if (value !== filters.computed) return false;
+        if (!filters.computed.has(value)) return false;
       }
       return true;
     });
@@ -1556,9 +1559,9 @@ export class SeriesView {
     if (this.filterTimer != null) window.clearTimeout(this.filterTimer);
     this.filterTimer = window.setTimeout(() => {
       this.filterTimer = null;
-      const hadComputedFilter = this.columnFilters.computed !== '';
+      const hadComputedFilter = this.columnFilters.computed.size > 0;
       this.rebuildComputedFilterOptions();
-      if (hadComputedFilter || this.columnFilters.computed !== '') this.updateFilters();
+      if (hadComputedFilter || this.columnFilters.computed.size > 0) this.updateFilters();
     }, 200);
     this.scheduleFormulaSave(parameterKey, formula);
   }
