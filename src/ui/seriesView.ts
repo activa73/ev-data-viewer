@@ -50,7 +50,6 @@ export type ApplySyncResult =
 
 const ROW_HEIGHT = 32;
 const TABLE_HEADER_FALLBACK = 34;
-const TABLE_FILTER_FALLBACK = 34;
 const EMPTY_FILTER = '__empty__';
 type ColumnFilterKey =
   | 'ecu'
@@ -60,6 +59,15 @@ type ColumnFilterKey =
   | 'hex'
   | 'rawFrame'
   | 'computed';
+const FILTER_TITLES: Record<ColumnFilterKey, string> = {
+  ecu: 'ECU',
+  did: 'DID',
+  parameterKey: 'Paramètre',
+  rawValue: 'Valeur brute',
+  hex: 'Hex',
+  rawFrame: 'Trame brute',
+  computed: 'Valeur calculée',
+};
 const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
 const CURVES_KEY_PREFIX = 'ev-data-viewer.curves.v1.';
 const UNIT_KEY_PREFIX = 'ev-data-viewer.unit.v1.';
@@ -133,16 +141,26 @@ export class SeriesView {
   private filterTimer: number | null = null;
   private lastPlayingState: boolean | null = null;
   private chartDataTimer: number | null = null;
-  private readonly columnFilters: Record<ColumnFilterKey, string> = {
-    ecu: '',
-    did: '',
-    parameterKey: '',
-    rawValue: '',
-    hex: '',
-    rawFrame: '',
-    computed: '',
+  private readonly columnFilters: Record<ColumnFilterKey, Set<string>> = {
+    ecu: new Set<string>(),
+    did: new Set<string>(),
+    parameterKey: new Set<string>(),
+    rawValue: new Set<string>(),
+    hex: new Set<string>(),
+    rawFrame: new Set<string>(),
+    computed: new Set<string>(),
   };
-  private readonly filterSelects = new Map<ColumnFilterKey, HTMLSelectElement>();
+  private readonly filterOptions: Record<ColumnFilterKey, Array<[string, string]>> = {
+    ecu: [],
+    did: [],
+    parameterKey: [],
+    rawValue: [],
+    hex: [],
+    rawFrame: [],
+    computed: [],
+  };
+  private readonly filterButtons = new Map<ColumnFilterKey, HTMLButtonElement>();
+  private filterPopoverKey: ColumnFilterKey | null = null;
   private readonly formulas = new Map<string, string>();
   private readonly formulaSaveTimers = new Map<string, number>();
   private readonly units = new Map<string, string>();
@@ -174,9 +192,14 @@ export class SeriesView {
   private readonly tableSpacer: HTMLElement;
   private readonly tableRows: HTMLElement;
   private readonly tableHeader: HTMLElement;
-  private readonly tableFilterRow: HTMLElement;
   private readonly formulaHeaderEl: HTMLElement;
   private readonly formulaTooltipEl: HTMLElement;
+  private readonly filterPopoverEl: HTMLElement;
+  private readonly filterPopoverTitleEl: HTMLElement;
+  private readonly filterPopoverSearchWrap: HTMLElement;
+  private readonly filterPopoverSearchInput: HTMLInputElement;
+  private readonly filterSelectAllInput: HTMLInputElement;
+  private readonly filterPopoverListEl: HTMLElement;
   private readonly dialogEl: HTMLElement;
   private readonly dialogBodyEl: HTMLElement;
   private readonly dialogConfirmBtn: HTMLButtonElement;
@@ -286,23 +309,16 @@ export class SeriesView {
         </div>
         <div class="table-scroll" data-table-scroll>
           <div class="table-row table-header-row" data-table-header>
-            <div>#</div><div>Temps rel.</div><div>Horodatage</div><div>ECU</div><div>DID</div>
-            <div>Paramètre</div><div>Valeur brute</div><div>Hex</div><div>Trame brute</div>
+            <div>#</div><div>Temps rel.</div><div>Horodatage</div>
+            <div><span class="table-header-label">ECU</span><button type="button" class="header-filter-btn" data-filter-button="ecu" title="Filtrer par ECU" aria-label="Filtrer par ECU">▾</button></div>
+            <div><span class="table-header-label">DID</span><button type="button" class="header-filter-btn" data-filter-button="did" title="Filtrer par DID" aria-label="Filtrer par DID">▾</button></div>
+            <div><span class="table-header-label">Paramètre</span><button type="button" class="header-filter-btn" data-filter-button="parameterKey" title="Filtrer par paramètre" aria-label="Filtrer par paramètre">▾</button></div>
+            <div><span class="table-header-label">Valeur brute</span><button type="button" class="header-filter-btn" data-filter-button="rawValue" title="Filtrer par valeur brute" aria-label="Filtrer par valeur brute">▾</button></div>
+            <div><span class="table-header-label">Hex</span><button type="button" class="header-filter-btn" data-filter-button="hex" title="Filtrer par hexadécimal" aria-label="Filtrer par hexadécimal">▾</button></div>
+            <div><span class="table-header-label">Trame brute</span><button type="button" class="header-filter-btn" data-filter-button="rawFrame" title="Filtrer par trame brute" aria-label="Filtrer par trame brute">▾</button></div>
             <div class="formula-header" data-formula-help>Formule</div>
-            <div>Valeur calculée</div>
+            <div><span class="table-header-label">Valeur calculée</span><button type="button" class="header-filter-btn" data-filter-button="computed" title="Filtrer par valeur calculée" aria-label="Filtrer par valeur calculée">▾</button></div>
             <div>Unité</div>
-          </div>
-          <div class="table-row table-filter-row" data-table-filter>
-            <div></div><div></div><div></div>
-            <div><select class="col-filter" data-column-filter="ecu" title="Filtrer par ECU"><option value="">Tous</option></select></div>
-            <div><select class="col-filter" data-column-filter="did" title="Filtrer par DID"><option value="">Tous</option></select></div>
-            <div><select class="col-filter" data-column-filter="parameterKey" title="Filtrer par paramètre"><option value="">Tous</option></select></div>
-            <div><select class="col-filter" data-column-filter="rawValue" title="Filtrer par valeur brute"><option value="">Tous</option></select></div>
-            <div><select class="col-filter" data-column-filter="hex" title="Filtrer par valeur hexadécimale"><option value="">Tous</option></select></div>
-            <div><select class="col-filter" data-column-filter="rawFrame" title="Filtrer par trame brute"><option value="">Tous</option></select></div>
-            <div></div>
-            <div><select class="col-filter" data-column-filter="computed" title="Filtrer par valeur calculée"><option value="">Tous</option></select></div>
-            <div></div>
           </div>
           <div class="table-spacer" data-table-spacer>
             <div class="table-rows" data-table-rows></div>
@@ -310,6 +326,21 @@ export class SeriesView {
         </div>
       </section>
       <div class="formula-tooltip hidden" data-formula-tooltip></div>
+      <div class="filter-popover hidden" data-filter-popover>
+        <div class="filter-popover-head">
+          <span class="filter-popover-title" data-popover-title></span>
+          <button type="button" class="btn small icon-btn" data-popover-close title="Fermer" aria-label="Fermer">${ICONS.close}</button>
+        </div>
+        <div class="filter-popover-search" data-popover-search-wrap><input type="search" data-popover-search placeholder="Rechercher une valeur…" /></div>
+        <label class="filter-option filter-select-all"><input type="checkbox" data-filter-select-all /><span>Tout sélectionner</span></label>
+        <div class="filter-popover-list" data-popover-list></div>
+        <div class="filter-popover-foot">
+          <button type="button" class="btn small" data-popover-clear>Effacer</button>
+          <span class="filter-popover-spacer"></span>
+          <button type="button" class="btn small" data-popover-cancel>Annuler</button>
+          <button type="button" class="btn small primary" data-popover-ok>OK</button>
+        </div>
+      </div>
       <div class="modal-overlay hidden" data-delete-dialog>
         <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-dialog-title">
           <div class="modal-head">
@@ -350,13 +381,18 @@ export class SeriesView {
     this.tableSpacer = query(container, '[data-table-spacer]');
     this.tableRows = query(container, '[data-table-rows]');
     this.tableHeader = query(container, '[data-table-header]');
-    this.tableFilterRow = query(container, '[data-table-filter]');
-    for (const select of container.querySelectorAll<HTMLSelectElement>('[data-column-filter]')) {
-      const key = select.dataset.columnFilter as ColumnFilterKey | undefined;
-      if (key) this.filterSelects.set(key, select);
+    for (const button of container.querySelectorAll<HTMLButtonElement>('[data-filter-button]')) {
+      const key = button.dataset.filterButton as ColumnFilterKey | undefined;
+      if (key) this.filterButtons.set(key, button);
     }
     this.formulaHeaderEl = query(container, '[data-formula-help]');
     this.formulaTooltipEl = query(container, '[data-formula-tooltip]');
+    this.filterPopoverEl = query(container, '[data-filter-popover]');
+    this.filterPopoverTitleEl = query(container, '[data-popover-title]');
+    this.filterPopoverSearchWrap = query(container, '[data-popover-search-wrap]');
+    this.filterPopoverSearchInput = query(container, '[data-popover-search]');
+    this.filterSelectAllInput = query(container, '[data-filter-select-all]');
+    this.filterPopoverListEl = query(container, '[data-popover-list]');
     this.dialogEl = query(container, '[data-delete-dialog]');
     this.dialogBodyEl = query(container, '[data-dialog-body]');
     this.dialogConfirmBtn = query(container, '[data-dialog-confirm]');
@@ -491,13 +527,50 @@ export class SeriesView {
         this.offsetInput.blur();
       }
     });
-    this.tableFilterRow.addEventListener('change', (event) => {
-      const target = event.target as HTMLSelectElement;
-      const key = target.dataset.columnFilter as ColumnFilterKey | undefined;
-      if (!key || !(key in this.columnFilters)) return;
-      this.columnFilters[key] = target.value;
-      this.updateFilters();
+    this.tableHeader.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-filter-button]');
+      if (!button || button.disabled) return;
+      const key = button.dataset.filterButton as ColumnFilterKey | undefined;
+      if (!key) return;
+      if (this.filterPopoverKey === key) this.closeFilterPopover();
+      else this.openFilterPopover(key, button);
     });
+    this.filterPopoverEl.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-popover-close], [data-popover-cancel]')) {
+        this.closeFilterPopover();
+        return;
+      }
+      if (target.closest('[data-popover-clear]')) {
+        const key = this.filterPopoverKey;
+        if (!key) return;
+        this.columnFilters[key].clear();
+        this.refreshFilterButton(key);
+        this.updateFilters();
+        this.closeFilterPopover();
+        return;
+      }
+      if (target.closest('[data-popover-ok]')) this.applyFilterPopover();
+    });
+    this.filterPopoverEl.addEventListener('change', (event) => {
+      const target = event.target as HTMLInputElement;
+      if (target === this.filterSelectAllInput) {
+        for (const option of this.visibleFilterOptionInputs()) option.checked = target.checked;
+        this.updateSelectAllState();
+        return;
+      }
+      if (!target.matches('[data-filter-option]')) return;
+      this.updateSelectAllState();
+    });
+    this.filterPopoverSearchInput.addEventListener('input', () => {
+      const needle = this.filterPopoverSearchInput.value.trim().toLowerCase();
+      for (const option of this.filterPopoverListEl.querySelectorAll<HTMLElement>('.filter-option')) {
+        const haystack = option.dataset.search ?? '';
+        option.classList.toggle('hidden', needle !== '' && !haystack.includes(needle));
+      }
+      this.updateSelectAllState();
+    });
+    document.addEventListener('pointerdown', this.onDocumentPointerDown);
     this.tableScroll.addEventListener('scroll', () => {
       this.hideFormulaTooltip();
       if (this.scrollRaf != null) return;
@@ -563,6 +636,13 @@ export class SeriesView {
       if (event.key === 'Escape') {
         event.preventDefault();
         this.closeDeleteDialog();
+      }
+      return;
+    }
+    if (this.filterPopoverKey != null) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.closeFilterPopover();
       }
       return;
     }
@@ -653,8 +733,9 @@ export class SeriesView {
         this.calcKeys.add(parameter.key);
       }
     }
+    this.closeFilterPopover();
     for (const key of Object.keys(this.columnFilters) as ColumnFilterKey[]) {
-      this.columnFilters[key] = '';
+      this.columnFilters[key].clear();
     }
     this.buildChips();
     this.buildFilterOptions();
@@ -1124,28 +1205,129 @@ export class SeriesView {
     this.chart.setVisibleCurves(this.rawKeys, this.calcKeys);
   }
 
-  private fillFilterSelect(
+  private fillFilterOptions(
     key: ColumnFilterKey,
     entries: Array<[string, string]>,
   ): void {
-    const select = this.filterSelects.get(key);
-    if (!select) return;
-    select.innerHTML = '';
-    const all = document.createElement('option');
-    all.value = '';
-    all.textContent = 'Tous';
-    select.appendChild(all);
-    for (const [value, label] of entries) {
-      const option = document.createElement('option');
-      option.value = value;
-      option.textContent = label;
-      select.appendChild(option);
-    }
     const previous = this.columnFilters[key];
-    select.value = entries.some(([value]) => value === previous) ? previous : '';
-    this.columnFilters[key] = select.value;
-    select.title = entries.length > 0 ? `${entries.length} valeur(s)` : 'Tous';
+    const allowed = new Set(entries.map(([value]) => value));
+    for (const value of [...previous]) {
+      if (!allowed.has(value)) previous.delete(value);
+    }
+    this.filterOptions[key] = entries;
+    const button = this.filterButtons.get(key);
+    if (button) button.disabled = entries.length === 0;
+    if (this.filterPopoverKey === key) this.closeFilterPopover();
+    this.refreshFilterButton(key);
   }
+
+  private refreshFilterButton(key: ColumnFilterKey): void {
+    const button = this.filterButtons.get(key);
+    if (!button) return;
+    const entries = this.filterOptions[key];
+    const selected = this.columnFilters[key];
+    const labelByValue = new Map(entries);
+    const selectedLabels = [...selected].map((value) => labelByValue.get(value) ?? value);
+    button.classList.toggle('active', selectedLabels.length > 0);
+    button.parentElement?.classList.toggle('filtered', selectedLabels.length > 0);
+    button.title =
+      `${FILTER_TITLES[key]} : ` +
+      (selectedLabels.length === 0 ? 'toutes les valeurs' : selectedLabels.join(', '));
+    button.setAttribute(
+      'aria-label',
+      `${FILTER_TITLES[key]} — ${selectedLabels.length === 0 ? 'toutes les valeurs' : selectedLabels.join(', ')}`,
+    );
+  }
+
+  private visibleFilterOptionInputs(): HTMLInputElement[] {
+    return Array.from(
+      this.filterPopoverListEl.querySelectorAll<HTMLElement>('.filter-option'),
+    )
+      .filter((option) => !option.classList.contains('hidden'))
+      .map((option) => option.querySelector<HTMLInputElement>('[data-filter-option]'))
+      .filter((input): input is HTMLInputElement => input != null);
+  }
+
+  private updateSelectAllState(): void {
+    const visible = this.visibleFilterOptionInputs();
+    const checked = visible.filter((input) => input.checked).length;
+    this.filterSelectAllInput.checked = visible.length > 0 && checked === visible.length;
+    this.filterSelectAllInput.indeterminate = checked > 0 && checked < visible.length;
+  }
+
+  private openFilterPopover(key: ColumnFilterKey, anchor: HTMLElement): void {
+    const entries = this.filterOptions[key];
+    if (!entries || entries.length === 0) return;
+    if (this.filterPopoverKey != null) this.closeFilterPopover();
+    this.filterPopoverKey = key;
+    this.filterPopoverTitleEl.textContent = `${FILTER_TITLES[key]} (${entries.length})`;
+    this.filterPopoverSearchInput.value = '';
+    this.filterPopoverSearchWrap.classList.toggle('hidden', entries.length <= 6);
+    const selected = this.columnFilters[key];
+    this.filterPopoverListEl.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (const [value, label] of entries) {
+      const option = document.createElement('label');
+      option.className = 'filter-option';
+      option.dataset.search = `${label} ${value}`.toLowerCase();
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.dataset.filterOption = '';
+      input.value = value;
+      input.checked = selected.has(value);
+      const text = document.createElement('span');
+      text.textContent = label;
+      option.append(input, text);
+      fragment.appendChild(option);
+    }
+    this.filterPopoverListEl.appendChild(fragment);
+    this.updateSelectAllState();
+    this.filterPopoverEl.classList.remove('hidden');
+    const rect = anchor.getBoundingClientRect();
+    const popRect = this.filterPopoverEl.getBoundingClientRect();
+    let left = rect.left;
+    if (left + popRect.width > window.innerWidth - 8) {
+      left = window.innerWidth - popRect.width - 8;
+    }
+    let top = rect.bottom + 4;
+    if (top + popRect.height > window.innerHeight - 8) {
+      top = rect.top - popRect.height - 4;
+    }
+    this.filterPopoverEl.style.left = `${Math.max(8, left)}px`;
+    this.filterPopoverEl.style.top = `${Math.max(8, top)}px`;
+    if (!this.filterPopoverSearchWrap.classList.contains('hidden')) {
+      this.filterPopoverSearchInput.focus();
+    }
+  }
+
+  private applyFilterPopover(): void {
+    const key = this.filterPopoverKey;
+    if (!key) return;
+    const selected = new Set(
+      Array.from(
+        this.filterPopoverListEl.querySelectorAll<HTMLInputElement>('[data-filter-option]:checked'),
+        (input) => input.value,
+      ),
+    );
+    this.columnFilters[key] = selected;
+    this.refreshFilterButton(key);
+    this.updateFilters();
+    this.closeFilterPopover();
+  }
+
+  private closeFilterPopover(): void {
+    if (this.filterPopoverKey == null) return;
+    this.filterPopoverKey = null;
+    this.filterPopoverEl.classList.add('hidden');
+  }
+
+  private readonly onDocumentPointerDown = (event: PointerEvent): void => {
+    if (this.filterPopoverKey == null) return;
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    if (target.closest('[data-filter-popover], [data-filter-button]')) return;
+    this.closeFilterPopover();
+  };
 
   private buildFilterOptions(): void {
     const series = this.series;
@@ -1154,19 +1336,19 @@ export class SeriesView {
     const sortedUnique = (values: string[]): string[] =>
       [...new Set(values)].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true, sensitivity: 'base' }));
 
-    this.fillFilterSelect(
+    this.fillFilterOptions(
       'ecu',
       sortedUnique(rows.map((row) => row.ecu))
         .filter((value) => value !== '')
         .map((value) => [value, value]),
     );
-    this.fillFilterSelect(
+    this.fillFilterOptions(
       'did',
       sortedUnique(rows.map((row) => row.did))
         .filter((value) => value !== '')
         .map((value) => [value, value]),
     );
-    this.fillFilterSelect(
+    this.fillFilterOptions(
       'parameterKey',
       series.parameters.map((parameter) => [
         parameter.key,
@@ -1183,7 +1365,7 @@ export class SeriesView {
       if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
       return a.localeCompare(b, 'fr', { numeric: true });
     });
-    this.fillFilterSelect(
+    this.fillFilterOptions(
       'rawValue',
       rawValues.map((value) => [value === '' ? EMPTY_FILTER : value, value === '' ? '—' : value]),
     );
@@ -1200,13 +1382,13 @@ export class SeriesView {
       }
     };
     const hexValues = [...new Set(rows.map((row) => decimalToHex(row.rawValue)))].sort(compareHex);
-    this.fillFilterSelect(
+    this.fillFilterOptions(
       'hex',
       hexValues.map((value) => [value === '' ? EMPTY_FILTER : value, value === '' ? '—' : value]),
     );
 
     const frames = sortedUnique(rows.map((row) => row.rawFrame));
-    this.fillFilterSelect(
+    this.fillFilterOptions(
       'rawFrame',
       frames.map((value) => [value === '' ? EMPTY_FILTER : value, value === '' ? '—' : value]),
     );
@@ -1216,13 +1398,12 @@ export class SeriesView {
 
   private rebuildComputedFilterOptions(): void {
     const series = this.series;
-    const select = this.filterSelects.get('computed');
-    if (!series || !select) return;
+    if (!series) return;
     const hasAnyFormula = series.parameters.some(
       (parameter) => (this.formulas.get(parameter.key) ?? '').trim() !== '',
     );
     if (!hasAnyFormula) {
-      this.fillFilterSelect('computed', []);
+      this.fillFilterOptions('computed', []);
       return;
     }
     const values = new Map<string, string>();
@@ -1239,7 +1420,7 @@ export class SeriesView {
       if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
       return a[1].localeCompare(b[1], 'fr', { numeric: true });
     });
-    this.fillFilterSelect('computed', entries);
+    this.fillFilterOptions('computed', entries);
   }
 
   private updateStats(): void {
@@ -1465,26 +1646,26 @@ export class SeriesView {
     if (!series) return;
     const filters = this.columnFilters;
     this.filteredRows = series.rows.filter((row) => {
-      if (filters.ecu && row.ecu !== filters.ecu) return false;
-      if (filters.did && row.did !== filters.did) return false;
-      if (filters.parameterKey && row.parameterKey !== filters.parameterKey) return false;
-      if (filters.rawValue) {
+      if (filters.ecu.size > 0 && !filters.ecu.has(row.ecu)) return false;
+      if (filters.did.size > 0 && !filters.did.has(row.did)) return false;
+      if (filters.parameterKey.size > 0 && !filters.parameterKey.has(row.parameterKey)) return false;
+      if (filters.rawValue.size > 0) {
         const value = row.rawValue === '' ? EMPTY_FILTER : row.rawValue;
-        if (value !== filters.rawValue) return false;
+        if (!filters.rawValue.has(value)) return false;
       }
-      if (filters.hex) {
+      if (filters.hex.size > 0) {
         const hex = decimalToHex(row.rawValue);
         const value = hex === '' ? EMPTY_FILTER : hex;
-        if (value !== filters.hex) return false;
+        if (!filters.hex.has(value)) return false;
       }
-      if (filters.rawFrame) {
+      if (filters.rawFrame.size > 0) {
         const value = row.rawFrame === '' ? EMPTY_FILTER : row.rawFrame;
-        if (value !== filters.rawFrame) return false;
+        if (!filters.rawFrame.has(value)) return false;
       }
-      if (filters.computed) {
+      if (filters.computed.size > 0) {
         const text = this.computeCell(this.formulas.get(row.parameterKey) ?? '', row).text;
         const value = text === '' ? EMPTY_FILTER : text;
-        if (value !== filters.computed) return false;
+        if (!filters.computed.has(value)) return false;
       }
       return true;
     });
@@ -1556,9 +1737,9 @@ export class SeriesView {
     if (this.filterTimer != null) window.clearTimeout(this.filterTimer);
     this.filterTimer = window.setTimeout(() => {
       this.filterTimer = null;
-      const hadComputedFilter = this.columnFilters.computed !== '';
+      const hadComputedFilter = this.columnFilters.computed.size > 0;
       this.rebuildComputedFilterOptions();
-      if (hadComputedFilter || this.columnFilters.computed !== '') this.updateFilters();
+      if (hadComputedFilter || this.columnFilters.computed.size > 0) this.updateFilters();
     }, 200);
     this.scheduleFormulaSave(parameterKey, formula);
   }
@@ -1664,7 +1845,7 @@ export class SeriesView {
         end: activeElement.selectionEnd,
       };
     }
-    const headerHeight = this.stickyHeaderHeight();
+    const headerHeight = this.tableHeader.offsetHeight || TABLE_HEADER_FALLBACK;
     const scrollTop = Math.max(0, this.tableScroll.scrollTop - headerHeight);
     const viewHeight = this.tableScroll.clientHeight || 380;
     const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - 4);
@@ -1808,15 +1989,8 @@ export class SeriesView {
     );
   }
 
-  private stickyHeaderHeight(): number {
-    return (
-      (this.tableHeader.offsetHeight || TABLE_HEADER_FALLBACK) +
-      (this.tableFilterRow.offsetHeight || TABLE_FILTER_FALLBACK)
-    );
-  }
-
   private scrollToRowPosition(position: number): void {
-    const headerHeight = this.stickyHeaderHeight();
+    const headerHeight = this.tableHeader.offsetHeight || TABLE_HEADER_FALLBACK;
     const rowTop = headerHeight + position * ROW_HEIGHT;
     const viewTop = this.tableScroll.scrollTop;
     const viewBottom = viewTop + this.tableScroll.clientHeight;
@@ -1861,6 +2035,7 @@ export class SeriesView {
     this.formulaSaveTimers.clear();
     for (const timer of this.unitSaveTimers.values()) window.clearTimeout(timer);
     this.unitSaveTimers.clear();
+    document.removeEventListener('pointerdown', this.onDocumentPointerDown);
     window.removeEventListener('keydown', this.onKeyDown);
     this.unsubscribePlayer();
     this.player.pause();
