@@ -30,6 +30,7 @@ import {
   type OffsetStorageLike,
   type SyncSidecar,
 } from '../lib/sync';
+import { removeSeriesRow } from '../lib/seriesEdit';
 import { formatClock, formatTimestampLocal, formatTimeLocal } from '../lib/time';
 import type { ParameterSeries, SeriesData, SeriesRow } from '../lib/types';
 import { TimeSeriesChart } from './chart';
@@ -175,6 +176,11 @@ export class SeriesView {
   private readonly tableFilterRow: HTMLElement;
   private readonly formulaHeaderEl: HTMLElement;
   private readonly formulaTooltipEl: HTMLElement;
+  private readonly dialogEl: HTMLElement;
+  private readonly dialogBodyEl: HTMLElement;
+  private readonly dialogConfirmBtn: HTMLButtonElement;
+  private readonly dialogCancelBtn: HTMLButtonElement;
+  private pendingDeleteIndex: number | null = null;
 
   constructor(container: HTMLElement, player: AudioPlayer, callbacks: SeriesViewCallbacks) {
     this.container = container;
@@ -300,6 +306,19 @@ export class SeriesView {
         </div>
       </section>
       <div class="formula-tooltip hidden" data-formula-tooltip></div>
+      <div class="modal-overlay hidden" data-delete-dialog>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-dialog-title">
+          <div class="modal-head">
+            <h3 id="delete-dialog-title">Supprimer la ligne</h3>
+            <button type="button" class="btn icon-btn" data-dialog-close title="Fermer" aria-label="Fermer">${ICONS.close}</button>
+          </div>
+          <div class="modal-body" data-dialog-body></div>
+          <div class="modal-actions">
+            <button type="button" class="btn" data-dialog-cancel>Annuler</button>
+            <button type="button" class="btn danger" data-dialog-confirm>Supprimer la ligne</button>
+          </div>
+        </div>
+      </div>
     `;
 
     this.statRows = query(container, '[data-stat="rows"]');
@@ -334,6 +353,10 @@ export class SeriesView {
     }
     this.formulaHeaderEl = query(container, '[data-formula-help]');
     this.formulaTooltipEl = query(container, '[data-formula-tooltip]');
+    this.dialogEl = query(container, '[data-delete-dialog]');
+    this.dialogBodyEl = query(container, '[data-dialog-body]');
+    this.dialogConfirmBtn = query(container, '[data-dialog-confirm]');
+    this.dialogCancelBtn = query(container, '[data-dialog-cancel]');
 
     this.syncControls = [
       ...container.querySelectorAll<HTMLButtonElement>('[data-nudge]'),
@@ -483,6 +506,27 @@ export class SeriesView {
       const index = Number(rowEl.dataset.rowIndex);
       if (Number.isFinite(index)) this.selectRow(index);
     });
+    this.tableRows.addEventListener('contextmenu', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('input, select, label')) return;
+      const rowEl = target.closest<HTMLElement>('.table-row.virtual');
+      if (!rowEl) return;
+      const index = Number(rowEl.dataset.rowIndex);
+      if (!Number.isFinite(index)) return;
+      event.preventDefault();
+      this.openDeleteDialog(index);
+    });
+    this.dialogEl.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (
+        target === this.dialogEl ||
+        target.closest('[data-dialog-cancel], [data-dialog-close]')
+      ) {
+        this.closeDeleteDialog();
+        return;
+      }
+      if (target.closest('[data-dialog-confirm]')) this.confirmDeleteRow();
+    });
     this.tableRows.addEventListener('input', (event) => {
       const target = event.target as HTMLElement;
       if (target.matches('.formula-input')) {
@@ -508,6 +552,13 @@ export class SeriesView {
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (!this.active || this.destroyed) return;
+    if (this.pendingDeleteIndex != null) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.closeDeleteDialog();
+      }
+      return;
+    }
     const target = event.target as HTMLElement | null;
     if (
       target &&
@@ -1619,6 +1670,93 @@ export class SeriesView {
         }
       }
     }
+  }
+
+  private openDeleteDialog(index: number): void {
+    const series = this.series;
+    const row = series?.rows[index];
+    if (!series || !row) return;
+    this.pendingDeleteIndex = index;
+    const hex = decimalToHex(row.rawValue);
+    const formula = this.formulas.get(row.parameterKey) ?? '';
+    const computed = this.computeCell(formula, row);
+    const unit = (this.units.get(row.parameterKey) ?? '').trim();
+    const computedText = computed.text ? `${computed.text}${unit ? ` ${unit}` : ''}` : '—';
+    const fields: Array<[string, string]> = [
+      ['Ligne', `#${row.index + 1}`],
+      ['Horodatage', formatTimestampLocal(row.timestampMs)],
+      ['ECU / DID', `${row.ecu} / ${row.did}`],
+      ['Paramètre', row.parameterName],
+      ['Valeur brute', row.rawValue || '—'],
+      ['Hex', hex || '—'],
+      ['Trame brute', row.rawFrame || '—'],
+      ['Valeur calculée', computedText],
+    ];
+    const onlyRow = series.rows.length <= 1;
+    this.dialogBodyEl.innerHTML =
+      '<div class="dialog-grid">' +
+      fields
+        .map(
+          ([label, value]) =>
+            `<div class="detail-item"><span class="detail-label">${escapeHtml(label)}</span>` +
+            `<span class="detail-value mono">${escapeHtml(value)}</span></div>`,
+        )
+        .join('') +
+      '</div>' +
+      (onlyRow
+        ? '<div class="dialog-note">Impossible de supprimer la dernière mesure de la capture.</div>'
+        : '<div class="dialog-note">La suppression retire cette mesure du tableau, du graphique et des calculs (les fichiers importés ne sont pas modifiés).</div>');
+    this.dialogConfirmBtn.disabled = onlyRow;
+    this.dialogConfirmBtn.textContent = onlyRow ? 'Suppression impossible' : 'Supprimer la ligne';
+    this.dialogEl.classList.remove('hidden');
+    this.dialogCancelBtn.focus();
+  }
+
+  private closeDeleteDialog(): void {
+    this.pendingDeleteIndex = null;
+    this.dialogEl.classList.add('hidden');
+  }
+
+  private confirmDeleteRow(): void {
+    const index = this.pendingDeleteIndex;
+    this.closeDeleteDialog();
+    if (index != null) this.deleteRow(index);
+  }
+
+  private deleteRow(index: number): void {
+    const series = this.series;
+    if (!series) return;
+    const oldDomain = this.domain;
+    const wasFull =
+      Math.abs(this.viewport.start - oldDomain.start) < 1e-6 &&
+      Math.abs(this.viewport.end - oldDomain.end) < 1e-6;
+    const updated = removeSeriesRow(series, index);
+    if (updated === series) return;
+    this.series = updated;
+    this.rowTimes = updated.rows.map((row) => row.timestampMs);
+    if (this.selectedRowIndex != null) {
+      if (this.selectedRowIndex === index) this.selectedRowIndex = null;
+      else if (this.selectedRowIndex > index) this.selectedRowIndex -= 1;
+    }
+    this.currentRowIndex = null;
+    this.buildChips();
+    this.buildFilterOptions();
+    this.domain = this.computeDomain();
+    if (wasFull) {
+      this.viewport = { ...this.domain };
+    } else {
+      this.viewport = clampViewport(this.viewport, this.domain.start, this.domain.end);
+    }
+    this.applyViewport();
+    this.applyChartData();
+    this.updateStats();
+    this.updateFilters();
+    this.updateSyncUi();
+    this.syncFromPlayer();
+    this.callbacks.onToast(
+      `Ligne #${index + 1} supprimée de l'affichage (${updated.rows.length} mesures restantes).`,
+      'info',
+    );
   }
 
   private stickyHeaderHeight(): number {

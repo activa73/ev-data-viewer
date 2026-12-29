@@ -40,6 +40,9 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
 - Tableau virtuel (jusqu'à 100 000 lignes) avec filtres sélectionnables par colonne
   (ECU, DID, Paramètre, Valeur brute, Hex, Trame brute, Valeur calculée), colonnes
   valeur brute décimale / hex / trame.
+- Clic droit sur une ligne : boîte de dialogue permettant de supprimer la mesure
+  de l'affichage (tableau, graphique et calculs ; les fichiers importés ne sont pas
+  modifiés).
 - Colonne **Unité** éditable à la fin du tableau, mémorisée par couple ECU/DID.
 - Colonnes **Formule** et **Valeur calculée** : la formule saisie s'applique à tout
   le **couple ECU + DID** (`DA/02D2` et `DB/02D2` sont indépendants) et est mémorisée
