@@ -56,6 +56,10 @@ export interface SeriesData {
   warnings: string[];
   ignoredRows: number;
   outOfOrder: boolean;
+  /** Formules lues dans les colonnes optionnelles `formule` (par couple ECU-DID). */
+  embeddedFormulas?: Record<string, string>;
+  /** Unités lues dans la colonne optionnelle `unite` (par couple ECU-DID). */
+  embeddedUnits?: Record<string, string>;
 }
 
 export interface LogRow {

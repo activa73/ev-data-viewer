@@ -1185,6 +1185,13 @@ select {
   padding: 8px 14px;
 }
 
+.table-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

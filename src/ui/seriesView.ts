@@ -31,6 +31,7 @@ import {
   type SyncSidecar,
 } from '../lib/sync';
 import { removeSeriesRow } from '../lib/seriesEdit';
+import { buildSeriesExportCsv, seriesExportFileName } from '../lib/seriesExport';
 import { formatClock, formatTimestampLocal, formatTimeLocal } from '../lib/time';
 import type { ParameterSeries, SeriesData, SeriesRow } from '../lib/types';
 import { TimeSeriesChart } from './chart';
@@ -278,7 +279,10 @@ export class SeriesView {
       <section class="panel table-panel">
         <div class="panel-head table-head">
           <h3>Mesures</h3>
-          <div class="table-count" data-table-count></div>
+          <div class="table-head-right">
+            <button type="button" class="btn small" data-action="export-csv" title="Exporter toutes les lignes et colonnes en CSV">Export</button>
+            <div class="table-count" data-table-count></div>
+          </div>
         </div>
         <div class="table-scroll" data-table-scroll>
           <div class="table-row table-header-row" data-table-header>
@@ -457,6 +461,9 @@ export class SeriesView {
         case 'export-sync':
           this.exportSyncSidecar();
           break;
+        case 'export-csv':
+          this.exportCsv();
+          break;
         default:
           break;
       }
@@ -614,6 +621,25 @@ export class SeriesView {
       const storedUnit = readStoredItem(unitStorageKey(parameter.key));
       if (storedUnit && storedUnit.trim() !== '') this.units.set(parameter.key, storedUnit);
     }
+    const storage = getStorage();
+    for (const [key, formula] of Object.entries(series.embeddedFormulas ?? {})) {
+      if (formula.trim() === '') continue;
+      this.formulas.set(key, formula);
+      try {
+        storage?.setItem(formulaStorageKey(key), formula);
+      } catch {
+        // Ignoré.
+      }
+    }
+    for (const [key, unit] of Object.entries(series.embeddedUnits ?? {})) {
+      if (unit.trim() === '') continue;
+      this.units.set(key, unit);
+      try {
+        storage?.setItem(unitStorageKey(key), unit);
+      } catch {
+        // Ignoré.
+      }
+    }
     const numericParams = series.parameters.filter((parameter) => parameter.hasNumeric);
     const defaults = numericParams.length > 0 ? numericParams : series.parameters;
     this.rawKeys = new Set(defaults.slice(0, 6).map((parameter) => parameter.key));
@@ -740,6 +766,29 @@ export class SeriesView {
     if (fingerprint) {
       saveStoredOffset(storage, offsetFingerprintKey(fingerprint, track.size), data);
     }
+  }
+
+  exportCsv(): void {
+    const series = this.series;
+    if (!series) return;
+    const content = buildSeriesExportCsv(series, {
+      formulas: this.formulas,
+      units: this.units,
+    });
+    const fileName = seriesExportFileName(series.fileName);
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    this.callbacks.onToast(
+      `Export CSV : ${fileName} (${series.rows.length} mesure(s)).`,
+      'success',
+    );
   }
 
   exportSyncSidecar(): void {

@@ -40,6 +40,10 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
 - Tableau virtuel (jusqu'à 100 000 lignes) avec filtres sélectionnables par colonne
   (ECU, DID, Paramètre, Valeur brute, Hex, Trame brute, Valeur calculée), colonnes
   valeur brute décimale / hex / trame.
+- Bouton **Export** (avant le compteur) : télécharge toutes les lignes et colonnes
+  du tableau en CSV (`<nom-import>_export.csv`, séparateur `;`, BOM UTF-8), avec
+  formule, valeur calculée et unité. Ce fichier est directement réimportable dans
+  l'application (les formules et unités qu'il contient sont restaurées).
 - Clic droit sur une ligne : boîte de dialogue permettant de supprimer la mesure
   de l'affichage (tableau, graphique et calculs ; les fichiers importés ne sont pas
   modifiés).

@@ -96,6 +96,22 @@ export function formatAxisTime(seconds: number, spanSeconds: number): string {
   return `${sign}${pad2(mins)}:${pad2(secs)}`;
 }
 
+/** Horodatage ISO 8601 avec fuseau local et millisecondes (relisible par parseIsoTimestamp). */
+export function formatIsoTimestamp(epochMs: number): string {
+  if (!Number.isFinite(epochMs)) return '';
+  const d = new Date(epochMs);
+  const offsetMinutes = -d.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const absOffset = Math.abs(offsetMinutes);
+  const offsetH = pad2(Math.floor(absOffset / 60));
+  const offsetM = pad2(absOffset % 60);
+  return (
+    `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}` +
+    `T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}.${pad3(d.getMilliseconds())}` +
+    `${sign}${offsetH}:${offsetM}`
+  );
+}
+
 /** Horodatage absolu formaté dans le fuseau local du navigateur. */
 export function formatTimestampLocal(epochMs: number): string {
   if (!Number.isFinite(epochMs)) return '—';

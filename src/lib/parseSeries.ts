@@ -51,6 +51,8 @@ export function parseSeriesCsv(text: string, fileName = 'series.csv'): SeriesDat
     rawValue: findColumn(header, 'valeur_brute'),
     rawFrame: findColumn(header, 'trame_brute'),
   };
+  const formulaColumn = findColumn(header, 'formule');
+  const unitColumn = Math.max(findColumn(header, 'unite'), findColumn(header, 'unité'));
   const missing = Object.entries(columns)
     .filter(([, index]) => index < 0)
     .map(([key]) =>
@@ -74,6 +76,8 @@ export function parseSeriesCsv(text: string, fileName = 'series.csv'): SeriesDat
   let invalidTimestamps = 0;
   let firstInvalidLine = -1;
   const parsed: Array<Omit<SeriesRow, 'index'>> = [];
+  const embeddedFormulas: Record<string, string> = {};
+  const embeddedUnits: Record<string, string> = {};
 
   for (let lineIndex = 1; lineIndex < table.length; lineIndex++) {
     const cells = table[lineIndex];
@@ -90,16 +94,25 @@ export function parseSeriesCsv(text: string, fileName = 'series.csv'): SeriesDat
     const name = (cells[columns.name] ?? '').trim() || `${ecu || '?'} ${did || '?'}`;
     const rawValue = (cells[columns.rawValue] ?? '').trim();
     const rawFrame = (cells[columns.rawFrame] ?? '').trim();
+    const parameterKey = `${ecu}-${did}`;
     parsed.push({
       timestampMs,
       ecu,
       did,
-      parameterKey: `${ecu}-${did}`,
+      parameterKey,
       parameterName: name,
       rawValue,
       rawFrame,
       value: numericValue(rawValue),
     });
+    if (formulaColumn >= 0) {
+      const formula = (cells[formulaColumn] ?? '').trim();
+      if (formula !== '') embeddedFormulas[parameterKey] = formula;
+    }
+    if (unitColumn >= 0) {
+      const unit = (cells[unitColumn] ?? '').trim();
+      if (unit !== '') embeddedUnits[parameterKey] = unit;
+    }
   }
 
   if (parsed.length === 0) {
@@ -198,5 +211,7 @@ export function parseSeriesCsv(text: string, fileName = 'series.csv'): SeriesDat
     warnings,
     ignoredRows,
     outOfOrder,
+    ...(Object.keys(embeddedFormulas).length > 0 ? { embeddedFormulas } : {}),
+    ...(Object.keys(embeddedUnits).length > 0 ? { embeddedUnits } : {}),
   };
 }
