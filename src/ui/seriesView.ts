@@ -918,10 +918,11 @@ export class SeriesView {
         if (value == null) {
           return { ...point, value: null, displayText: '—', displaySub: '' };
         }
+        const unit = (this.units.get(parameter.key) ?? '').trim();
         return {
           ...point,
           value,
-          displayText: formatComputedValue(value),
+          displayText: `${formatComputedValue(value)}${unit ? ` ${unit}` : ''}`,
           displaySub: point.rawValue === '' ? 'brut —' : `brut ${point.rawValue}`,
         };
       });
@@ -1276,6 +1277,13 @@ export class SeriesView {
       if (rowEl.dataset.formulaKey !== parameterKey) continue;
       const otherInput = rowEl.querySelector<HTMLInputElement>('.unit-input');
       if (otherInput && otherInput !== input) otherInput.value = value;
+    }
+    if (this.calcKeys.has(parameterKey)) {
+      if (this.chartDataTimer != null) window.clearTimeout(this.chartDataTimer);
+      this.chartDataTimer = window.setTimeout(() => {
+        this.chartDataTimer = null;
+        this.applyChartData();
+      }, 150);
     }
     this.scheduleUnitSave(parameterKey, value);
   }
