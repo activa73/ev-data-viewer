@@ -37,10 +37,9 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   glisser, double-clic pour la vue complète, survol avec valeurs et trames.
 - Échelle en valeurs réelles (min/max communs aux courbes affichées), sans
   normalisation en pourcentage ; cases **brut** / **calc** par paramètre.
-- Tableau virtuel (jusqu'à 100 000 lignes) avec filtres à sélection multiple par
-  colonne (ECU, DID, Paramètre, Valeur brute, Hex, Trame brute, Valeur calculée) :
-  `Ctrl+clic` pour sélectionner plusieurs valeurs, aucune sélection = tout ;
-  colonnes valeur brute décimale / hex / trame.
+- Tableau virtuel (jusqu'à 100 000 lignes) avec filtres sélectionnables par colonne
+  (ECU, DID, Paramètre, Valeur brute, Hex, Trame brute, Valeur calculée), colonnes
+  valeur brute décimale / hex / trame.
 - Bouton **Export** (avant le compteur) : télécharge toutes les lignes et colonnes
   du tableau en CSV (`<nom-import>_export.csv`, séparateur `;`, BOM UTF-8), avec
   formule, valeur calculée et unité. Ce fichier est directement réimportable dans
