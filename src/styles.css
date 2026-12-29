@@ -830,6 +830,10 @@ select {
   background: var(--accent-strong);
 }
 
+.play-btn svg {
+  pointer-events: none;
+}
+
 .time-readouts {
   display: flex;
   flex-direction: column;

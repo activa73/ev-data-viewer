@@ -74,6 +74,7 @@ export class SeriesView {
   private scrollRaf: number | null = null;
   private destroyed = false;
   private filterTimer: number | null = null;
+  private lastPlayingState: boolean | null = null;
 
   private readonly statRows: HTMLElement;
   private readonly statParams: HTMLElement;
@@ -748,6 +749,10 @@ export class SeriesView {
 
   private updatePlayButton(): void {
     const playing = !!this.player.track && !this.player.paused;
+    // Ne pas réécrire le contenu du bouton à chaque frame : remplacer le SVG
+    // entre pointerdown et pointerup ferait perdre le clic sur l'icône.
+    if (playing === this.lastPlayingState) return;
+    this.lastPlayingState = playing;
     this.playBtn.innerHTML = playing ? ICONS.pause : ICONS.play;
     this.playBtn.classList.toggle('playing', playing);
     this.playBtn.title = playing ? 'Pause (Espace)' : 'Lecture (Espace)';
