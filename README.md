@@ -39,6 +39,14 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   quand plusieurs courbes sont superposées ; cases à cocher par paramètre.
 - Tableau virtuel (jusqu'à 100 000 lignes) filtrable par paramètre et recherche
   texte, colonnes valeur brute décimale / hex / trame.
+- Colonnes **Formule** et **Valeur calculée** : la formule saisie s'applique à tout
+  le paramètre (ECU/DID) et est mémorisée dans le navigateur. Variables : `raw`
+  (valeur brute décimale) et `hex` (même valeur en hexadécimal) ; opérateurs
+  `+ - * / % ** & | ^ << >> ~`, parenthèses, littéraux `0x…`, fonctions `abs`,
+  `round(x[, n])`, `floor`, `ceil`, `trunc`, `sqrt`, `sign`, `min`, `max`,
+  `clamp(x, min, max)`, `pow`. Exemples : `(raw - 300) * 0.01`,
+  `(hex >> 8) & 0xFF`, `round(raw / 10, 1)`. Une formule invalide affiche `Erreur`
+  avec le détail au survol ; une ligne sans valeur brute affiche `—`.
 - Ligne courante surlignée pendant la lecture, défilement automatique optionnel
   (« Suivre le tableau »).
 - Statistiques : nombre de mesures, durée, paramètres/ECU, cadence, audio, offset.

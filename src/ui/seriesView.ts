@@ -14,6 +14,7 @@ import {
   formatOffsetMs,
   parseOffsetMsInput,
 } from '../lib/format';
+import { evaluateFormula, formatComputedValue } from '../lib/formula';
 import {
   buildSyncSidecar,
   centeredOffset,
@@ -47,6 +48,23 @@ export type ApplySyncResult =
 
 const ROW_HEIGHT = 32;
 const TABLE_HEADER_FALLBACK = 34;
+const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
+const FORMULA_INPUT_HELP =
+  'Variables : raw (valeur brute décimale) ou hex · ex. (raw - 300) * 0.01';
+
+function formulaStorageKey(parameterKey: string): string {
+  return `${FORMULA_KEY_PREFIX}${parameterKey}`;
+}
+
+function readStoredItem(key: string): string | null {
+  const storage = getStorage();
+  if (!storage) return null;
+  try {
+    return storage.getItem(key);
+  } catch {
+    return null;
+  }
+}
 
 function formatRelative(relSec: number): string {
   return relSec < 0 ? `T-${formatClock(-relSec)}` : `T+${formatClock(relSec)}`;
@@ -85,6 +103,8 @@ export class SeriesView {
   private destroyed = false;
   private filterTimer: number | null = null;
   private lastPlayingState: boolean | null = null;
+  private readonly formulas = new Map<string, string>();
+  private readonly formulaSaveTimers = new Map<string, number>();
 
   private readonly statRows: HTMLElement;
   private readonly statParams: HTMLElement;
@@ -211,12 +231,18 @@ export class SeriesView {
               <input type="search" data-filter-search placeholder="nom, DID, trame…" />
             </label>
           </div>
-          <div class="table-count" data-table-count></div>
+          <div class="table-meta">
+            <span class="formula-hint">Formule : <code>raw</code> (brut) ou <code>hex</code> · ex. <code>(raw - 300) * 0.01</code></span>
+            <div class="table-count" data-table-count></div>
+          </div>
         </div>
         <div class="table-scroll" data-table-scroll>
           <div class="table-row table-header-row" data-table-header>
             <div>#</div><div>Temps rel.</div><div>Horodatage</div><div>ECU</div><div>DID</div>
-            <div>Paramètre</div><div>Valeur brute</div><div>Hex</div><div>Trame brute</div>
+            <div>Paramètre</div><div>Valeur brute</div><div>Hex</div>
+            <div title="Variables : raw (valeur brute décimale), hex (valeur hexadécimale) · opérateurs + - * / % ** &amp; | ^ &lt;&lt; &gt;&gt; · fonctions abs, round, floor, ceil, sqrt, min, max, clamp, pow">Formule</div>
+            <div>Valeur calculée</div>
+            <div>Trame brute</div>
           </div>
           <div class="table-spacer" data-table-spacer>
             <div class="table-rows" data-table-rows></div>
@@ -373,10 +399,25 @@ export class SeriesView {
       });
     });
     this.tableRows.addEventListener('click', (event) => {
+      if ((event.target as HTMLElement).closest('.formula-input')) return;
       const rowEl = (event.target as HTMLElement).closest<HTMLElement>('.table-row.virtual');
       if (!rowEl) return;
       const index = Number(rowEl.dataset.rowIndex);
       if (Number.isFinite(index)) this.selectRow(index);
+    });
+    this.tableRows.addEventListener('input', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.matches('.formula-input')) {
+        this.handleFormulaInput(target as HTMLInputElement);
+      }
+    });
+    this.tableRows.addEventListener('keydown', (event) => {
+      const target = event.target as HTMLElement;
+      if (!target.matches('.formula-input')) return;
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        (target as HTMLInputElement).blur();
+      }
     });
     window.addEventListener('keydown', this.onKeyDown);
   }
@@ -418,6 +459,13 @@ export class SeriesView {
     this.rowTimes = series.rows.map((row) => row.timestampMs);
     this.selectedRowIndex = null;
     this.currentRowIndex = null;
+    for (const timer of this.formulaSaveTimers.values()) window.clearTimeout(timer);
+    this.formulaSaveTimers.clear();
+    this.formulas.clear();
+    for (const parameter of series.parameters) {
+      const stored = readStoredItem(formulaStorageKey(parameter.key));
+      if (stored && stored.trim() !== '') this.formulas.set(parameter.key, stored);
+    }
     const numericParams = series.parameters.filter((parameter) => parameter.hasNumeric);
     const defaults = numericParams.length > 0 ? numericParams : series.parameters;
     this.visibleKeys = new Set(defaults.slice(0, 6).map((parameter) => parameter.key));
@@ -958,9 +1006,88 @@ export class SeriesView {
     this.renderVirtualRows();
   }
 
+  private computeCell(
+    formulaText: string,
+    row: SeriesRow,
+  ): { text: string; error: boolean; title: string } {
+    if (formulaText.trim() === '') return { text: '', error: false, title: '' };
+    const result = evaluateFormula(formulaText, { raw: row.value, hex: row.value });
+    if (!result.ok) return { text: 'Erreur', error: true, title: result.error };
+    if (result.value == null) {
+      return { text: '—', error: false, title: 'Valeur brute absente pour cette ligne' };
+    }
+    return { text: formatComputedValue(result.value), error: false, title: '' };
+  }
+
+  private applyComputedCell(cell: HTMLElement, formulaText: string, row: SeriesRow): void {
+    const computed = this.computeCell(formulaText, row);
+    cell.textContent = computed.text;
+    cell.classList.toggle('error', computed.error);
+    cell.title = computed.title;
+  }
+
+  private handleFormulaInput(input: HTMLInputElement): void {
+    const series = this.series;
+    const paramKey = input.dataset.paramKey;
+    if (!series || !paramKey) return;
+    const formula = input.value;
+    this.formulas.set(paramKey, formula);
+    const editedRowIndex = Number(input.dataset.rowIndex);
+    const editedRow = series.rows[editedRowIndex];
+    const probe = editedRow
+      ? evaluateFormula(formula, { raw: editedRow.value, hex: editedRow.value })
+      : null;
+    const syntaxError = probe != null && !probe.ok;
+    const errorMessage = probe != null && !probe.ok ? probe.error : '';
+    for (const rowEl of this.tableRows.querySelectorAll<HTMLElement>('.table-row.virtual')) {
+      if (rowEl.dataset.paramKey !== paramKey) continue;
+      const rowIndex = Number(rowEl.dataset.rowIndex);
+      const row = series.rows[rowIndex];
+      if (!row) continue;
+      const otherInput = rowEl.querySelector<HTMLInputElement>('.formula-input');
+      if (otherInput) {
+        if (otherInput !== input) otherInput.value = formula;
+        otherInput.classList.toggle('invalid', syntaxError);
+        otherInput.title = syntaxError ? errorMessage : FORMULA_INPUT_HELP;
+      }
+      const cell = rowEl.querySelector<HTMLElement>('.computed-cell');
+      if (cell) this.applyComputedCell(cell, formula, row);
+    }
+    this.scheduleFormulaSave(paramKey, formula);
+  }
+
+  private scheduleFormulaSave(paramKey: string, value: string): void {
+    const existing = this.formulaSaveTimers.get(paramKey);
+    if (existing != null) window.clearTimeout(existing);
+    const timer = window.setTimeout(() => {
+      this.formulaSaveTimers.delete(paramKey);
+      const storage = getStorage();
+      if (!storage) return;
+      try {
+        storage.setItem(formulaStorageKey(paramKey), value);
+      } catch {
+        // Stockage indisponible : la formule reste en mémoire.
+      }
+    }, 250);
+    this.formulaSaveTimers.set(paramKey, timer);
+  }
+
   private renderVirtualRows(): void {
     const series = this.series;
     if (!series || this.destroyed) return;
+    const activeElement = document.activeElement;
+    let restoreFocus: { rowIndex: string; start: number | null; end: number | null } | null = null;
+    if (
+      activeElement instanceof HTMLInputElement &&
+      activeElement.classList.contains('formula-input') &&
+      this.tableRows.contains(activeElement)
+    ) {
+      restoreFocus = {
+        rowIndex: activeElement.dataset.rowIndex ?? '',
+        start: activeElement.selectionStart,
+        end: activeElement.selectionEnd,
+      };
+    }
     const headerHeight = this.tableHeader.offsetHeight || TABLE_HEADER_FALLBACK;
     const scrollTop = Math.max(0, this.tableScroll.scrollTop - headerHeight);
     const viewHeight = this.tableScroll.clientHeight || 380;
@@ -980,7 +1107,10 @@ export class SeriesView {
         (row.index === this.currentRowIndex ? ' current' : '');
       div.style.transform = `translateY(${position * ROW_HEIGHT}px)`;
       div.dataset.rowIndex = String(row.index);
+      div.dataset.paramKey = row.parameterKey;
       const hex = decimalToHex(row.rawValue);
+      const formula = this.formulas.get(row.parameterKey) ?? '';
+      const computed = this.computeCell(formula, row);
       div.innerHTML =
         `<div class="cell mono muted">${row.index + 1}</div>` +
         `<div class="cell mono">${escapeHtml(formatRelative(rel))}</div>` +
@@ -990,10 +1120,27 @@ export class SeriesView {
         `<div class="cell ellipsis" title="${escapeHtml(row.parameterName)}">${escapeHtml(row.parameterName)}</div>` +
         `<div class="cell mono right">${escapeHtml(row.rawValue || '—')}</div>` +
         `<div class="cell mono">${escapeHtml(hex || '—')}</div>` +
+        `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" data-param-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : escapeHtml(FORMULA_INPUT_HELP)}" spellcheck="false" autocomplete="off" /></div>` +
+        `<div class="cell mono right computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</div>` +
         `<div class="cell mono ellipsis" title="${escapeHtml(row.rawFrame)}">${escapeHtml(row.rawFrame || '—')}</div>`;
       fragment.appendChild(div);
     }
     this.tableRows.replaceChildren(fragment);
+    if (restoreFocus) {
+      const input = this.tableRows.querySelector<HTMLInputElement>(
+        `.formula-input[data-row-index="${restoreFocus.rowIndex}"]`,
+      );
+      if (input) {
+        input.focus({ preventScroll: true });
+        if (restoreFocus.start != null && restoreFocus.end != null) {
+          try {
+            input.setSelectionRange(restoreFocus.start, restoreFocus.end);
+          } catch {
+            // Ignoré.
+          }
+        }
+      }
+    }
   }
 
   private scrollToRowPosition(position: number): void {
@@ -1037,6 +1184,8 @@ export class SeriesView {
     if (this.rafId != null) cancelAnimationFrame(this.rafId);
     if (this.scrollRaf != null) cancelAnimationFrame(this.scrollRaf);
     if (this.filterTimer != null) window.clearTimeout(this.filterTimer);
+    for (const timer of this.formulaSaveTimers.values()) window.clearTimeout(timer);
+    this.formulaSaveTimers.clear();
     window.removeEventListener('keydown', this.onKeyDown);
     this.unsubscribePlayer();
     this.player.pause();

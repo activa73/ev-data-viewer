@@ -1018,6 +1018,27 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
+.table-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 14px;
+}
+
+.formula-hint {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.formula-hint code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--bg-panel-2);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
 .table-scroll {
   position: relative;
   height: 390px;
@@ -1026,10 +1047,12 @@ select {
 
 .table-row {
   display: grid;
-  grid-template-columns: 52px 94px 186px 56px 58px minmax(140px, 1fr) 96px 92px minmax(170px, 1.3fr);
+  grid-template-columns:
+    52px 94px 186px 56px 58px minmax(140px, 1fr) 92px 84px minmax(150px, 1fr) 110px
+    minmax(170px, 1.3fr);
   align-items: center;
   column-gap: 8px;
-  min-width: 1060px;
+  min-width: 1300px;
   padding: 0 14px;
 }
 
@@ -1049,7 +1072,7 @@ select {
 
 .table-spacer {
   position: relative;
-  min-width: 1060px;
+  min-width: 1300px;
 }
 
 .table-rows {
@@ -1099,6 +1122,42 @@ select {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.formula-cell {
+  overflow: visible;
+}
+
+.formula-input {
+  width: 100%;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-panel-2);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.formula-input::placeholder {
+  color: var(--muted);
+  opacity: 0.65;
+}
+
+.formula-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.formula-input.invalid {
+  border-color: var(--error);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error) 20%, transparent);
+}
+
+.computed-cell.error {
+  color: var(--error);
 }
 
 /* ---------- Log view ---------- */
