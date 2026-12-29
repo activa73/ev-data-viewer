@@ -26,6 +26,10 @@ export interface SeriesPoint {
   rawFrame: string;
   value: number | null;
   rowIndex: number;
+  /** Libellé affiché dans les info-bulles pour une courbe calculée. */
+  displayText?: string;
+  /** Complément affiché en petit dans les info-bulles (ex. « brut 184 »). */
+  displaySub?: string;
 }
 
 export interface ParameterSeries {

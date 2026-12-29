@@ -2,7 +2,6 @@ import {
   PLOT_PADDING,
   clamp,
   formatRawTick,
-  nearestIndexByTime,
   niceTicks,
   panViewport,
   zoomViewport,
@@ -62,6 +61,35 @@ function upperBound(points: SeriesPoint[], targetMs: number): number {
   return low;
 }
 
+function nearestPointIndex(points: SeriesPoint[], targetMs: number): number {
+  const length = points.length;
+  if (length === 0) return -1;
+  let low = 0;
+  let high = length - 1;
+  let before = -1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (points[mid].timestampMs <= targetMs) {
+      before = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  if (before < 0) return 0;
+  if (before >= length - 1) return length - 1;
+  const after = before + 1;
+  return targetMs - points[before].timestampMs <= points[after].timestampMs - targetMs
+    ? before
+    : after;
+}
+
+interface DisplayCurve {
+  parameter: ParameterSeries;
+  kind: 'raw' | 'calc';
+  colorIndex: number;
+}
+
 export class TimeSeriesChart {
   private readonly wrap: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
@@ -73,7 +101,9 @@ export class TimeSeriesChart {
 
   private series: SeriesData | null = null;
   private colorIndex = new Map<string, number>();
-  private visibleKeys = new Set<string>();
+  private computedByKey = new Map<string, ParameterSeries>();
+  private rawKeys = new Set<string>();
+  private calcKeys = new Set<string>();
   private domain: Viewport = { start: 0, end: 1 };
   private viewportState: Viewport = { start: 0, end: 1 };
   private playhead: number | null = null;
@@ -223,29 +253,47 @@ export class TimeSeriesChart {
   private showTooltip(rel: number, clientX: number, clientY: number): void {
     const series = this.series;
     if (!series) return;
-    const params = series.parameters.filter((parameter) => this.visibleKeys.has(parameter.key));
-    if (params.length === 0) {
+    const targetMs = series.startMs + rel * 1000;
+    const rows: string[] = [];
+    series.parameters.forEach((parameter) => {
+      const showRaw = this.rawKeys.has(parameter.key);
+      const computed = this.computedByKey.get(parameter.key);
+      const showCalc = this.calcKeys.has(parameter.key);
+      if ((!showRaw && !showCalc) || parameter.points.length === 0) return;
+      const color = parameterColor(this.colorIndex.get(parameter.key) ?? 0);
+      if (showRaw) {
+        const index = nearestPointIndex(parameter.points, targetMs);
+        if (index >= 0) {
+          const point = parameter.points[index];
+          const hex = decimalToHex(point.rawValue);
+          const valueText = point.rawValue === '' ? '—' : point.rawValue;
+          const frame = point.rawFrame ? ` title="${escapeHtml(point.rawFrame)}"` : '';
+          rows.push(
+            `<div class="tip-row"><span class="tip-dot" style="background:${color}"></span>` +
+              `<span class="tip-name">${escapeHtml(parameter.name)}</span>` +
+              `<span class="tip-value"${frame}>${escapeHtml(valueText)}${hex ? ` <em>${hex}</em>` : ''}</span></div>`,
+          );
+        }
+      }
+      if (showCalc && computed && computed.points.length > 0) {
+        const index = nearestPointIndex(computed.points, targetMs);
+        if (index >= 0) {
+          const point = computed.points[index];
+          const valueText = point.displayText ?? (point.value != null ? String(point.value) : '—');
+          const sub = point.displaySub ?? '';
+          const frame = point.rawFrame ? ` title="${escapeHtml(point.rawFrame)}"` : '';
+          rows.push(
+            `<div class="tip-row"><span class="tip-dot calc" style="border-color:${color}"></span>` +
+              `<span class="tip-name">${escapeHtml(parameter.name)} <em>calc</em></span>` +
+              `<span class="tip-value"${frame}>${escapeHtml(valueText)}${sub ? ` <em>${escapeHtml(sub)}</em>` : ''}</span></div>`,
+          );
+        }
+      }
+    });
+    if (rows.length === 0) {
       this.hideTooltip();
       return;
     }
-    const targetMs = series.startMs + rel * 1000;
-    const rows: string[] = [];
-    params.forEach((parameter) => {
-      if (parameter.points.length === 0) return;
-      const times = parameter.points.map((point) => point.timestampMs);
-      const index = nearestIndexByTime(times, targetMs);
-      if (index < 0) return;
-      const point = parameter.points[index];
-      const color = parameterColor(this.colorIndex.get(parameter.key) ?? 0);
-      const hex = decimalToHex(point.rawValue);
-      const valueText = point.rawValue === '' ? '—' : point.rawValue;
-      const frame = point.rawFrame ? ` title="${escapeHtml(point.rawFrame)}"` : '';
-      rows.push(
-        `<div class="tip-row"><span class="tip-dot" style="background:${color}"></span>` +
-          `<span class="tip-name">${escapeHtml(parameter.name)}</span>` +
-          `<span class="tip-value"${frame}>${escapeHtml(valueText)}${hex ? ` <em>${hex}</em>` : ''}</span></div>`,
-      );
-    });
     const pointTime = formatTimestampLocal(targetMs);
     this.tooltip.innerHTML =
       `<div class="tip-time">${escapeHtml(formatRelative(rel))} <span>· ${escapeHtml(pointTime)}</span></div>` +
@@ -277,8 +325,14 @@ export class TimeSeriesChart {
     this.render();
   }
 
-  setVisibleKeys(keys: Set<string>): void {
-    this.visibleKeys = new Set(keys);
+  setComputedData(map: Map<string, ParameterSeries>): void {
+    this.computedByKey = new Map(map);
+    this.render();
+  }
+
+  setVisibleCurves(rawKeys: Set<string>, calcKeys: Set<string>): void {
+    this.rawKeys = new Set(rawKeys);
+    this.calcKeys = new Set(calcKeys);
     this.render();
   }
 
@@ -350,11 +404,20 @@ export class TimeSeriesChart {
     const plotHeight = this.height - top - bottom;
     if (plotWidth <= 10 || plotHeight <= 10) return;
 
-    const numericParams = series.parameters.filter(
-      (parameter) => this.visibleKeys.has(parameter.key) && parameter.hasNumeric,
-    );
-    if (numericParams.length === 0) {
-      this.drawMessage('Sélectionnez au moins un paramètre numérique pour afficher les courbes');
+    const curves: DisplayCurve[] = [];
+    series.parameters.forEach((parameter, index) => {
+      if (this.rawKeys.has(parameter.key) && parameter.hasNumeric) {
+        curves.push({ parameter, kind: 'raw', colorIndex: index });
+      }
+      if (this.calcKeys.has(parameter.key)) {
+        const computed = this.computedByKey.get(parameter.key);
+        if (computed?.hasNumeric) {
+          curves.push({ parameter: computed, kind: 'calc', colorIndex: index });
+        }
+      }
+    });
+    if (curves.length === 0) {
+      this.drawMessage('Sélectionnez au moins une courbe (brut ou calculé)');
       return;
     }
 
@@ -364,11 +427,11 @@ export class TimeSeriesChart {
     const xOf = (rel: number): number =>
       left + ((rel - viewport.start) / span) * plotWidth;
 
-    const single = numericParams.length === 1;
+    const single = curves.length === 1;
     let rawLo = 0;
     let rawHi = 1;
     if (single) {
-      const parameter = numericParams[0];
+      const parameter = curves[0].parameter;
       rawLo = parameter.min;
       rawHi = parameter.max;
       if (rawLo === rawHi) {
@@ -445,9 +508,11 @@ export class TimeSeriesChart {
     ctx.rect(left, top, plotWidth, plotHeight);
     ctx.clip();
 
-    for (const parameter of numericParams) {
+    for (const curve of curves) {
+      const parameter = curve.parameter;
       if (parameter.points.length === 0) continue;
-      const color = parameterColor(this.colorIndex.get(parameter.key) ?? 0);
+      const color = parameterColor(curve.colorIndex);
+      const dashed = curve.kind === 'calc';
       const yOf = (value: number): number =>
         single ? yOfRaw(value) : yOfNorm(normOf(parameter, value));
       const points = parameter.points;
@@ -486,8 +551,10 @@ export class TimeSeriesChart {
         ctx.lineWidth = 1.6;
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
+        ctx.setLineDash(dashed ? [6, 4] : []);
         ctx.stroke();
-        if (visible.length <= 250) {
+        ctx.setLineDash([]);
+        if (!dashed && visible.length <= 250) {
           ctx.fillStyle = color;
           for (const point of visible) {
             ctx.beginPath();
@@ -523,7 +590,7 @@ export class TimeSeriesChart {
             ctx.lineTo(columns[i].x, columns[i].min);
           }
           ctx.closePath();
-          ctx.fillStyle = hexToRgba(color, 0.22);
+          ctx.fillStyle = hexToRgba(color, dashed ? 0.08 : 0.22);
           ctx.fill();
           ctx.beginPath();
           columns.forEach((column, index) => {
@@ -533,7 +600,9 @@ export class TimeSeriesChart {
           });
           ctx.strokeStyle = color;
           ctx.lineWidth = 1.3;
+          ctx.setLineDash(dashed ? [6, 4] : []);
           ctx.stroke();
+          ctx.setLineDash([]);
         }
       }
     }

@@ -567,8 +567,8 @@ select {
 .param-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 9px 4px 6px;
+  gap: 5px;
+  padding: 3px 9px 3px 4px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--bg-panel-2);
@@ -584,16 +584,67 @@ select {
 
 .param-chip.active {
   opacity: 1;
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--chip-color, var(--accent)) 45%, var(--border));
+  background: color-mix(in srgb, var(--chip-color, var(--accent)) 8%, var(--bg-panel-2));
 }
 
-.param-chip input {
-  width: 13px;
-  height: 13px;
+.chip-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    color 0.15s;
+}
+
+.chip-flag:hover:not(.disabled) {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.chip-flag.active {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--chip-color, var(--accent)) 55%, var(--border));
+  background: color-mix(in srgb, var(--chip-color, var(--accent)) 16%, transparent);
+}
+
+.chip-flag.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.chip-flag input {
+  width: 11px;
+  height: 11px;
   margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+.chip-flag.disabled input {
+  cursor: not-allowed;
+}
+
+.line-swatch {
+  display: inline-block;
+  width: 13px;
+  height: 0;
+  border-top: 2px solid currentColor;
+}
+
+.line-swatch.dashed {
+  border-top-style: dashed;
 }
 
 .chip-dot {
@@ -684,12 +735,24 @@ select {
   border-radius: 50%;
 }
 
+.tip-dot.calc {
+  background: transparent;
+  border: 1.5px dashed currentColor;
+}
+
 .tip-name {
   max-width: 170px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
+}
+
+.tip-name em {
+  color: var(--muted);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 500;
 }
 
 .tip-value {

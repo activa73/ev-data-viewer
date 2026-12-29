@@ -41,7 +41,9 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   texte, colonnes valeur brute décimale / hex / trame.
 - Colonnes **Formule** et **Valeur calculée** : la formule saisie s'applique à tout
   le **couple ECU + DID** (`DA/02D2` et `DB/02D2` sont indépendants) et est mémorisée
-  dans le navigateur. Variables : `raw`
+  dans le navigateur. Chaque puce de paramètre propose deux cases **brut** (trait
+  plein) et **calc** (trait pointillé) pour afficher la valeur brute, la valeur
+  calculée, ou les deux ; le choix est mémorisé. Variables : `raw`
   (valeur brute décimale) et `hex` (même valeur en hexadécimal) ; opérateurs
   `+ - * / % ** & | ^ << >> ~`, parenthèses, littéraux `0x…`, fonctions `abs`,
   `round(x[, n])`, `floor`, `ceil`, `trunc`, `sqrt`, `sign`, `min`, `max`,

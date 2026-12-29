@@ -31,7 +31,7 @@ import {
   type SyncSidecar,
 } from '../lib/sync';
 import { formatClock, formatTimestampLocal, formatTimeLocal } from '../lib/time';
-import type { SeriesData, SeriesRow } from '../lib/types';
+import type { ParameterSeries, SeriesData, SeriesRow } from '../lib/types';
 import { TimeSeriesChart } from './chart';
 import { ICONS, escapeHtml, query } from './dom';
 import { parameterColor } from './palette';
@@ -49,11 +49,16 @@ export type ApplySyncResult =
 const ROW_HEIGHT = 32;
 const TABLE_HEADER_FALLBACK = 34;
 const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
+const CURVES_KEY_PREFIX = 'ev-data-viewer.curves.v1.';
 const FORMULA_INPUT_HELP =
   'Variables : raw (valeur brute décimale) ou hex · valable pour ce couple ECU/DID · ex. (raw - 300) * 0.01';
 
 function formulaStorageKey(parameterKey: string): string {
   return `${FORMULA_KEY_PREFIX}${parameterKey}`;
+}
+
+function curvesStorageKey(parameterKey: string): string {
+  return `${CURVES_KEY_PREFIX}${parameterKey}`;
 }
 
 function readStoredItem(key: string): string | null {
@@ -91,7 +96,8 @@ export class SeriesView {
   private offsetSec = 0;
   private domain: Viewport = { start: 0, end: 1 };
   private viewport: Viewport = { start: 0, end: 1 };
-  private visibleKeys = new Set<string>();
+  private rawKeys = new Set<string>();
+  private calcKeys = new Set<string>();
   private selectedRowIndex: number | null = null;
   private currentRowIndex: number | null = null;
   private filteredRows: SeriesRow[] = [];
@@ -103,6 +109,7 @@ export class SeriesView {
   private destroyed = false;
   private filterTimer: number | null = null;
   private lastPlayingState: boolean | null = null;
+  private chartDataTimer: number | null = null;
   private readonly formulas = new Map<string, string>();
   private readonly formulaSaveTimers = new Map<string, number>();
 
@@ -311,10 +318,32 @@ export class SeriesView {
       const target = event.target as HTMLInputElement;
       if (!target.matches('input[type="checkbox"]') || !this.series) return;
       const key = target.dataset.key ?? '';
-      if (target.checked) this.visibleKeys.add(key);
-      else this.visibleKeys.delete(key);
-      target.closest('.param-chip')?.classList.toggle('active', target.checked);
-      this.chart.setVisibleKeys(this.visibleKeys);
+      if (!key) return;
+      if (target.classList.contains('chip-calc-toggle')) {
+        if (target.checked) this.calcKeys.add(key);
+        else this.calcKeys.delete(key);
+        this.persistCurveSelection(key);
+        this.refreshChipStates();
+        this.applyChartData();
+        return;
+      }
+      if (target.classList.contains('chip-raw-toggle')) {
+        if (target.checked) this.rawKeys.add(key);
+        else this.rawKeys.delete(key);
+      }
+      this.persistCurveSelection(key);
+      this.refreshChipStates();
+      this.chart.setVisibleCurves(this.rawKeys, this.calcKeys);
+    });
+    this.chipsEl.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('label, input')) return;
+      const chip = target.closest<HTMLElement>('.param-chip');
+      if (!chip) return;
+      const rawToggle = chip.querySelector<HTMLInputElement>('.chip-raw-toggle');
+      if (!rawToggle) return;
+      rawToggle.checked = !rawToggle.checked;
+      rawToggle.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
     this.container.addEventListener('click', (event) => {
@@ -460,6 +489,10 @@ export class SeriesView {
     this.currentRowIndex = null;
     for (const timer of this.formulaSaveTimers.values()) window.clearTimeout(timer);
     this.formulaSaveTimers.clear();
+    if (this.chartDataTimer != null) {
+      window.clearTimeout(this.chartDataTimer);
+      this.chartDataTimer = null;
+    }
     this.formulas.clear();
     for (const parameter of series.parameters) {
       const stored = readStoredItem(formulaStorageKey(parameter.key));
@@ -467,11 +500,20 @@ export class SeriesView {
     }
     const numericParams = series.parameters.filter((parameter) => parameter.hasNumeric);
     const defaults = numericParams.length > 0 ? numericParams : series.parameters;
-    this.visibleKeys = new Set(defaults.slice(0, 6).map((parameter) => parameter.key));
-    this.chart.setData(series);
-    this.chart.setVisibleKeys(this.visibleKeys);
+    this.rawKeys = new Set(defaults.slice(0, 6).map((parameter) => parameter.key));
+    this.calcKeys = new Set();
+    for (const parameter of series.parameters) {
+      const saved = this.readStoredCurveSelection(parameter.key);
+      if (!saved) continue;
+      if (saved.raw) this.rawKeys.add(parameter.key);
+      else this.rawKeys.delete(parameter.key);
+      if (saved.calc && (this.formulas.get(parameter.key)?.trim() ?? '') !== '') {
+        this.calcKeys.add(parameter.key);
+      }
+    }
     this.buildChips();
     this.buildParamFilter();
+    this.applyChartData();
     this.updateStats();
     this.renderWarnings(series.warnings);
     this.domain = this.computeDomain();
@@ -720,35 +762,180 @@ export class SeriesView {
     this.callbacks.onToast(`Audio centré sur la plage CSV · offset ${formatOffsetMs(next)}`, 'info');
   }
 
+  private readStoredCurveSelection(parameterKey: string): { raw: boolean; calc: boolean } | null {
+    const stored = readStoredItem(curvesStorageKey(parameterKey));
+    if (!stored) return null;
+    try {
+      const parsed = JSON.parse(stored) as { raw?: unknown; calc?: unknown };
+      return { raw: parsed.raw === true, calc: parsed.calc === true };
+    } catch {
+      return null;
+    }
+  }
+
+  private persistCurveSelection(parameterKey: string): void {
+    const storage = getStorage();
+    if (!storage) return;
+    try {
+      storage.setItem(
+        curvesStorageKey(parameterKey),
+        JSON.stringify({ raw: this.rawKeys.has(parameterKey), calc: this.calcKeys.has(parameterKey) }),
+      );
+    } catch {
+      // Stockage indisponible : la sélection reste en mémoire.
+    }
+  }
+
   private buildChips(): void {
     const series = this.series;
     if (!series) return;
     this.chipsEl.replaceChildren();
     series.parameters.forEach((parameter, index) => {
-      const label = document.createElement('label');
-      label.className = 'param-chip' + (this.visibleKeys.has(parameter.key) ? ' active' : '');
-      label.title =
+      const color = parameterColor(index);
+      const chip = document.createElement('div');
+      chip.className = 'param-chip';
+      chip.dataset.key = parameter.key;
+      chip.style.setProperty('--chip-color', color);
+      chip.title =
         `${parameter.name} · ECU ${parameter.ecu} · DID ${parameter.did} · ` +
         `${parameter.points.length} point(s)` +
         (parameter.hasNumeric
           ? ` · valeurs ${formatNumber(parameter.min)} à ${formatNumber(parameter.max)}`
           : ' · non numérique');
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.checked = this.visibleKeys.has(parameter.key);
-      checkbox.dataset.key = parameter.key;
+
+      const rawLabel = document.createElement('label');
+      rawLabel.className = 'chip-flag chip-raw';
+      rawLabel.title = 'Afficher la valeur brute (trait plein)';
+      const rawInput = document.createElement('input');
+      rawInput.type = 'checkbox';
+      rawInput.className = 'chip-raw-toggle';
+      rawInput.dataset.key = parameter.key;
+      rawInput.checked = this.rawKeys.has(parameter.key);
+      const rawSwatch = document.createElement('span');
+      rawSwatch.className = 'line-swatch solid';
+      rawSwatch.style.borderTopColor = color;
+      const rawText = document.createElement('span');
+      rawText.textContent = 'brut';
+      rawLabel.append(rawInput, rawSwatch, rawText);
+
+      const calcLabel = document.createElement('label');
+      calcLabel.className = 'chip-flag chip-calc';
+      const calcInput = document.createElement('input');
+      calcInput.type = 'checkbox';
+      calcInput.className = 'chip-calc-toggle';
+      calcInput.dataset.key = parameter.key;
+      calcInput.checked = this.calcKeys.has(parameter.key);
+      const calcSwatch = document.createElement('span');
+      calcSwatch.className = 'line-swatch dashed';
+      calcSwatch.style.borderTopColor = color;
+      const calcText = document.createElement('span');
+      calcText.textContent = 'calc';
+      calcLabel.append(calcInput, calcSwatch, calcText);
+
       const dot = document.createElement('span');
       dot.className = 'chip-dot';
-      dot.style.background = parameterColor(index);
-      const text = document.createElement('span');
-      text.className = 'chip-name';
-      text.textContent = parameter.name;
+      dot.style.background = color;
       const meta = document.createElement('span');
       meta.className = 'chip-meta';
       meta.textContent = `${parameter.ecu}/${parameter.did}`;
-      label.append(checkbox, dot, meta, text);
-      this.chipsEl.appendChild(label);
+      const text = document.createElement('span');
+      text.className = 'chip-name';
+      text.textContent = parameter.name;
+      chip.append(rawLabel, calcLabel, dot, meta, text);
+      this.chipsEl.appendChild(chip);
     });
+    this.refreshChipStates();
+  }
+
+  private refreshChipStates(): void {
+    const series = this.series;
+    if (!series) return;
+    for (const chip of this.chipsEl.querySelectorAll<HTMLElement>('.param-chip')) {
+      const key = chip.dataset.key ?? '';
+      if (!key) continue;
+      const hasFormula = (this.formulas.get(key) ?? '').trim() !== '';
+      if (this.calcKeys.has(key) && !hasFormula) {
+        this.calcKeys.delete(key);
+        this.persistCurveSelection(key);
+      }
+      const rawEnabled = this.rawKeys.has(key);
+      const calcEnabled = this.calcKeys.has(key);
+      const rawToggle = chip.querySelector<HTMLInputElement>('.chip-raw-toggle');
+      const calcToggle = chip.querySelector<HTMLInputElement>('.chip-calc-toggle');
+      if (rawToggle) rawToggle.checked = rawEnabled;
+      if (calcToggle) {
+        calcToggle.checked = calcEnabled;
+        calcToggle.disabled = !hasFormula;
+      }
+      const rawLabel = chip.querySelector<HTMLElement>('.chip-raw');
+      if (rawLabel) rawLabel.classList.toggle('active', rawEnabled);
+      const calcLabel = chip.querySelector<HTMLElement>('.chip-calc');
+      if (calcLabel) {
+        calcLabel.classList.toggle('active', calcEnabled);
+        calcLabel.classList.toggle('disabled', !hasFormula);
+        calcLabel.title = hasFormula
+          ? 'Afficher la valeur calculée (trait pointillé)'
+          : 'Saisissez une formule dans le tableau pour activer la valeur calculée';
+      }
+      chip.classList.toggle('active', rawEnabled || calcEnabled);
+    }
+  }
+
+  private buildComputedParameters(): Map<string, ParameterSeries> {
+    const result = new Map<string, ParameterSeries>();
+    const series = this.series;
+    if (!series) return result;
+    for (const parameter of series.parameters) {
+      if (!this.calcKeys.has(parameter.key)) continue;
+      const formula = this.formulas.get(parameter.key) ?? '';
+      if (formula.trim() === '') continue;
+      const points = parameter.points.map((point) => {
+        const evaluation = evaluateFormula(formula, { raw: point.value, hex: point.value });
+        if (!evaluation.ok) {
+          return {
+            ...point,
+            value: null,
+            displayText: 'Erreur',
+            displaySub: evaluation.error,
+          };
+        }
+        const value = evaluation.value;
+        if (value == null) {
+          return { ...point, value: null, displayText: '—', displaySub: '' };
+        }
+        return {
+          ...point,
+          value,
+          displayText: formatComputedValue(value),
+          displaySub: point.rawValue === '' ? 'brut —' : `brut ${point.rawValue}`,
+        };
+      });
+      let min = Number.POSITIVE_INFINITY;
+      let max = Number.NEGATIVE_INFINITY;
+      let hasNumeric = false;
+      for (const point of points) {
+        if (point.value == null) continue;
+        hasNumeric = true;
+        if (point.value < min) min = point.value;
+        if (point.value > max) max = point.value;
+      }
+      result.set(parameter.key, {
+        ...parameter,
+        points,
+        min: hasNumeric ? min : 0,
+        max: hasNumeric ? max : 0,
+        hasNumeric,
+      });
+    }
+    return result;
+  }
+
+  private applyChartData(): void {
+    const series = this.series;
+    if (!series) return;
+    this.chart.setData(series);
+    this.chart.setComputedData(this.buildComputedParameters());
+    this.chart.setVisibleCurves(this.rawKeys, this.calcKeys);
   }
 
   private buildParamFilter(): void {
@@ -1030,6 +1217,7 @@ export class SeriesView {
     const parameterKey = input.dataset.formulaKey;
     if (!series || !parameterKey) return;
     const formula = input.value;
+    const wasComputed = this.calcKeys.has(parameterKey);
     this.formulas.set(parameterKey, formula);
     const editedRowIndex = Number(input.dataset.rowIndex);
     const editedRow = series.rows[editedRowIndex];
@@ -1051,6 +1239,14 @@ export class SeriesView {
       }
       const cell = rowEl.querySelector<HTMLElement>('.computed-cell');
       if (cell) this.applyComputedCell(cell, formula, row);
+    }
+    this.refreshChipStates();
+    if (wasComputed || this.calcKeys.has(parameterKey)) {
+      if (this.chartDataTimer != null) window.clearTimeout(this.chartDataTimer);
+      this.chartDataTimer = window.setTimeout(() => {
+        this.chartDataTimer = null;
+        this.applyChartData();
+      }, 150);
     }
     this.scheduleFormulaSave(parameterKey, formula);
   }
@@ -1183,6 +1379,7 @@ export class SeriesView {
     if (this.rafId != null) cancelAnimationFrame(this.rafId);
     if (this.scrollRaf != null) cancelAnimationFrame(this.scrollRaf);
     if (this.filterTimer != null) window.clearTimeout(this.filterTimer);
+    if (this.chartDataTimer != null) window.clearTimeout(this.chartDataTimer);
     for (const timer of this.formulaSaveTimers.values()) window.clearTimeout(timer);
     this.formulaSaveTimers.clear();
     window.removeEventListener('keydown', this.onKeyDown);
