@@ -1048,11 +1048,11 @@ select {
 .table-row {
   display: grid;
   grid-template-columns:
-    44px 80px 164px 44px 50px minmax(108px, 1fr) 76px 68px minmax(140px, 1.2fr)
-    minmax(128px, 1fr) 108px;
+    38px 88px 174px 44px 52px minmax(140px, 1.4fr) 92px 84px minmax(140px, 1.4fr)
+    minmax(130px, 1.2fr) 112px;
   align-items: center;
   column-gap: 6px;
-  min-width: 1100px;
+  min-width: 1175px;
   padding: 0 10px;
 }
 
@@ -1079,7 +1079,7 @@ select {
 
 .table-spacer {
   position: relative;
-  min-width: 1100px;
+  min-width: 1175px;
 }
 
 .table-rows {
