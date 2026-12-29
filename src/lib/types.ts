@@ -1,0 +1,81 @@
+export class CsvParseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CsvParseError';
+  }
+}
+
+export interface SeriesRow {
+  /** Index chronologique (0..n-1) après tri éventuel. */
+  index: number;
+  timestampMs: number;
+  ecu: string;
+  did: string;
+  parameterKey: string;
+  parameterName: string;
+  rawValue: string;
+  rawFrame: string;
+  /** Valeur numérique (approximation double au-delà de 2^53) pour les graphiques. */
+  value: number | null;
+}
+
+export interface SeriesPoint {
+  seq: number;
+  timestampMs: number;
+  rawValue: string;
+  rawFrame: string;
+  value: number | null;
+  rowIndex: number;
+}
+
+export interface ParameterSeries {
+  key: string;
+  ecu: string;
+  did: string;
+  name: string;
+  points: SeriesPoint[];
+  min: number;
+  max: number;
+  hasNumeric: boolean;
+  meanIntervalMs: number | null;
+  medianIntervalMs: number | null;
+}
+
+export interface SeriesData {
+  kind: 'series';
+  fileName: string;
+  rows: SeriesRow[];
+  parameters: ParameterSeries[];
+  startMs: number;
+  endMs: number;
+  durationMs: number;
+  warnings: string[];
+  ignoredRows: number;
+  outOfOrder: boolean;
+}
+
+export interface LogRow {
+  index: number;
+  timestampMs: number;
+  event: string;
+  ecuAddress: string;
+  ecuName: string;
+  did: string;
+  request: string;
+  result: string;
+  nrc: string;
+  durationMs: number | null;
+  sentFrame: string;
+  receivedFrame: string;
+  message: string;
+}
+
+export interface LogData {
+  kind: 'log';
+  fileName: string;
+  rows: LogRow[];
+  warnings: string[];
+  ignoredRows: number;
+}
+
+export type CsvKind = 'series' | 'log' | 'unknown';

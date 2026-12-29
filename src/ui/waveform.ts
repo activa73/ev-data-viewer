@@ -1,0 +1,270 @@
+import { PLOT_PADDING, clamp, type Viewport } from '../lib/chartMath';
+import type { AudioTrack } from '../audio/audioPlayer';
+
+export interface WaveformCallbacks {
+  onSeek?: (audioSec: number) => void;
+}
+
+interface WaveformTheme {
+  wave: string;
+  center: string;
+  cursor: string;
+  text: string;
+}
+
+export class WaveformView {
+  private readonly wrap: HTMLElement;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly statusEl: HTMLDivElement;
+  private readonly callbacks: WaveformCallbacks;
+  private readonly resizeObserver: ResizeObserver | null;
+  private readonly onWindowResize: () => void;
+
+  private track: AudioTrack | null = null;
+  private peaks: Float32Array | null = null;
+  private duration = 0;
+  private offset = 0;
+  private viewportState: Viewport = { start: 0, end: 1 };
+  private playheadAudio: number | null = null;
+  private statusText: string | null = null;
+  private seeking = false;
+  private width = 0;
+  private height = 0;
+  private theme: WaveformTheme = {
+    wave: '#4ea1ff',
+    center: 'rgba(255,255,255,0.15)',
+    cursor: '#e6edf7',
+    text: '#8a97ab',
+  };
+
+  constructor(container: HTMLElement, callbacks: WaveformCallbacks = {}) {
+    this.wrap = container;
+    this.callbacks = callbacks;
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'waveform-canvas';
+    this.statusEl = document.createElement('div');
+    this.statusEl.className = 'waveform-status';
+    this.wrap.append(this.canvas, this.statusEl);
+    const context = this.canvas.getContext('2d');
+    if (!context) throw new Error('Canvas 2D indisponible.');
+    this.ctx = context;
+    this.readTheme();
+    this.bindEvents();
+    this.resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.resize()) : null;
+    this.resizeObserver?.observe(this.wrap);
+    this.onWindowResize = () => this.resize();
+    window.addEventListener('resize', this.onWindowResize);
+    this.resize();
+  }
+
+  private bindEvents(): void {
+    const seekAt = (clientX: number): void => {
+      if (!this.track || this.duration <= 0) return;
+      const rect = this.canvas.getBoundingClientRect();
+      const plotWidth = rect.width - PLOT_PADDING.left - PLOT_PADDING.right;
+      if (plotWidth <= 0) return;
+      const ratio = clamp((clientX - rect.left - PLOT_PADDING.left) / plotWidth, 0, 1);
+      const span = this.viewportState.end - this.viewportState.start;
+      const csvRel = this.viewportState.start + ratio * span;
+      const audioSec = clamp(csvRel + this.offset, 0, this.duration);
+      this.callbacks.onSeek?.(audioSec);
+    };
+    this.canvas.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || !this.track) return;
+      this.seeking = true;
+      this.canvas.setPointerCapture(event.pointerId);
+      seekAt(event.clientX);
+    });
+    this.canvas.addEventListener('pointermove', (event) => {
+      if (!this.seeking) return;
+      seekAt(event.clientX);
+    });
+    const stop = (event: PointerEvent) => {
+      if (!this.seeking) return;
+      this.seeking = false;
+      if (this.canvas.hasPointerCapture(event.pointerId)) {
+        this.canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    this.canvas.addEventListener('pointerup', stop);
+    this.canvas.addEventListener('pointercancel', stop);
+  }
+
+  private readTheme(): void {
+    const styles = getComputedStyle(this.wrap);
+    const read = (name: string, fallback: string): string =>
+      styles.getPropertyValue(name).trim() || fallback;
+    this.theme = {
+      wave: read('--accent', '#4ea1ff'),
+      center: read('--chart-grid', 'rgba(255,255,255,0.15)'),
+      cursor: read('--text', '#e6edf7'),
+      text: read('--muted', '#8a97ab'),
+    };
+  }
+
+  setTrack(track: AudioTrack | null): void {
+    this.track = track;
+    this.duration = track?.duration ?? 0;
+    this.peaks = null;
+    this.playheadAudio = null;
+    this.updateStatus();
+    this.render();
+  }
+
+  setPeaks(peaks: Float32Array | null, duration: number): void {
+    this.peaks = peaks && peaks.length > 0 ? peaks : null;
+    if (duration > 0) this.duration = duration;
+    this.updateStatus();
+    this.render();
+  }
+
+  setStatus(text: string | null): void {
+    this.statusText = text;
+    this.updateStatus();
+    this.render();
+  }
+
+  setViewport(viewport: Viewport): void {
+    this.viewportState = { ...viewport };
+    this.render();
+  }
+
+  setOffset(offsetSec: number): void {
+    this.offset = offsetSec;
+    this.render();
+  }
+
+  setPlayhead(audioSec: number | null): void {
+    this.playheadAudio = audioSec;
+    this.render();
+  }
+
+  get hasTrack(): boolean {
+    return this.track != null;
+  }
+
+  refreshTheme(): void {
+    this.readTheme();
+    this.render();
+  }
+
+  private updateStatus(): void {
+    if (!this.track) {
+      this.statusEl.textContent = 'Aucun fichier audio associé';
+      this.statusEl.classList.remove('hidden');
+      return;
+    }
+    if (this.statusText) {
+      this.statusEl.textContent = this.statusText;
+      this.statusEl.classList.remove('hidden');
+      return;
+    }
+    if (!this.peaks && this.duration > 0) {
+      this.statusEl.textContent = "Calcul de l'onde sonore…";
+      this.statusEl.classList.remove('hidden');
+      return;
+    }
+    this.statusEl.classList.add('hidden');
+  }
+
+  resize(): void {
+    const rect = this.wrap.getBoundingClientRect();
+    this.width = Math.max(1, rect.width);
+    this.height = Math.max(1, rect.height);
+    const dpr = window.devicePixelRatio || 1;
+    this.canvas.width = Math.round(this.width * dpr);
+    this.canvas.height = Math.round(this.height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.render();
+  }
+
+  private render(): void {
+    const ctx = this.ctx;
+    if (this.width <= 1 || this.height <= 1) return;
+    ctx.clearRect(0, 0, this.width, this.height);
+    const { left, right, top, bottom } = PLOT_PADDING;
+    const plotWidth = this.width - left - right;
+    const plotHeight = this.height - top - bottom;
+    if (plotWidth <= 10 || plotHeight <= 10) return;
+    const span = this.viewportState.end - this.viewportState.start;
+    if (span <= 0) return;
+    const xOf = (rel: number): number =>
+      left + ((rel - this.viewportState.start) / span) * plotWidth;
+
+    const centerY = top + plotHeight / 2;
+    ctx.strokeStyle = this.theme.center;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(left, Math.round(centerY) + 0.5);
+    ctx.lineTo(left + plotWidth, Math.round(centerY) + 0.5);
+    ctx.stroke();
+
+    if (this.track && this.peaks && this.duration > 0) {
+      const peakCount = this.peaks.length / 2;
+      const columns: Array<{ x: number; min: number; max: number }> = [];
+      const amplitude = plotHeight / 2 - 2;
+      for (let col = 0; col < Math.floor(plotWidth); col++) {
+        const timeStart = this.viewportState.start + (col / plotWidth) * span + this.offset;
+        const timeEnd = this.viewportState.start + ((col + 1) / plotWidth) * span + this.offset;
+        if (timeEnd < 0 || timeStart > this.duration) continue;
+        const clampedStart = clamp(timeStart, 0, this.duration);
+        const clampedEnd = clamp(timeEnd, 0, this.duration);
+        let p0 = Math.floor((clampedStart / this.duration) * peakCount);
+        let p1 = Math.ceil((clampedEnd / this.duration) * peakCount);
+        p0 = clamp(p0, 0, peakCount - 1);
+        p1 = clamp(Math.max(p1, p0 + 1), 1, peakCount);
+        let min = 1;
+        let max = -1;
+        for (let p = p0; p < p1; p++) {
+          const lo = this.peaks[p * 2];
+          const hi = this.peaks[p * 2 + 1];
+          if (lo < min) min = lo;
+          if (hi > max) max = hi;
+        }
+        if (max < min) continue;
+        columns.push({
+          x: left + col + 0.5,
+          min: centerY - max * amplitude,
+          max: centerY - min * amplitude,
+        });
+      }
+      if (columns.length > 0) {
+        ctx.beginPath();
+        ctx.moveTo(columns[0].x, columns[0].min);
+        for (let i = 1; i < columns.length; i++) ctx.lineTo(columns[i].x, columns[i].min);
+        for (let i = columns.length - 1; i >= 0; i--) ctx.lineTo(columns[i].x, columns[i].max);
+        ctx.closePath();
+        ctx.fillStyle = this.theme.wave;
+        ctx.globalAlpha = 0.75;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    if (this.track && this.playheadAudio != null) {
+      const rel = this.playheadAudio - this.offset;
+      const x = xOf(rel);
+      if (x >= left - 1 && x <= left + plotWidth + 1) {
+        ctx.strokeStyle = this.theme.cursor;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, top + plotHeight);
+        ctx.stroke();
+        ctx.fillStyle = this.theme.cursor;
+        ctx.beginPath();
+        ctx.arc(x, top + 2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  destroy(): void {
+    this.resizeObserver?.disconnect();
+    window.removeEventListener('resize', this.onWindowResize);
+    this.canvas.remove();
+    this.statusEl.remove();
+  }
+}

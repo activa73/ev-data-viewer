@@ -1,0 +1,480 @@
+import { AudioPlayer } from '../audio/audioPlayer';
+import { detectCsvKind, isAudioFileName } from '../lib/detect';
+import { formatFileSize } from '../lib/format';
+import { parseCsvOffThread } from '../lib/parseClient';
+import type { LogData, SeriesData } from '../lib/types';
+import { ICONS, escapeHtml, query } from './dom';
+import { LogView } from './logView';
+import { SeriesView } from './seriesView';
+
+type Tab = 'series' | 'log';
+
+const DEMO_FILES: Array<{ name: string; type: string }> = [
+  { name: '20261229-174956_OBDCapture.csv', type: 'text/csv' },
+  { name: '20261229-175116_OBDCaptureSeries.csv', type: 'text/csv' },
+  { name: '20261229-175116_OBDCaptureSeries.m4a', type: 'audio/mp4' },
+];
+
+function isCsvCandidate(file: File): boolean {
+  return /\.(csv|txt)$/i.test(file.name) || file.type.includes('csv') || file.type.startsWith('text/');
+}
+
+function hasDraggedFiles(event: DragEvent): boolean {
+  return !!event.dataTransfer && [...event.dataTransfer.types].includes('Files');
+}
+
+export class App {
+  private readonly root: HTMLElement;
+  private readonly player = new AudioPlayer();
+  private readonly seriesMount: HTMLElement;
+  private readonly logMount: HTMLElement;
+  private readonly emptyEl: HTMLElement;
+  private readonly fileBar: HTMLElement;
+  private readonly tabsEl: HTMLElement;
+  private readonly tabButtons: HTMLButtonElement[];
+  private readonly dropOverlay: HTMLElement;
+  private readonly toastsEl: HTMLElement;
+  private readonly busyOverlay: HTMLElement;
+  private readonly busyText: HTMLElement;
+  private readonly themeBtn: HTMLButtonElement;
+  private readonly fileInput: HTMLInputElement;
+
+  private series: SeriesData | null = null;
+  private log: LogData | null = null;
+  private audioFile: File | null = null;
+  private seriesView: SeriesView | null = null;
+  private logView: LogView | null = null;
+  private activeTab: Tab | null = null;
+  private lastAppliedTab: Tab | null = null;
+  private busyDepth = 0;
+  private dragDepth = 0;
+
+  constructor(root: HTMLElement) {
+    this.root = root;
+    root.innerHTML = `
+      <header class="app-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21 L10 11 L15 17 L20 8 L28 21"/></svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-title">EV Data Viewer</div>
+            <div class="brand-sub">Captures OBD · CSV &amp; audio synchronisés</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn" data-action="demo" title="Charger les fichiers d'exemple inclus">Exemple</button>
+          <button type="button" class="btn primary" data-action="import">${ICONS.upload}<span>Importer</span></button>
+          <button type="button" class="btn icon-only" data-action="theme" title="Changer de thème"></button>
+        </div>
+      </header>
+      <div class="file-bar hidden" data-file-bar></div>
+      <nav class="tabs hidden" data-tabs aria-label="Vues">
+        <button type="button" class="tab" data-tab="series">Capture continue <span class="badge-count" data-tab-count="series"></span></button>
+        <button type="button" class="tab" data-tab="log">Journal OSD single <span class="badge-count" data-tab-count="log"></span></button>
+      </nav>
+      <main class="main">
+        <section class="empty-state" data-empty>
+          <div class="empty-hero">
+            <h1>Lisez vos captures OBD EV Data</h1>
+            <p>Séries continues, journal single et fichier audio associé — analysés et synchronisés localement dans votre navigateur.</p>
+            <div class="dropzone" data-dropzone>
+              <div class="dropzone-icon" aria-hidden="true">${ICONS.upload}</div>
+              <div class="dropzone-text">
+                <strong>Glissez-déposez vos fichiers ici</strong>
+                <span>CSV série continu · CSV journal OSD · audio M4A / MP3 / WAV</span>
+              </div>
+              <button type="button" class="btn primary" data-action="import-empty">Choisir des fichiers</button>
+            </div>
+            <div class="empty-actions">
+              <button type="button" class="btn ghost" data-action="demo-empty">Ou charger l'exemple inclus (continu + journal + audio)</button>
+            </div>
+            <div class="format-cards">
+              <div class="format-card">
+                <h3>Capture continue</h3>
+                <code>…_OBDCaptureSeries.csv</code>
+                <p>Séries temporelles par paramètre (ECU + DID), valeurs brutes, trames, graphique zoomable et tableau virtuel.</p>
+              </div>
+              <div class="format-card">
+                <h3>Journal OSD single</h3>
+                <code>…_OBDCapture.csv</code>
+                <p>Connexions, requêtes UDS 0x22, résultats, NRC, durées et trames envoyées / reçues, avec filtres et synthèse.</p>
+              </div>
+              <div class="format-card">
+                <h3>Audio synchronisé</h3>
+                <code>…_OBDCaptureAudio.m4a</code>
+                <p>Onde sonore, lecture pilotée par le temps CSV et calage fin manuel par offset ou point d'ancrage.</p>
+              </div>
+            </div>
+            <p class="privacy-note">🔒 Aucun fichier n'est envoyé sur Internet — tout est traité localement dans le navigateur.</p>
+          </div>
+        </section>
+        <div class="view-host">
+          <div class="view hidden" data-view="series"></div>
+          <div class="view hidden" data-view="log"></div>
+        </div>
+      </main>
+      <input type="file" hidden multiple data-file-input accept=".csv,.m4a,.mp3,.wav,.ogg,.aac,.flac,.opus,text/csv,audio/*" />
+      <div class="drop-overlay hidden" data-drop-overlay><div class="drop-card">Déposez vos fichiers CSV et audio</div></div>
+      <div class="toasts" data-toasts></div>
+      <div class="busy-overlay hidden" data-busy><div class="busy-card"><div class="spinner"></div><span data-busy-text>Analyse des fichiers…</span></div></div>
+    `;
+
+    this.seriesMount = query(root, '[data-view="series"]');
+    this.logMount = query(root, '[data-view="log"]');
+    this.emptyEl = query(root, '[data-empty]');
+    this.fileBar = query(root, '[data-file-bar]');
+    this.tabsEl = query(root, '[data-tabs]');
+    this.tabButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+    this.dropOverlay = query(root, '[data-drop-overlay]');
+    this.toastsEl = query(root, '[data-toasts]');
+    this.busyOverlay = query(root, '[data-busy]');
+    this.busyText = query(root, '[data-busy-text]');
+    this.themeBtn = query(root, '[data-action="theme"]');
+    this.fileInput = query(root, '[data-file-input]');
+
+    this.bindEvents();
+    this.updateThemeButton();
+    this.updateUi();
+  }
+
+  private bindEvents(): void {
+    this.root.addEventListener('click', (event) => {
+      const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
+      if (!target) return;
+      switch (target.dataset.action) {
+        case 'import':
+        case 'import-empty':
+          this.fileInput.click();
+          break;
+        case 'demo':
+        case 'demo-empty':
+          void this.loadDemo();
+          break;
+        case 'theme':
+          this.toggleTheme();
+          break;
+        default:
+          break;
+      }
+    });
+
+    this.fileBar.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-remove]');
+      if (!button) return;
+      this.removeFile(button.dataset.remove ?? '');
+    });
+
+    this.tabsEl.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-tab]');
+      if (!button) return;
+      const tab = button.dataset.tab as Tab | undefined;
+      if (tab === 'series' && this.series) {
+        this.activeTab = 'series';
+        this.updateUi();
+      } else if (tab === 'log' && this.log) {
+        this.activeTab = 'log';
+        this.updateUi();
+      }
+    });
+
+    this.fileInput.addEventListener('change', () => {
+      const files = this.fileInput.files ? [...this.fileInput.files] : [];
+      this.fileInput.value = '';
+      void this.handleFiles(files);
+    });
+
+    window.addEventListener('dragenter', (event) => {
+      if (!hasDraggedFiles(event)) return;
+      event.preventDefault();
+      this.dragDepth++;
+      this.dropOverlay.classList.remove('hidden');
+    });
+    window.addEventListener('dragover', (event) => {
+      if (!hasDraggedFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    });
+    window.addEventListener('dragleave', (event) => {
+      if (!hasDraggedFiles(event)) return;
+      this.dragDepth = Math.max(0, this.dragDepth - 1);
+      if (this.dragDepth === 0) this.dropOverlay.classList.add('hidden');
+    });
+    window.addEventListener('drop', (event) => {
+      if (!hasDraggedFiles(event)) return;
+      event.preventDefault();
+      this.dragDepth = 0;
+      this.dropOverlay.classList.add('hidden');
+      const files = event.dataTransfer ? [...event.dataTransfer.files] : [];
+      void this.handleFiles(files);
+    });
+  }
+
+  private getTheme(): 'dark' | 'light' {
+    return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  }
+
+  private updateThemeButton(): void {
+    const theme = this.getTheme();
+    this.themeBtn.innerHTML = theme === 'dark' ? ICONS.sun : ICONS.moon;
+    this.themeBtn.title = theme === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre';
+    this.themeBtn.setAttribute(
+      'aria-label',
+      theme === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre',
+    );
+  }
+
+  private toggleTheme(): void {
+    const next = this.getTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try {
+      window.localStorage.setItem('ev-data-viewer.theme', next);
+    } catch {
+      // Ignoré.
+    }
+    this.updateThemeButton();
+    this.seriesView?.refreshTheme();
+  }
+
+  private showBusy(text: string): void {
+    this.busyDepth++;
+    this.busyText.textContent = text;
+    this.busyOverlay.classList.remove('hidden');
+  }
+
+  private setBusyText(text: string): void {
+    this.busyText.textContent = text;
+  }
+
+  private hideBusy(): void {
+    this.busyDepth = Math.max(0, this.busyDepth - 1);
+    if (this.busyDepth === 0) this.busyOverlay.classList.add('hidden');
+  }
+
+  private toast(message: string, kind: 'info' | 'success' | 'error' = 'info', duration = 4200): void {
+    const element = document.createElement('div');
+    element.className = `toast ${kind}`;
+    element.textContent = message;
+    element.title = 'Cliquer pour masquer';
+    element.addEventListener('click', () => element.remove());
+    this.toastsEl.appendChild(element);
+    while (this.toastsEl.children.length > 5) {
+      this.toastsEl.firstElementChild?.remove();
+    }
+    window.setTimeout(() => {
+      element.classList.add('leaving');
+      window.setTimeout(() => element.remove(), 220);
+    }, duration);
+  }
+
+  private async handleFiles(files: File[]): Promise<void> {
+    if (files.length === 0) return;
+    this.showBusy('Analyse des fichiers…');
+    let added = 0;
+    let pendingAudio: File | null = null;
+    let pendingSeries: SeriesData | null = null;
+    let pendingLog: LogData | null = null;
+    try {
+      for (const file of files) {
+        try {
+          if (isAudioFileName(file.name, file.type)) {
+            pendingAudio = file;
+            added++;
+            continue;
+          }
+          if (!isCsvCandidate(file)) {
+            throw new Error('Type de fichier non pris en charge.');
+          }
+          this.setBusyText(`Analyse de ${file.name}…`);
+          const text = await file.text();
+          const kind = detectCsvKind(text);
+          if (kind === 'unknown') {
+            throw new Error('Format CSV non reconnu (en-tête inattendu).');
+          }
+          const parsed = await parseCsvOffThread(kind, text, file.name);
+          if (parsed.kind === 'series') pendingSeries = parsed;
+          else pendingLog = parsed;
+          added++;
+        } catch (error) {
+          this.toast(
+            `${file.name} : ${error instanceof Error ? error.message : 'erreur de lecture'}`,
+            'error',
+            6500,
+          );
+        }
+      }
+
+      if (pendingAudio) this.audioFile = pendingAudio;
+      if (pendingSeries) {
+        await this.setSeries(pendingSeries);
+      }
+      if (pendingLog) {
+        this.setLog(pendingLog);
+      }
+      if (pendingAudio && !pendingSeries && !this.series) {
+        this.updateUi();
+        this.toast(
+          'Audio chargé. Ajoutez un CSV continu pour le synchroniser.',
+          'info',
+        );
+      } else if (!pendingSeries && !pendingLog && added > 0) {
+        this.updateUi();
+      }
+      if (added > 0) {
+        this.toast(`${added} fichier(s) chargé(s).`, 'success');
+      }
+    } finally {
+      this.hideBusy();
+    }
+  }
+
+  private async setSeries(data: SeriesData): Promise<void> {
+    this.series = data;
+    if (this.seriesView) {
+      this.seriesView.destroy();
+      this.seriesView = null;
+    }
+    this.seriesView = new SeriesView(this.seriesMount, this.player, {
+      onRequestAudio: () => this.fileInput.click(),
+      onToast: (message, kind) => this.toast(message, kind),
+    });
+    this.seriesView.setData(data);
+    this.activeTab = 'series';
+    this.lastAppliedTab = null;
+    this.updateUi(true);
+    if (this.audioFile) {
+      await this.seriesView.setAudio(this.audioFile);
+    }
+  }
+
+  private setLog(data: LogData): void {
+    this.log = data;
+    if (this.logView) {
+      this.logView.destroy();
+      this.logView = null;
+    }
+    this.logView = new LogView(this.logMount);
+    this.logView.setData(data);
+    if (!this.series) this.activeTab = 'log';
+    this.updateUi();
+  }
+
+  private removeFile(kind: string): void {
+    if (kind === 'series') {
+      this.series = null;
+      this.seriesView?.destroy();
+      this.seriesView = null;
+      if (this.activeTab === 'series') this.activeTab = this.log ? 'log' : null;
+    } else if (kind === 'log') {
+      this.log = null;
+      this.logView?.destroy();
+      this.logView = null;
+      if (this.activeTab === 'log') this.activeTab = this.series ? 'series' : null;
+    } else if (kind === 'audio') {
+      this.audioFile = null;
+      this.seriesView?.clearAudio();
+    }
+    this.updateUi();
+  }
+
+  private resolveActiveTab(): Tab | null {
+    if (this.activeTab === 'series' && this.series) return 'series';
+    if (this.activeTab === 'log' && this.log) return 'log';
+    if (this.series) return 'series';
+    if (this.log) return 'log';
+    return null;
+  }
+
+  private updateUi(force = false): void {
+    this.renderFileBar();
+    const active = this.resolveActiveTab();
+    this.activeTab = active;
+    const hasData = !!(this.series || this.log);
+    this.emptyEl.classList.toggle('hidden', hasData);
+    this.seriesMount.classList.toggle('hidden', active !== 'series');
+    this.logMount.classList.toggle('hidden', active !== 'log');
+    this.tabsEl.classList.toggle('hidden', !(this.series && this.log));
+    for (const button of this.tabButtons) {
+      const tab = button.dataset.tab as Tab;
+      button.classList.toggle('active', tab === active);
+    }
+    const seriesCount = query<HTMLElement>(this.root, '[data-tab-count="series"]');
+    const logCount = query<HTMLElement>(this.root, '[data-tab-count="log"]');
+    seriesCount.textContent = this.series ? `${this.series.rows.length} mesures` : '';
+    logCount.textContent = this.log ? `${this.log.rows.length} entrées` : '';
+
+    const previous = this.lastAppliedTab;
+    if (previous === 'series' && active !== 'series') this.seriesView?.onDeactivate();
+    if (active === 'series' && this.seriesView && (force || previous !== 'series')) {
+      this.seriesView.onActivate();
+    }
+    this.lastAppliedTab = active;
+  }
+
+  private renderFileBar(): void {
+    const chip = (kind: string, label: string, name: string, meta: string): string =>
+      `<span class="file-chip ${kind}">` +
+      `<span class="kind">${escapeHtml(label)}</span>` +
+      `<span class="name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>` +
+      `<span class="meta">${escapeHtml(meta)}</span>` +
+      `<button type="button" class="remove" data-remove="${kind}" title="Retirer ce fichier" aria-label="Retirer ${escapeHtml(name)}">${ICONS.close}</button>` +
+      `</span>`;
+    const chips: string[] = [];
+    if (this.series) {
+      chips.push(
+        chip(
+          'series',
+          'Continu',
+          this.series.fileName,
+          `${this.series.rows.length} mesures · ${this.series.parameters.length} param.`,
+        ),
+      );
+    }
+    if (this.log) {
+      chips.push(chip('log', 'Journal', this.log.fileName, `${this.log.rows.length} entrées`));
+    }
+    if (this.audioFile) {
+      chips.push(
+        chip('audio', 'Audio', this.audioFile.name, formatFileSize(this.audioFile.size)),
+      );
+    }
+    if (chips.length === 0) {
+      this.fileBar.classList.add('hidden');
+      this.fileBar.replaceChildren();
+      return;
+    }
+    this.fileBar.classList.remove('hidden');
+    this.fileBar.innerHTML = chips.join('');
+  }
+
+  private async loadDemo(): Promise<void> {
+    if (this.busyDepth > 0) return;
+    this.showBusy("Chargement de l'exemple…");
+    let files: File[] | null = null;
+    try {
+      const loaded: File[] = [];
+      for (const spec of DEMO_FILES) {
+        const url = new URL(`examples/${spec.name}`, document.baseURI).href;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const blob = await response.blob();
+        loaded.push(new File([blob], spec.name, { type: spec.type || blob.type }));
+      }
+      files = loaded;
+    } catch (error) {
+      this.toast(
+        `Exemple indisponible (${error instanceof Error ? error.message : 'erreur'}). ` +
+          'Lancez l’application via un serveur local (npm run dev ou npm run preview).',
+        'error',
+        7500,
+      );
+    } finally {
+      this.hideBusy();
+    }
+    if (files) await this.handleFiles(files);
+  }
+}
+
+export function createApp(root: HTMLElement): App {
+  return new App(root);
+}

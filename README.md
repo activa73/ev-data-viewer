@@ -1,0 +1,137 @@
+# EV Data Viewer
+
+Application web locale pour lire et analyser les fichiers générés par **EV Data**
+(captures OBD UDS `0x22`) :
+
+- **capture continue** : CSV série + fichier audio associé, avec lecture synchronisée ;
+- **journal OSD single** : évènements de connexion et requêtes UDS.
+
+Traitement **100 % local dans le navigateur** : aucun fichier n'est envoyé sur Internet,
+aucune dépendance réseau à l'exécution.
+
+## Formats reconnus
+
+### Capture continue — `…_OBDCaptureSeries.csv`
+
+Séparateur `;`, BOM UTF-8, colonnes :
+
+`horodatage;ecu;did;nom_parametre;valeur_brute;trame_brute`
+
+- horodatage ISO 8601 avec fuseau et fraction de seconde variable (`.45` = 450 ms) ;
+- valeurs brutes affichées en décimal et en hexadécimal (sans décodage métier) ;
+- une ligne par lecture, plusieurs paramètres possibles (`ecu` + `did`).
+
+### Journal OSD single — `…_OBDCapture.csv`
+
+`horodatage;evenement;adresse_ecu;nom_calculateur;did;requete;resultat;nrc;duree_ms;trame_envoyee;trame_recue;message`
+
+### Audio — `…_OBDCaptureAudio.m4a` (ou MP3 / WAV / OGG / FLAC…)
+
+Le fichier audio est associé au CSV continu ; son onde est décodée via Web Audio.
+
+## Fonctionnalités
+
+### Capture continue
+
+- Graphique temporel Canvas multi-paramètres avec zoom molette, déplacement par
+  glisser, double-clic pour la vue complète, survol avec valeurs et trames.
+- Échelle brute quand un seul paramètre est affiché, échelle normalisée (0–100 %)
+  quand plusieurs courbes sont superposées ; cases à cocher par paramètre.
+- Tableau virtuel (jusqu'à 100 000 lignes) filtrable par paramètre et recherche
+  texte, colonnes valeur brute décimale / hex / trame.
+- Ligne courante surlignée pendant la lecture, défilement automatique optionnel
+  (« Suivre le tableau »).
+- Statistiques : nombre de mesures, durée, paramètres/ECU, cadence, audio, offset.
+
+### Audio et synchronisation
+
+- Lecteur avec onde sonore, clic/glisser pour se déplacer, vitesse 0,5× à 2×, volume.
+- Clic sur une ligne du tableau = saut audio à l'horodatage de la mesure.
+- Curseur synchronisé sur le graphique et l'onde pendant la lecture.
+- **Calage manuel** : offset en millisecondes (boutons ±10 ms / ±100 ms / ±1 s ou
+  saisie directe), bouton **Centrer** et point d'ancrage **Caler ici**.
+- Offset mémorisé dans le `localStorage` pour chaque paire CSV + audio.
+
+> **Pourquoi un calage manuel ?** À l'export, EV Data nomme le CSV et l'audio avec
+> l'heure d'export (et non l'heure de début de capture). L'heure de départ réelle de
+> l'enregistrement audio n'est donc pas dans les fichiers : l'offset démarre à 0
+> (ou se centre avec « Centrer ») puis s'ajuste manuellement.
+
+Convention : `tempsAudio = tempsCSV_relatif + offset`, où `tempsCSV_relatif` est
+écoulé depuis la première ligne du CSV et `offset` est la position audio (en secondes)
+de cette première ligne.
+
+**Procédure de calage conseillée**
+
+1. Cliquez sur la ligne CSV à caler (l'audio se place à cet instant).
+2. Positionnez l'audio sur le bon moment en cliquant/glissant sur l'onde (ou avec
+   les flèches du clavier).
+3. Cliquez sur **Caler ici** : l'offset est recalculé pour que la ligne sélectionnée
+   corresponde à la position audio courante.
+4. Affinez avec les boutons ±10 ms / ±100 ms si besoin ; l'offset est sauvegardé.
+
+### Journal OSD single
+
+- Cartes de synthèse : entrées, requêtes UDS `0x22`, réponses positives, anomalies,
+  durée moyenne, période.
+- Tableau filtrable par évènement, résultat, ECU et recherche texte.
+- Détail complet d'une entrée au clic (trames envoyée/reçue, NRC, message…).
+
+### Interface
+
+- Import par glisser-déposer ou sélection de fichiers ; détection du type par
+  l'en-tête CSV, pas seulement par l'extension.
+- Un exemple complet est inclus (bouton **Exemple**).
+- Thème clair/sombre, interface française.
+
+## Démarrage
+
+Prérequis : Node.js 22+ (testé avec Node 22.12, Vite 8, Vitest 5).
+
+```bash
+npm install
+npm run dev       # serveur de développement (http://localhost:5173)
+npm test          # tests unitaires Vitest
+npm run build     # vérification TypeScript + build statique dans dist/
+npm run preview   # sert le build statique (http://localhost:4173)
+```
+
+Le dossier `dist/` est un site statique (chemins relatifs) déployable sur n'importe
+quel hébergement statique. Servez-le via HTTP(S) ; ouvert directement en `file://`,
+le bouton **Exemple** ne peut pas charger les fichiers (restriction CORS du
+navigateur), mais l'import manuel de fichiers fonctionne.
+
+## Raccourcis clavier (vue continue)
+
+| Touche | Action |
+| --- | --- |
+| `Espace` | Lecture / pause |
+| `←` / `→` | Reculer / avancer de 1 s |
+| `Maj` + `←` / `→` | Reculer / avancer de 5 s |
+| `Alt` + `←` / `→` | Reculer / avancer de 50 ms |
+| `,` / `.` | Offset audio −50 ms / +50 ms |
+
+## Structure du projet
+
+```
+src/
+  lib/          parseurs CSV, horodatage, formatage, calcul de synchro, onde, maths graphique
+  workers/      parsing CSV et calcul des pics audio hors thread principal
+  audio/        lecteur audio HTML5 et décodage de l'onde
+  ui/           application, vue continue, vue journal, graphique Canvas, onde
+tests/          tests unitaires Vitest + fixtures réelles EV Data
+public/examples/ exemple chargeable depuis l'application
+```
+
+Les fixtures de `tests/fixtures/` et `public/examples/` proviennent de captures
+EV Data réelles (une capture single et une capture continue avec audio) utilisées
+pour valider les parseurs et la démonstration.
+
+## Limites connues (v1)
+
+- Les valeurs brutes ne sont pas décodées en unités physiques (volts, °C…).
+- Les formats audio dépendent du support du navigateur (AAC/M4A OK sur Chromium,
+  Firefox et Safari récents). Si le décodage de l'onde échoue, la lecture et la
+  synchronisation restent disponibles.
+- Un seul CSV série, un seul CSV journal et un seul audio sont chargés à la fois
+  (le dernier fichier importé remplace le précédent du même type).

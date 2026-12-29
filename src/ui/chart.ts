@@ -1,0 +1,585 @@
+import {
+  PLOT_PADDING,
+  clamp,
+  formatRawTick,
+  nearestIndexByTime,
+  niceTicks,
+  panViewport,
+  zoomViewport,
+  type Viewport,
+} from '../lib/chartMath';
+import { decimalToHex } from '../lib/format';
+import { formatAxisTime, formatClock, formatTimestampLocal } from '../lib/time';
+import type { ParameterSeries, SeriesData, SeriesPoint } from '../lib/types';
+import { escapeHtml } from './dom';
+import { hexToRgba, parameterColor } from './palette';
+
+export interface ChartCallbacks {
+  onSeek?: (csvRelSec: number) => void;
+  onViewportChange?: (viewport: Viewport) => void;
+  onResetViewport?: () => void;
+}
+
+interface ChartTheme {
+  grid: string;
+  axis: string;
+  text: string;
+  muted: string;
+  accent: string;
+  dot: string;
+}
+
+interface DragState {
+  pointerId: number;
+  startX: number;
+  startViewport: Viewport;
+  moved: boolean;
+}
+
+function formatRelative(relSec: number): string {
+  return relSec < 0 ? `T-${formatClock(-relSec)}` : `T+${formatClock(relSec)}`;
+}
+
+function lowerBound(points: SeriesPoint[], targetMs: number): number {
+  let low = 0;
+  let high = points.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (points[mid].timestampMs < targetMs) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+function upperBound(points: SeriesPoint[], targetMs: number): number {
+  let low = 0;
+  let high = points.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (points[mid].timestampMs <= targetMs) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+export class TimeSeriesChart {
+  private readonly wrap: HTMLElement;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly tooltip: HTMLDivElement;
+  private readonly callbacks: ChartCallbacks;
+  private readonly resizeObserver: ResizeObserver | null;
+  private readonly onWindowResize: () => void;
+
+  private series: SeriesData | null = null;
+  private colorIndex = new Map<string, number>();
+  private visibleKeys = new Set<string>();
+  private domain: Viewport = { start: 0, end: 1 };
+  private viewportState: Viewport = { start: 0, end: 1 };
+  private playhead: number | null = null;
+  private hoverRel: number | null = null;
+  private drag: DragState | null = null;
+  private width = 0;
+  private height = 0;
+  private theme: ChartTheme = {
+    grid: 'rgba(255,255,255,0.08)',
+    axis: 'rgba(255,255,255,0.2)',
+    text: '#e6edf7',
+    muted: '#8a97ab',
+    accent: '#4ea1ff',
+    dot: '#4ea1ff',
+  };
+
+  constructor(container: HTMLElement, callbacks: ChartCallbacks = {}) {
+    this.wrap = container;
+    this.callbacks = callbacks;
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'chart-canvas';
+    this.tooltip = document.createElement('div');
+    this.tooltip.className = 'chart-tooltip hidden';
+    this.wrap.append(this.canvas, this.tooltip);
+    const context = this.canvas.getContext('2d');
+    if (!context) throw new Error('Canvas 2D indisponible.');
+    this.ctx = context;
+    this.readTheme();
+    this.bindEvents();
+    this.resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => this.resize())
+        : null;
+    this.resizeObserver?.observe(this.wrap);
+    this.onWindowResize = () => this.resize();
+    window.addEventListener('resize', this.onWindowResize);
+    this.resize();
+  }
+
+  private bindEvents(): void {
+    this.canvas.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || !this.series) return;
+      this.canvas.setPointerCapture(event.pointerId);
+      this.drag = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startViewport: { ...this.viewportState },
+        moved: false,
+      };
+      this.hideTooltip();
+    });
+    this.canvas.addEventListener('pointermove', (event) => {
+      if (this.drag) {
+        const dx = event.clientX - this.drag.startX;
+        if (Math.abs(dx) > 3) {
+          this.drag.moved = true;
+          this.canvas.classList.add('dragging');
+        }
+        if (this.drag.moved) {
+          const plotWidth = Math.max(1, this.width - PLOT_PADDING.left - PLOT_PADDING.right);
+          const span = this.drag.startViewport.end - this.drag.startViewport.start;
+          const delta = (-dx / plotWidth) * span;
+          const next = panViewport(
+            this.drag.startViewport,
+            delta,
+            this.domain.start,
+            this.domain.end,
+          );
+          this.callbacks.onViewportChange?.(next);
+        }
+        return;
+      }
+      this.updateHover(event.clientX, event.clientY);
+    });
+    const endDrag = (event: PointerEvent) => {
+      if (!this.drag) return;
+      const drag = this.drag;
+      this.drag = null;
+      this.canvas.classList.remove('dragging');
+      if (this.canvas.hasPointerCapture(drag.pointerId)) {
+        this.canvas.releasePointerCapture(drag.pointerId);
+      }
+      if (!drag.moved) {
+        const rel = this.relFromClientX(event.clientX);
+        if (rel != null) this.callbacks.onSeek?.(rel);
+      }
+      this.updateHover(event.clientX, event.clientY);
+    };
+    this.canvas.addEventListener('pointerup', endDrag);
+    this.canvas.addEventListener('pointercancel', (event) => {
+      if (!this.drag) return;
+      this.drag = null;
+      this.canvas.classList.remove('dragging');
+      if (this.canvas.hasPointerCapture(event.pointerId)) {
+        this.canvas.releasePointerCapture(event.pointerId);
+      }
+      this.render();
+    });
+    this.canvas.addEventListener('pointerleave', () => {
+      if (this.drag) return;
+      this.hoverRel = null;
+      this.hideTooltip();
+      this.render();
+    });
+    this.canvas.addEventListener(
+      'wheel',
+      (event) => {
+        if (!this.series) return;
+        event.preventDefault();
+        const center = this.relFromClientX(event.clientX) ?? (this.viewportState.start + this.viewportState.end) / 2;
+        const factor = event.deltaY > 0 ? 1.25 : 0.8;
+        const next = zoomViewport(
+          this.viewportState,
+          factor,
+          center,
+          this.domain.start,
+          this.domain.end,
+        );
+        this.callbacks.onViewportChange?.(next);
+      },
+      { passive: false },
+    );
+    this.canvas.addEventListener('dblclick', () => {
+      if (this.series) this.callbacks.onResetViewport?.();
+    });
+  }
+
+  private relFromClientX(clientX: number): number | null {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0) return null;
+    const plotWidth = rect.width - PLOT_PADDING.left - PLOT_PADDING.right;
+    if (plotWidth <= 0) return null;
+    const x = clientX - rect.left - PLOT_PADDING.left;
+    const ratio = clamp(x / plotWidth, 0, 1);
+    return this.viewportState.start + ratio * (this.viewportState.end - this.viewportState.start);
+  }
+
+  private updateHover(clientX: number, clientY: number): void {
+    if (!this.series) return;
+    const rel = this.relFromClientX(clientX);
+    this.hoverRel = rel;
+    this.render();
+    if (rel != null) this.showTooltip(rel, clientX, clientY);
+    else this.hideTooltip();
+  }
+
+  private showTooltip(rel: number, clientX: number, clientY: number): void {
+    const series = this.series;
+    if (!series) return;
+    const params = series.parameters.filter((parameter) => this.visibleKeys.has(parameter.key));
+    if (params.length === 0) {
+      this.hideTooltip();
+      return;
+    }
+    const targetMs = series.startMs + rel * 1000;
+    const rows: string[] = [];
+    params.forEach((parameter) => {
+      if (parameter.points.length === 0) return;
+      const times = parameter.points.map((point) => point.timestampMs);
+      const index = nearestIndexByTime(times, targetMs);
+      if (index < 0) return;
+      const point = parameter.points[index];
+      const color = parameterColor(this.colorIndex.get(parameter.key) ?? 0);
+      const hex = decimalToHex(point.rawValue);
+      const valueText = point.rawValue === '' ? '—' : point.rawValue;
+      const frame = point.rawFrame ? ` title="${escapeHtml(point.rawFrame)}"` : '';
+      rows.push(
+        `<div class="tip-row"><span class="tip-dot" style="background:${color}"></span>` +
+          `<span class="tip-name">${escapeHtml(parameter.name)}</span>` +
+          `<span class="tip-value"${frame}>${escapeHtml(valueText)}${hex ? ` <em>${hex}</em>` : ''}</span></div>`,
+      );
+    });
+    const pointTime = formatTimestampLocal(targetMs);
+    this.tooltip.innerHTML =
+      `<div class="tip-time">${escapeHtml(formatRelative(rel))} <span>· ${escapeHtml(pointTime)}</span></div>` +
+      rows.join('');
+    this.tooltip.classList.remove('hidden');
+    const wrapRect = this.wrap.getBoundingClientRect();
+    const x = clientX - wrapRect.left + 14;
+    const y = clientY - wrapRect.top + 16;
+    const tipWidth = this.tooltip.offsetWidth;
+    const tipHeight = this.tooltip.offsetHeight;
+    const left = clamp(x, 6, Math.max(6, this.width - tipWidth - 6));
+    const top = clamp(y, 6, Math.max(6, this.height - tipHeight - 6));
+    this.tooltip.style.left = `${left}px`;
+    this.tooltip.style.top = `${top}px`;
+  }
+
+  private hideTooltip(): void {
+    this.tooltip.classList.add('hidden');
+  }
+
+  setData(series: SeriesData | null): void {
+    this.series = series;
+    this.colorIndex = new Map();
+    series?.parameters.forEach((parameter, index) => {
+      this.colorIndex.set(parameter.key, index);
+    });
+    this.hoverRel = null;
+    this.hideTooltip();
+    this.render();
+  }
+
+  setVisibleKeys(keys: Set<string>): void {
+    this.visibleKeys = new Set(keys);
+    this.render();
+  }
+
+  setDomain(start: number, end: number): void {
+    this.domain = { start, end };
+    this.render();
+  }
+
+  setViewport(viewport: Viewport): void {
+    this.viewportState = { ...viewport };
+    this.render();
+  }
+
+  setPlayhead(relSec: number | null): void {
+    this.playhead = relSec;
+    this.render();
+  }
+
+  refreshTheme(): void {
+    this.readTheme();
+    this.render();
+  }
+
+  private readTheme(): void {
+    const styles = getComputedStyle(this.wrap);
+    const read = (name: string, fallback: string): string =>
+      styles.getPropertyValue(name).trim() || fallback;
+    this.theme = {
+      grid: read('--chart-grid', 'rgba(255,255,255,0.08)'),
+      axis: read('--chart-axis', 'rgba(255,255,255,0.2)'),
+      text: read('--text', '#e6edf7'),
+      muted: read('--muted', '#8a97ab'),
+      accent: read('--accent', '#4ea1ff'),
+      dot: read('--accent', '#4ea1ff'),
+    };
+  }
+
+  resize(): void {
+    const rect = this.wrap.getBoundingClientRect();
+    this.width = Math.max(1, rect.width);
+    this.height = Math.max(1, rect.height);
+    const dpr = window.devicePixelRatio || 1;
+    this.canvas.width = Math.round(this.width * dpr);
+    this.canvas.height = Math.round(this.height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.render();
+  }
+
+  private drawMessage(message: string): void {
+    const ctx = this.ctx;
+    ctx.fillStyle = this.theme.muted;
+    ctx.font = '13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(message, this.width / 2, this.height / 2);
+  }
+
+  private render(): void {
+    const ctx = this.ctx;
+    if (this.width <= 1 || this.height <= 1) return;
+    ctx.clearRect(0, 0, this.width, this.height);
+    const series = this.series;
+    if (!series) {
+      this.drawMessage('Aucune donnée continue chargée');
+      return;
+    }
+    const { left, right, top, bottom } = PLOT_PADDING;
+    const plotWidth = this.width - left - right;
+    const plotHeight = this.height - top - bottom;
+    if (plotWidth <= 10 || plotHeight <= 10) return;
+
+    const numericParams = series.parameters.filter(
+      (parameter) => this.visibleKeys.has(parameter.key) && parameter.hasNumeric,
+    );
+    if (numericParams.length === 0) {
+      this.drawMessage('Sélectionnez au moins un paramètre numérique pour afficher les courbes');
+      return;
+    }
+
+    const viewport = this.viewportState;
+    const span = viewport.end - viewport.start;
+    if (span <= 0) return;
+    const xOf = (rel: number): number =>
+      left + ((rel - viewport.start) / span) * plotWidth;
+
+    const single = numericParams.length === 1;
+    let rawLo = 0;
+    let rawHi = 1;
+    if (single) {
+      const parameter = numericParams[0];
+      rawLo = parameter.min;
+      rawHi = parameter.max;
+      if (rawLo === rawHi) {
+        const pad = Math.max(1, Math.abs(rawLo) * 0.1);
+        rawLo -= pad;
+        rawHi += pad;
+      } else {
+        const pad = (rawHi - rawLo) * 0.08;
+        rawLo -= pad;
+        rawHi += pad;
+      }
+    }
+    const yOfRaw = (value: number): number =>
+      top + plotHeight - ((value - rawLo) / (rawHi - rawLo)) * plotHeight;
+    const normOf = (parameter: ParameterSeries, value: number): number => {
+      const range = parameter.max - parameter.min;
+      if (range <= 0) return 0.5;
+      return (value - parameter.min) / range;
+    };
+    const yOfNorm = (norm: number): number => top + plotHeight - norm * plotHeight;
+
+    // Grille horizontale + graduations Y
+    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    if (single) {
+      const ticks = niceTicks(rawLo, rawHi, 5);
+      for (const tick of ticks) {
+        const y = yOfRaw(tick);
+        if (y < top - 1 || y > top + plotHeight + 1) continue;
+        ctx.strokeStyle = this.theme.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(left, Math.round(y) + 0.5);
+        ctx.lineTo(left + plotWidth, Math.round(y) + 0.5);
+        ctx.stroke();
+        ctx.fillStyle = this.theme.muted;
+        ctx.fillText(formatRawTick(tick), left - 8, y);
+      }
+    } else {
+      for (const norm of [0, 0.25, 0.5, 0.75, 1]) {
+        const y = yOfNorm(norm);
+        ctx.strokeStyle = this.theme.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(left, Math.round(y) + 0.5);
+        ctx.lineTo(left + plotWidth, Math.round(y) + 0.5);
+        ctx.stroke();
+        ctx.fillStyle = this.theme.muted;
+        ctx.fillText(`${Math.round(norm * 100)} %`, left - 8, y);
+      }
+    }
+
+    // Grille verticale + graduations X
+    const xTicks = niceTicks(viewport.start, viewport.end, 6);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (const tick of xTicks) {
+      const x = xOf(tick);
+      if (x < left - 1 || x > left + plotWidth + 1) continue;
+      ctx.strokeStyle = this.theme.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(x) + 0.5, top);
+      ctx.lineTo(Math.round(x) + 0.5, top + plotHeight);
+      ctx.stroke();
+      ctx.fillStyle = this.theme.muted;
+      ctx.fillText(formatAxisTime(tick, span), x, top + plotHeight + 7);
+    }
+
+    // Courbes
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, plotWidth, plotHeight);
+    ctx.clip();
+
+    for (const parameter of numericParams) {
+      if (parameter.points.length === 0) continue;
+      const color = parameterColor(this.colorIndex.get(parameter.key) ?? 0);
+      const yOf = (value: number): number =>
+        single ? yOfRaw(value) : yOfNorm(normOf(parameter, value));
+      const points = parameter.points;
+      const startMs = series.startMs + viewport.start * 1000;
+      const endMs = series.startMs + viewport.end * 1000;
+      const first = lowerBound(points, startMs);
+      const last = upperBound(points, endMs);
+      const i0 = Math.max(0, first - 1);
+      const i1 = Math.min(points.length, last + 1);
+      const count = i1 - i0;
+      if (count <= 0) continue;
+
+      const dense = count > Math.max(240, plotWidth * 2);
+      if (!dense) {
+        const visible: Array<{ x: number; y: number }> = [];
+        let started = false;
+        ctx.beginPath();
+        for (let i = i0; i < i1; i++) {
+          const point = points[i];
+          if (point.value == null) {
+            started = false;
+            continue;
+          }
+          const rel = (point.timestampMs - series.startMs) / 1000;
+          const x = xOf(rel);
+          const y = yOf(point.value);
+          if (!started) {
+            ctx.moveTo(x, y);
+            started = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+          visible.push({ x, y });
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        if (visible.length <= 250) {
+          ctx.fillStyle = color;
+          for (const point of visible) {
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else {
+        const columnCount = Math.max(1, Math.floor(plotWidth));
+        const minCol = new Float32Array(columnCount).fill(Number.POSITIVE_INFINITY);
+        const maxCol = new Float32Array(columnCount).fill(Number.NEGATIVE_INFINITY);
+        for (let i = i0; i < i1; i++) {
+          const point = points[i];
+          if (point.value == null) continue;
+          const rel = (point.timestampMs - series.startMs) / 1000;
+          const x = xOf(rel);
+          const y = yOf(point.value);
+          const col = clamp(Math.floor(x - left), 0, columnCount - 1);
+          if (y < minCol[col]) minCol[col] = y;
+          if (y > maxCol[col]) maxCol[col] = y;
+        }
+        const columns: Array<{ x: number; min: number; max: number }> = [];
+        for (let col = 0; col < columnCount; col++) {
+          if (maxCol[col] >= minCol[col]) {
+            columns.push({ x: left + col + 0.5, min: minCol[col], max: maxCol[col] });
+          }
+        }
+        if (columns.length > 0) {
+          ctx.beginPath();
+          ctx.moveTo(columns[0].x, columns[0].max);
+          for (let i = 1; i < columns.length; i++) ctx.lineTo(columns[i].x, columns[i].max);
+          for (let i = columns.length - 1; i >= 0; i--) {
+            ctx.lineTo(columns[i].x, columns[i].min);
+          }
+          ctx.closePath();
+          ctx.fillStyle = hexToRgba(color, 0.22);
+          ctx.fill();
+          ctx.beginPath();
+          columns.forEach((column, index) => {
+            const mid = (column.min + column.max) / 2;
+            if (index === 0) ctx.moveTo(column.x, mid);
+            else ctx.lineTo(column.x, mid);
+          });
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Curseur de lecture
+    if (this.playhead != null) {
+      const x = xOf(this.playhead);
+      if (x >= left - 1 && x <= left + plotWidth + 1) {
+        ctx.strokeStyle = this.theme.accent;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, top + plotHeight);
+        ctx.stroke();
+        ctx.fillStyle = this.theme.accent;
+        ctx.beginPath();
+        ctx.moveTo(x - 5, top);
+        ctx.lineTo(x + 5, top);
+        ctx.lineTo(x, top + 7);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Curseur de survol
+    if (this.hoverRel != null && !this.drag) {
+      const x = xOf(this.hoverRel);
+      if (x >= left && x <= left + plotWidth) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = this.theme.axis;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, top + plotHeight);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  destroy(): void {
+    this.resizeObserver?.disconnect();
+    window.removeEventListener('resize', this.onWindowResize);
+    this.tooltip.remove();
+    this.canvas.remove();
+  }
+}

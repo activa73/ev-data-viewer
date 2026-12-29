@@ -1,0 +1,981 @@
+import type { AudioPlayer } from '../audio/audioPlayer';
+import { decodeAudioPeaks } from '../audio/waveformLoader';
+import {
+  clamp,
+  clampViewport,
+  lastIndexAtOrBefore,
+  zoomViewport,
+  type Viewport,
+} from '../lib/chartMath';
+import {
+  decimalToHex,
+  formatFileSize,
+  formatNumber,
+  formatOffsetMs,
+  parseOffsetMsInput,
+} from '../lib/format';
+import {
+  centeredOffset,
+  loadStoredOffset,
+  offsetForAnchor,
+  offsetStorageKey,
+  roundOffsetSec,
+  saveStoredOffset,
+  type OffsetStorageLike,
+} from '../lib/sync';
+import { formatClock, formatTimestampLocal, formatTimeLocal } from '../lib/time';
+import type { SeriesData, SeriesRow } from '../lib/types';
+import { TimeSeriesChart } from './chart';
+import { ICONS, escapeHtml, query } from './dom';
+import { parameterColor } from './palette';
+import { WaveformView } from './waveform';
+
+export interface SeriesViewCallbacks {
+  onRequestAudio: () => void;
+  onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
+}
+
+const ROW_HEIGHT = 32;
+const TABLE_HEADER_FALLBACK = 34;
+
+function formatRelative(relSec: number): string {
+  return relSec < 0 ? `T-${formatClock(-relSec)}` : `T+${formatClock(relSec)}`;
+}
+
+function getStorage(): OffsetStorageLike | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+export class SeriesView {
+  private readonly container: HTMLElement;
+  private readonly player: AudioPlayer;
+  private readonly callbacks: SeriesViewCallbacks;
+  private readonly chart: TimeSeriesChart;
+  private readonly waveform: WaveformView;
+  private readonly unsubscribePlayer: () => void;
+
+  private series: SeriesData | null = null;
+  private rowTimes: number[] = [];
+  private offsetSec = 0;
+  private domain: Viewport = { start: 0, end: 1 };
+  private viewport: Viewport = { start: 0, end: 1 };
+  private visibleKeys = new Set<string>();
+  private selectedRowIndex: number | null = null;
+  private currentRowIndex: number | null = null;
+  private filteredRows: SeriesRow[] = [];
+  private filteredPosition = new Map<number, number>();
+  private active = true;
+  private audioToken = 0;
+  private rafId: number | null = null;
+  private scrollRaf: number | null = null;
+  private destroyed = false;
+  private filterTimer: number | null = null;
+
+  private readonly statRows: HTMLElement;
+  private readonly statParams: HTMLElement;
+  private readonly statDuration: HTMLElement;
+  private readonly statRate: HTMLElement;
+  private readonly statAudio: HTMLElement;
+  private readonly statOffset: HTMLElement;
+  private readonly warningsEl: HTMLElement;
+  private readonly chipsEl: HTMLElement;
+  private readonly audioNameEl: HTMLElement;
+  private readonly audioSubEl: HTMLElement;
+  private readonly changeAudioBtn: HTMLButtonElement;
+  private readonly playBtn: HTMLButtonElement;
+  private readonly timeCsvEl: HTMLElement;
+  private readonly timeAudioEl: HTMLElement;
+  private readonly rateSelect: HTMLSelectElement;
+  private readonly volumeInput: HTMLInputElement;
+  private readonly followInput: HTMLInputElement;
+  private readonly offsetInput: HTMLInputElement;
+  private readonly syncHintEl: HTMLElement;
+  private readonly syncControls: Array<HTMLButtonElement | HTMLInputElement>;
+  private readonly anchorBtn: HTMLButtonElement;
+  private readonly paramFilter: HTMLSelectElement;
+  private readonly searchInput: HTMLInputElement;
+  private readonly tableCountEl: HTMLElement;
+  private readonly tableScroll: HTMLElement;
+  private readonly tableSpacer: HTMLElement;
+  private readonly tableRows: HTMLElement;
+  private readonly tableHeader: HTMLElement;
+
+  constructor(container: HTMLElement, player: AudioPlayer, callbacks: SeriesViewCallbacks) {
+    this.container = container;
+    this.player = player;
+    this.callbacks = callbacks;
+    container.innerHTML = `
+      <div class="stats-row">
+        <div class="stat-card"><span class="stat-label">Mesures</span><span class="stat-value" data-stat="rows">—</span><span class="stat-sub" data-stat="rows-sub">—</span></div>
+        <div class="stat-card"><span class="stat-label">Durée CSV</span><span class="stat-value" data-stat="duration">—</span><span class="stat-sub" data-stat="times">—</span></div>
+        <div class="stat-card"><span class="stat-label">Paramètres</span><span class="stat-value" data-stat="params">—</span><span class="stat-sub" data-stat="ecus">—</span></div>
+        <div class="stat-card"><span class="stat-label">Cadence globale</span><span class="stat-value" data-stat="rate">—</span><span class="stat-sub">mesures / s</span></div>
+        <div class="stat-card"><span class="stat-label">Audio</span><span class="stat-value" data-stat="audio">—</span><span class="stat-sub" data-stat="audio-sub">—</span></div>
+        <div class="stat-card"><span class="stat-label">Écart CSV ↔ audio</span><span class="stat-value" data-stat="offset">—</span><span class="stat-sub">offset appliqué</span></div>
+      </div>
+      <div class="warnings hidden" data-warnings></div>
+      <section class="panel chart-panel">
+        <div class="panel-head">
+          <div class="param-chips" data-param-chips></div>
+          <div class="btn-group chart-actions">
+            <button type="button" class="btn icon-btn" data-action="zoom-out" title="Dézoomer">−</button>
+            <button type="button" class="btn icon-btn" data-action="zoom-in" title="Zoomer">+</button>
+            <button type="button" class="btn" data-action="zoom-reset" title="Vue complète (double-clic sur le graphique)">Vue complète</button>
+          </div>
+        </div>
+        <div class="chart-wrap" data-chart-wrap></div>
+        <div class="chart-hint">Molette : zoom · glisser : déplacer · clic : positionner la lecture · double-clic : vue complète</div>
+      </section>
+      <section class="panel audio-panel">
+        <div class="panel-head audio-head">
+          <div class="audio-title">
+            <span class="audio-icon">${ICONS.audio}</span>
+            <div class="audio-meta">
+              <div class="audio-name" data-audio-name>Aucun fichier audio</div>
+              <div class="audio-sub" data-audio-sub>Chargez le fichier .m4a associé au CSV pour synchroniser la lecture.</div>
+            </div>
+          </div>
+          <div class="audio-actions">
+            <button type="button" class="btn" data-action="change-audio">Changer l'audio</button>
+          </div>
+        </div>
+        <div class="waveform-wrap" data-waveform-wrap></div>
+        <div class="transport-row">
+          <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
+          <div class="time-readouts">
+            <div class="time-line"><span class="time-label">CSV</span><span class="time-value mono" data-time-csv>00:00.000 / 00:00.000</span></div>
+            <div class="time-line"><span class="time-label">Audio</span><span class="time-value mono" data-time-audio>—</span></div>
+          </div>
+          <div class="transport-options">
+            <label class="field-inline">Vitesse
+              <select data-rate>
+                <option value="0.5">0,5×</option>
+                <option value="0.75">0,75×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.25">1,25×</option>
+                <option value="1.5">1,5×</option>
+                <option value="2">2×</option>
+              </select>
+            </label>
+            <label class="field-inline">Volume
+              <input type="range" data-volume min="0" max="1" step="0.05" value="1" />
+            </label>
+            <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
+          </div>
+        </div>
+        <div class="sync-row">
+          <div class="sync-title">Synchronisation <span class="muted">audio ↔ CSV</span></div>
+          <div class="sync-controls">
+            <button type="button" class="btn small" data-nudge="-1000">−1 s</button>
+            <button type="button" class="btn small" data-nudge="-100">−100 ms</button>
+            <button type="button" class="btn small" data-nudge="-10">−10 ms</button>
+            <label class="offset-field">Offset
+              <input type="text" inputmode="decimal" data-offset-input value="0" aria-label="Offset audio en millisecondes" />
+              <span>ms</span>
+            </label>
+            <button type="button" class="btn small" data-nudge="10">+10 ms</button>
+            <button type="button" class="btn small" data-nudge="100">+100 ms</button>
+            <button type="button" class="btn small" data-nudge="1000">+1 s</button>
+            <span class="sync-sep"></span>
+            <button type="button" class="btn small primary" data-action="anchor" disabled title="Cale la ligne sélectionnée sur la position audio actuelle">Caler ici</button>
+            <button type="button" class="btn small" data-action="center" title="Centre l'audio sur la plage CSV">Centrer</button>
+            <button type="button" class="btn small" data-action="reset-offset" title="Remet l'offset à 0">0</button>
+          </div>
+          <div class="sync-hint" data-sync-hint></div>
+        </div>
+      </section>
+      <section class="panel table-panel">
+        <div class="panel-head table-head">
+          <div class="filters">
+            <label class="filter-field">Paramètre
+              <select data-filter-param><option value="">Tous</option></select>
+            </label>
+            <label class="filter-field">Recherche
+              <input type="search" data-filter-search placeholder="nom, DID, trame…" />
+            </label>
+          </div>
+          <div class="table-count" data-table-count></div>
+        </div>
+        <div class="table-scroll" data-table-scroll>
+          <div class="table-row table-header-row" data-table-header>
+            <div>#</div><div>Temps rel.</div><div>Horodatage</div><div>ECU</div><div>DID</div>
+            <div>Paramètre</div><div>Valeur brute</div><div>Hex</div><div>Trame brute</div>
+          </div>
+          <div class="table-spacer" data-table-spacer>
+            <div class="table-rows" data-table-rows></div>
+          </div>
+        </div>
+      </section>
+    `;
+
+    this.statRows = query(container, '[data-stat="rows"]');
+    this.statParams = query(container, '[data-stat="params"]');
+    this.statDuration = query(container, '[data-stat="duration"]');
+    this.statRate = query(container, '[data-stat="rate"]');
+    this.statAudio = query(container, '[data-stat="audio"]');
+    this.statOffset = query(container, '[data-stat="offset"]');
+    this.warningsEl = query(container, '[data-warnings]');
+    this.chipsEl = query(container, '[data-param-chips]');
+    this.audioNameEl = query(container, '[data-audio-name]');
+    this.audioSubEl = query(container, '[data-audio-sub]');
+    this.changeAudioBtn = query(container, '[data-action="change-audio"]');
+    this.playBtn = query(container, '[data-action="play"]');
+    this.timeCsvEl = query(container, '[data-time-csv]');
+    this.timeAudioEl = query(container, '[data-time-audio]');
+    this.rateSelect = query(container, '[data-rate]');
+    this.volumeInput = query(container, '[data-volume]');
+    this.followInput = query(container, '[data-follow]');
+    this.offsetInput = query(container, '[data-offset-input]');
+    this.syncHintEl = query(container, '[data-sync-hint]');
+    this.anchorBtn = query(container, '[data-action="anchor"]');
+    this.paramFilter = query(container, '[data-filter-param]');
+    this.searchInput = query(container, '[data-filter-search]');
+    this.tableCountEl = query(container, '[data-table-count]');
+    this.tableScroll = query(container, '[data-table-scroll]');
+    this.tableSpacer = query(container, '[data-table-spacer]');
+    this.tableRows = query(container, '[data-table-rows]');
+    this.tableHeader = query(container, '[data-table-header]');
+
+    this.syncControls = [
+      ...container.querySelectorAll<HTMLButtonElement>('[data-nudge]'),
+      query<HTMLInputElement>(container, '[data-offset-input]'),
+      query<HTMLButtonElement>(container, '[data-action="center"]'),
+      query<HTMLButtonElement>(container, '[data-action="reset-offset"]'),
+    ];
+
+    this.chart = new TimeSeriesChart(query(container, '[data-chart-wrap]'), {
+      onSeek: (rel) => this.handleChartSeek(rel),
+      onViewportChange: (viewport) => this.setViewport(viewport),
+      onResetViewport: () => this.resetViewport(),
+    });
+    this.waveform = new WaveformView(query(container, '[data-waveform-wrap]'), {
+      onSeek: (audioSec) => {
+        if (!this.player.track) return;
+        this.player.seek(audioSec);
+        this.syncFromPlayer();
+      },
+    });
+
+    this.unsubscribePlayer = this.player.on(() => this.handlePlayerEvent());
+    this.bindEvents();
+    this.updateAudioHeader();
+    this.updateSyncUi();
+    this.updateTimeLabels();
+  }
+
+  private bindEvents(): void {
+    this.chipsEl.addEventListener('change', (event) => {
+      const target = event.target as HTMLInputElement;
+      if (!target.matches('input[type="checkbox"]') || !this.series) return;
+      const key = target.dataset.key ?? '';
+      if (target.checked) this.visibleKeys.add(key);
+      else this.visibleKeys.delete(key);
+      target.closest('.param-chip')?.classList.toggle('active', target.checked);
+      this.chart.setVisibleKeys(this.visibleKeys);
+    });
+
+    this.container.addEventListener('click', (event) => {
+      const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-nudge]');
+      if (!target) return;
+      if (target.dataset.nudge) {
+        const ms = Number(target.dataset.nudge);
+        if (Number.isFinite(ms) && this.player.track) {
+          this.setOffset(this.offsetSec + ms / 1000);
+        }
+        return;
+      }
+      switch (target.dataset.action) {
+        case 'zoom-in':
+          this.zoomBy(0.7);
+          break;
+        case 'zoom-out':
+          this.zoomBy(1.4);
+          break;
+        case 'zoom-reset':
+          this.resetViewport();
+          break;
+        case 'play':
+          this.player.toggle();
+          break;
+        case 'change-audio':
+          this.callbacks.onRequestAudio();
+          break;
+        case 'anchor':
+          this.anchorSelectedRow();
+          break;
+        case 'center':
+          this.centerOffset();
+          break;
+        case 'reset-offset':
+          if (this.player.track) this.setOffset(0);
+          break;
+        default:
+          break;
+      }
+    });
+
+    this.rateSelect.addEventListener('change', () => {
+      this.player.setRate(Number(this.rateSelect.value));
+    });
+    this.volumeInput.addEventListener('input', () => {
+      this.player.setVolume(Number(this.volumeInput.value));
+    });
+    this.followInput.addEventListener('change', () => {
+      if (this.followInput.checked && this.currentRowIndex != null) {
+        const pos = this.filteredPosition.get(this.currentRowIndex);
+        if (pos != null) this.scrollToRowPosition(pos);
+      }
+    });
+    this.offsetInput.addEventListener('change', () => this.commitOffsetInput());
+    this.offsetInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        this.offsetInput.blur();
+      } else if (event.key === 'Escape') {
+        this.updateSyncUi();
+        this.offsetInput.blur();
+      }
+    });
+    this.paramFilter.addEventListener('change', () => this.updateFilters());
+    this.searchInput.addEventListener('input', () => {
+      if (this.filterTimer != null) window.clearTimeout(this.filterTimer);
+      this.filterTimer = window.setTimeout(() => {
+        this.filterTimer = null;
+        this.updateFilters();
+      }, 100);
+    });
+    this.tableScroll.addEventListener('scroll', () => {
+      if (this.scrollRaf != null) return;
+      this.scrollRaf = requestAnimationFrame(() => {
+        this.scrollRaf = null;
+        this.renderVirtualRows();
+      });
+    });
+    this.tableRows.addEventListener('click', (event) => {
+      const rowEl = (event.target as HTMLElement).closest<HTMLElement>('.table-row.virtual');
+      if (!rowEl) return;
+      const index = Number(rowEl.dataset.rowIndex);
+      if (Number.isFinite(index)) this.selectRow(index);
+    });
+    window.addEventListener('keydown', this.onKeyDown);
+  }
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (!this.active || this.destroyed) return;
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)
+    ) {
+      return;
+    }
+    if (event.code === 'Space') {
+      if (target?.tagName === 'BUTTON') return;
+      if (!this.player.track) return;
+      event.preventDefault();
+      this.player.toggle();
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      if (!this.player.track) return;
+      event.preventDefault();
+      const direction = event.key === 'ArrowLeft' ? -1 : 1;
+      const step = event.shiftKey ? 5 : event.altKey ? 0.05 : 1;
+      this.player.seekBy(direction * step);
+      this.syncFromPlayer();
+    } else if (event.key === ',' || event.key === '.') {
+      if (!this.player.track) return;
+      event.preventDefault();
+      this.setOffset(this.offsetSec + (event.key === '.' ? 0.05 : -0.05));
+    }
+  };
+
+  private setText(element: Element, text: string): void {
+    if (element.textContent !== text) element.textContent = text;
+  }
+
+  setData(series: SeriesData): void {
+    this.series = series;
+    this.rowTimes = series.rows.map((row) => row.timestampMs);
+    this.selectedRowIndex = null;
+    this.currentRowIndex = null;
+    const numericParams = series.parameters.filter((parameter) => parameter.hasNumeric);
+    const defaults = numericParams.length > 0 ? numericParams : series.parameters;
+    this.visibleKeys = new Set(defaults.slice(0, 6).map((parameter) => parameter.key));
+    this.chart.setData(series);
+    this.chart.setVisibleKeys(this.visibleKeys);
+    this.buildChips();
+    this.buildParamFilter();
+    this.updateStats();
+    this.renderWarnings(series.warnings);
+    this.domain = this.computeDomain();
+    this.viewport = { ...this.domain };
+    this.applyViewport();
+    this.updateFilters();
+    this.updateAudioHeader();
+    this.updateSyncUi();
+    this.updateTimeLabels();
+    this.syncFromPlayer();
+  }
+
+  async setAudio(file: File): Promise<void> {
+    if (this.destroyed) return;
+    const token = ++this.audioToken;
+    this.player.pause();
+    this.waveform.setTrack(null);
+    try {
+      const track = await this.player.load(file);
+      if (token !== this.audioToken || this.destroyed) return;
+      this.waveform.setTrack(track);
+      this.waveform.setStatus("Calcul de l'onde sonore…");
+      this.restoreOffsetForPair();
+      this.waveform.setOffset(this.offsetSec);
+      this.updateAudioHeader();
+      this.updateDomainAndViewport();
+      this.updateSyncUi();
+      this.updateStats();
+      this.syncFromPlayer();
+      try {
+        const { peaks, durationSec } = await decodeAudioPeaks(file);
+        if (token !== this.audioToken || this.destroyed) return;
+        const duration = track.duration > 0 ? track.duration : durationSec;
+        this.waveform.setPeaks(peaks, duration);
+        this.waveform.setStatus(null);
+      } catch {
+        if (token !== this.audioToken || this.destroyed) return;
+        this.waveform.setPeaks(null, track.duration);
+        this.waveform.setStatus(
+          'Onde indisponible pour ce format — lecture et synchronisation disponibles',
+        );
+      }
+      this.updateAudioHeader();
+      this.updateSyncUi();
+      this.updateStats();
+    } catch (error) {
+      if (token !== this.audioToken || this.destroyed) return;
+      this.waveform.setTrack(null);
+      this.updateAudioHeader();
+      this.updateDomainAndViewport();
+      this.updateSyncUi();
+      this.updateStats();
+      this.callbacks.onToast(
+        error instanceof Error ? error.message : "Impossible de charger l'audio.",
+        'error',
+      );
+    }
+  }
+
+  clearAudio(): void {
+    this.audioToken++;
+    this.player.pause();
+    this.player.unload();
+    this.waveform.setTrack(null);
+    this.offsetSec = 0;
+    this.waveform.setOffset(0);
+    this.updateDomainAndViewport();
+    this.updateAudioHeader();
+    this.updateSyncUi();
+    this.updateStats();
+    this.syncFromPlayer();
+  }
+
+  private restoreOffsetForPair(): void {
+    const series = this.series;
+    const track = this.player.track;
+    if (!series || !track) {
+      this.offsetSec = 0;
+      return;
+    }
+    const key = offsetStorageKey(series.fileName, track.name, track.size);
+    const stored = loadStoredOffset(getStorage(), key);
+    this.offsetSec = stored ? roundOffsetSec(stored.offsetSec) : 0;
+  }
+
+  private saveOffset(): void {
+    const series = this.series;
+    const track = this.player.track;
+    if (!series || !track) return;
+    const key = offsetStorageKey(series.fileName, track.name, track.size);
+    saveStoredOffset(getStorage(), key, {
+      offsetSec: this.offsetSec,
+      updatedAt: Date.now(),
+      audioName: track.name,
+      audioSize: track.size,
+    });
+  }
+
+  private computeDomain(): Viewport {
+    const csvDuration = (this.series?.durationMs ?? 0) / 1000;
+    let start = 0;
+    let end = Math.max(csvDuration, 0.001);
+    const audioDuration = this.player.track?.duration ?? 0;
+    if (audioDuration > 0) {
+      start = Math.min(start, -this.offsetSec);
+      end = Math.max(end, audioDuration - this.offsetSec);
+    }
+    if (end - start < 0.1) end = start + 0.1;
+    return { start, end };
+  }
+
+  private isFullViewport(): boolean {
+    return (
+      Math.abs(this.viewport.start - this.domain.start) < 1e-6 &&
+      Math.abs(this.viewport.end - this.domain.end) < 1e-6
+    );
+  }
+
+  private updateDomainAndViewport(): void {
+    const wasFull = this.isFullViewport() || this.viewport.end <= this.viewport.start;
+    this.domain = this.computeDomain();
+    if (wasFull) {
+      this.viewport = { ...this.domain };
+    } else {
+      this.viewport = clampViewport(this.viewport, this.domain.start, this.domain.end);
+    }
+    this.applyViewport();
+  }
+
+  private applyViewport(): void {
+    this.chart.setDomain(this.domain.start, this.domain.end);
+    this.chart.setViewport(this.viewport);
+    this.waveform.setViewport(this.viewport);
+  }
+
+  private setViewport(viewport: Viewport): void {
+    this.viewport = clampViewport(viewport, this.domain.start, this.domain.end);
+    this.applyViewport();
+  }
+
+  private zoomBy(factor: number): void {
+    const center = (this.viewport.start + this.viewport.end) / 2;
+    this.setViewport(
+      zoomViewport(this.viewport, factor, center, this.domain.start, this.domain.end),
+    );
+  }
+
+  private resetViewport(): void {
+    this.viewport = { ...this.domain };
+    this.applyViewport();
+  }
+
+  private setOffset(valueSec: number, options: { save?: boolean; notify?: boolean } = {}): void {
+    if (!this.player.track) return;
+    const next = roundOffsetSec(valueSec);
+    this.offsetSec = next;
+    this.waveform.setOffset(next);
+    this.updateDomainAndViewport();
+    this.updateSyncUi();
+    this.updateStats();
+    this.syncFromPlayer();
+    if (options.save !== false) this.saveOffset();
+    if (options.notify) {
+      this.callbacks.onToast(`Offset appliqué : ${formatOffsetMs(next)}`, 'info');
+    }
+  }
+
+  private commitOffsetInput(): void {
+    if (!this.player.track) return;
+    const parsed = parseOffsetMsInput(this.offsetInput.value);
+    if (parsed == null) {
+      this.callbacks.onToast('Offset invalide : saisissez une valeur en millisecondes.', 'error');
+      this.updateSyncUi();
+      return;
+    }
+    this.setOffset(parsed);
+  }
+
+  private anchorSelectedRow(): void {
+    const series = this.series;
+    const track = this.player.track;
+    if (!series || !track || this.selectedRowIndex == null) return;
+    const row = series.rows[this.selectedRowIndex];
+    if (!row) return;
+    const rowRel = (row.timestampMs - series.startMs) / 1000;
+    const next = offsetForAnchor(this.player.currentTime, rowRel);
+    this.setOffset(next);
+    this.callbacks.onToast(
+      `Ligne #${row.index + 1} calée sur ${formatClock(this.player.currentTime)} · offset ${formatOffsetMs(next)}`,
+      'success',
+    );
+  }
+
+  private centerOffset(): void {
+    const series = this.series;
+    const track = this.player.track;
+    if (!series || !track) return;
+    const csvDuration = series.durationMs / 1000;
+    const audioDuration = this.player.duration || track.duration;
+    const next = centeredOffset(csvDuration, audioDuration);
+    this.setOffset(next);
+    this.callbacks.onToast(`Audio centré sur la plage CSV · offset ${formatOffsetMs(next)}`, 'info');
+  }
+
+  private buildChips(): void {
+    const series = this.series;
+    if (!series) return;
+    this.chipsEl.replaceChildren();
+    series.parameters.forEach((parameter, index) => {
+      const label = document.createElement('label');
+      label.className = 'param-chip' + (this.visibleKeys.has(parameter.key) ? ' active' : '');
+      label.title =
+        `${parameter.name} · ECU ${parameter.ecu} · DID ${parameter.did} · ` +
+        `${parameter.points.length} point(s)` +
+        (parameter.hasNumeric
+          ? ` · valeurs ${formatNumber(parameter.min)} à ${formatNumber(parameter.max)}`
+          : ' · non numérique');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = this.visibleKeys.has(parameter.key);
+      checkbox.dataset.key = parameter.key;
+      const dot = document.createElement('span');
+      dot.className = 'chip-dot';
+      dot.style.background = parameterColor(index);
+      const text = document.createElement('span');
+      text.className = 'chip-name';
+      text.textContent = parameter.name;
+      const meta = document.createElement('span');
+      meta.className = 'chip-meta';
+      meta.textContent = `${parameter.ecu}/${parameter.did}`;
+      label.append(checkbox, dot, text, meta);
+      this.chipsEl.appendChild(label);
+    });
+  }
+
+  private buildParamFilter(): void {
+    const series = this.series;
+    if (!series) return;
+    this.paramFilter.innerHTML = '<option value="">Tous les paramètres</option>';
+    for (const parameter of series.parameters) {
+      const option = document.createElement('option');
+      option.value = parameter.key;
+      option.textContent = `${parameter.name} (${parameter.ecu}/${parameter.did})`;
+      this.paramFilter.appendChild(option);
+    }
+    this.paramFilter.value = '';
+  }
+
+  private updateStats(): void {
+    const series = this.series;
+    if (!series) return;
+    const rowsSub = query<HTMLElement>(this.container, '[data-stat="rows-sub"]');
+    const timesSub = query<HTMLElement>(this.container, '[data-stat="times"]');
+    const ecusSub = query<HTMLElement>(this.container, '[data-stat="ecus"]');
+    const audioSub = query<HTMLElement>(this.container, '[data-stat="audio-sub"]');
+    const durationSec = series.durationMs / 1000;
+    this.statRows.textContent = String(series.rows.length);
+    rowsSub.textContent = series.ignoredRows > 0 ? `${series.ignoredRows} ignorée(s)` : 'lignes valides';
+    this.statDuration.textContent = formatClock(durationSec);
+    timesSub.textContent = `${formatTimeLocal(series.startMs)} → ${formatTimeLocal(series.endMs)}`;
+    this.statParams.textContent = String(series.parameters.length);
+    const ecus = new Set(series.rows.map((row) => row.ecu)).size;
+    ecusSub.textContent = `${ecus} ECU`;
+    const rate = durationSec > 0 ? series.rows.length / durationSec : 0;
+    this.statRate.textContent = `${rate.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} /s`;
+    const track = this.player.track;
+    this.statAudio.textContent = track ? formatClock(track.duration) : '—';
+    audioSub.textContent = track ? track.name : 'Aucun audio';
+    this.statOffset.textContent = track ? formatOffsetMs(this.offsetSec) : '—';
+  }
+
+  private renderWarnings(warnings: string[]): void {
+    if (warnings.length === 0) {
+      this.warningsEl.classList.add('hidden');
+      this.warningsEl.replaceChildren();
+      return;
+    }
+    this.warningsEl.classList.remove('hidden');
+    this.warningsEl.innerHTML = warnings.map((warning) => `<div>${escapeHtml(warning)}</div>`).join('');
+  }
+
+  private updateAudioHeader(): void {
+    const track = this.player.track;
+    if (track) {
+      this.audioNameEl.textContent = track.name;
+      this.audioSubEl.textContent = `${formatFileSize(track.size)} · durée ${formatClock(track.duration)}`;
+      this.changeAudioBtn.textContent = "Changer l'audio";
+      this.playBtn.disabled = false;
+    } else {
+      this.audioNameEl.textContent = 'Aucun fichier audio';
+      this.audioSubEl.textContent =
+        'Chargez le fichier .m4a associé au CSV pour synchroniser la lecture.';
+      this.changeAudioBtn.textContent = "Charger l'audio";
+      this.playBtn.disabled = true;
+    }
+  }
+
+  private updateSyncUi(): void {
+    const hasAudio = !!this.player.track;
+    for (const control of this.syncControls) control.disabled = !hasAudio;
+    this.anchorBtn.disabled = !(hasAudio && this.selectedRowIndex != null);
+    if (document.activeElement !== this.offsetInput) {
+      this.offsetInput.value = hasAudio ? String(Math.round(this.offsetSec * 1000)) : '0';
+    }
+    if (!hasAudio) {
+      this.syncHintEl.textContent =
+        "Chargez un fichier audio (.m4a) pour synchroniser la lecture avec les mesures.";
+    } else if (this.selectedRowIndex == null) {
+      this.syncHintEl.textContent =
+        'Sélectionnez une ligne du tableau, positionnez l’audio sur l’onde, puis « Caler ici » pour caler cette ligne.';
+    } else {
+      const row = this.series?.rows[this.selectedRowIndex];
+      const rel = row ? (row.timestampMs - (this.series?.startMs ?? 0)) / 1000 : 0;
+      this.syncHintEl.textContent =
+        `Ligne #${this.selectedRowIndex + 1} sélectionnée (${formatRelative(rel)}) — ` +
+        'positionnez l’audio puis « Caler ici » pour caler cette ligne.';
+    }
+  }
+
+  private updateTimeLabels(): void {
+    const series = this.series;
+    if (!series) return;
+    const csvDuration = series.durationMs / 1000;
+    const track = this.player.track;
+    if (track) {
+      const audioSec = this.player.currentTime;
+      const rel = audioSec - this.offsetSec;
+      this.setText(this.timeCsvEl, `${formatRelative(rel)} / ${formatClock(csvDuration)}`);
+      this.setText(
+        this.timeAudioEl,
+        `${formatClock(audioSec)} / ${formatClock(this.player.duration || track.duration)}`,
+      );
+    } else {
+      this.setText(this.timeCsvEl, `T+00:00.000 / ${formatClock(csvDuration)}`);
+      this.setText(this.timeAudioEl, 'Aucun audio');
+    }
+  }
+
+  private updatePlayButton(): void {
+    const playing = !!this.player.track && !this.player.paused;
+    this.playBtn.innerHTML = playing ? ICONS.pause : ICONS.play;
+    this.playBtn.classList.toggle('playing', playing);
+    this.playBtn.title = playing ? 'Pause (Espace)' : 'Lecture (Espace)';
+  }
+
+  private syncFromPlayer(): void {
+    if (this.destroyed) return;
+    const track = this.player.track;
+    if (!track) {
+      const series = this.series;
+      if (series) {
+        this.chart.setPlayhead(0);
+        this.waveform.setPlayhead(null);
+        this.updateCurrentRow(0);
+      }
+      this.updateTimeLabels();
+      this.updatePlayButton();
+      return;
+    }
+    const audioSec = this.player.currentTime;
+    const rel = audioSec - this.offsetSec;
+    this.chart.setPlayhead(rel);
+    this.waveform.setPlayhead(audioSec);
+    this.updateTimeLabels();
+    this.updateCurrentRow(rel);
+    this.updatePlayButton();
+  }
+
+  private updateCurrentRow(relSec: number): void {
+    const series = this.series;
+    if (!series) return;
+    const targetMs = series.startMs + relSec * 1000;
+    let nextIndex: number | null = null;
+    if (targetMs >= series.startMs) {
+      const index = lastIndexAtOrBefore(this.rowTimes, targetMs);
+      if (index >= 0) nextIndex = index;
+    }
+    if (nextIndex === this.currentRowIndex) return;
+    this.currentRowIndex = nextIndex;
+    this.renderVirtualRows();
+    if (nextIndex != null && this.followInput.checked && this.active) {
+      const position = this.filteredPosition.get(nextIndex);
+      if (position != null) this.scrollToRowPosition(position);
+    }
+  }
+
+  private handlePlayerEvent(): void {
+    if (this.destroyed) return;
+    const track = this.player.track;
+    if (!track) {
+      this.syncFromPlayer();
+      return;
+    }
+    if (!this.player.paused && this.active) {
+      this.ensureLoop();
+    } else {
+      if (this.rafId != null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.syncFromPlayer();
+    }
+  }
+
+  private ensureLoop(): void {
+    if (this.rafId != null) return;
+    const tick = () => {
+      this.rafId = null;
+      if (this.destroyed) return;
+      if (!this.player.track) return;
+      this.syncFromPlayer();
+      if (!this.player.paused && this.active) {
+        this.rafId = requestAnimationFrame(tick);
+      }
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  private handleChartSeek(relSec: number): void {
+    const series = this.series;
+    if (!series) return;
+    const track = this.player.track;
+    if (track) {
+      const audioSec = clamp(relSec + this.offsetSec, 0, this.player.duration || track.duration);
+      this.player.seek(audioSec);
+      this.syncFromPlayer();
+    } else {
+      // Sans audio : sélectionne la mesure la plus proche.
+      const targetMs = series.startMs + relSec * 1000;
+      let index = lastIndexAtOrBefore(this.rowTimes, targetMs);
+      if (index < 0) index = 0;
+      else if (index < series.rows.length - 1) {
+        const before = series.rows[index].timestampMs;
+        const after = series.rows[index + 1].timestampMs;
+        if (after - targetMs < targetMs - before) index++;
+      }
+      this.selectRow(index, false);
+    }
+  }
+
+  private selectRow(index: number, seek = true): void {
+    const series = this.series;
+    if (!series) return;
+    const row = series.rows[index];
+    if (!row) return;
+    this.selectedRowIndex = index;
+    const rel = (row.timestampMs - series.startMs) / 1000;
+    const track = this.player.track;
+    if (track && seek) {
+      const audioSec = clamp(rel + this.offsetSec, 0, this.player.duration || track.duration);
+      this.player.seek(audioSec);
+      this.syncFromPlayer();
+    } else if (!track) {
+      this.chart.setPlayhead(rel);
+      this.updateTimeLabels();
+    }
+    this.renderVirtualRows();
+    this.updateSyncUi();
+  }
+
+  private updateFilters(): void {
+    const series = this.series;
+    if (!series) return;
+    const parameterKey = this.paramFilter.value;
+    const needle = this.searchInput.value.trim().toLowerCase();
+    this.filteredRows = series.rows.filter((row) => {
+      if (parameterKey && row.parameterKey !== parameterKey) return false;
+      if (needle) {
+        const haystack =
+          `${row.ecu} ${row.did} ${row.parameterName} ${row.rawValue} ${row.rawFrame}`.toLowerCase();
+        if (!haystack.includes(needle)) return false;
+      }
+      return true;
+    });
+    this.filteredPosition = new Map(this.filteredRows.map((row, position) => [row.index, position]));
+    const height = `${this.filteredRows.length * ROW_HEIGHT}px`;
+    this.tableSpacer.style.height = height;
+    this.tableRows.style.height = height;
+    this.tableCountEl.textContent = `${this.filteredRows.length} / ${series.rows.length} mesure(s)`;
+    this.tableScroll.scrollTop = 0;
+    this.renderVirtualRows();
+  }
+
+  private renderVirtualRows(): void {
+    const series = this.series;
+    if (!series || this.destroyed) return;
+    const headerHeight = this.tableHeader.offsetHeight || TABLE_HEADER_FALLBACK;
+    const scrollTop = Math.max(0, this.tableScroll.scrollTop - headerHeight);
+    const viewHeight = this.tableScroll.clientHeight || 380;
+    const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - 4);
+    const end = Math.min(
+      this.filteredRows.length,
+      Math.ceil((scrollTop + viewHeight) / ROW_HEIGHT) + 4,
+    );
+    const fragment = document.createDocumentFragment();
+    for (let position = start; position < end; position++) {
+      const row = this.filteredRows[position];
+      const rel = (row.timestampMs - series.startMs) / 1000;
+      const div = document.createElement('div');
+      div.className =
+        'table-row virtual' +
+        (row.index === this.selectedRowIndex ? ' selected' : '') +
+        (row.index === this.currentRowIndex ? ' current' : '');
+      div.style.transform = `translateY(${position * ROW_HEIGHT}px)`;
+      div.dataset.rowIndex = String(row.index);
+      const hex = decimalToHex(row.rawValue);
+      div.innerHTML =
+        `<div class="cell mono muted">${row.index + 1}</div>` +
+        `<div class="cell mono">${escapeHtml(formatRelative(rel))}</div>` +
+        `<div class="cell mono">${escapeHtml(formatTimestampLocal(row.timestampMs))}</div>` +
+        `<div class="cell mono">${escapeHtml(row.ecu)}</div>` +
+        `<div class="cell mono">${escapeHtml(row.did)}</div>` +
+        `<div class="cell ellipsis" title="${escapeHtml(row.parameterName)}">${escapeHtml(row.parameterName)}</div>` +
+        `<div class="cell mono right">${escapeHtml(row.rawValue || '—')}</div>` +
+        `<div class="cell mono">${escapeHtml(hex || '—')}</div>` +
+        `<div class="cell mono ellipsis" title="${escapeHtml(row.rawFrame)}">${escapeHtml(row.rawFrame || '—')}</div>`;
+      fragment.appendChild(div);
+    }
+    this.tableRows.replaceChildren(fragment);
+  }
+
+  private scrollToRowPosition(position: number): void {
+    const headerHeight = this.tableHeader.offsetHeight || TABLE_HEADER_FALLBACK;
+    const rowTop = headerHeight + position * ROW_HEIGHT;
+    const viewTop = this.tableScroll.scrollTop;
+    const viewBottom = viewTop + this.tableScroll.clientHeight;
+    if (rowTop < viewTop + headerHeight) {
+      this.tableScroll.scrollTop = Math.max(0, rowTop - headerHeight);
+    } else if (rowTop + ROW_HEIGHT > viewBottom) {
+      this.tableScroll.scrollTop = rowTop + ROW_HEIGHT - this.tableScroll.clientHeight;
+    }
+  }
+
+  onActivate(): void {
+    this.active = true;
+    this.chart.resize();
+    this.waveform.resize();
+    this.renderVirtualRows();
+    this.syncFromPlayer();
+    if (this.player.track && !this.player.paused) this.ensureLoop();
+  }
+
+  onDeactivate(): void {
+    this.active = false;
+    if (!this.player.paused) this.player.pause();
+    if (this.rafId != null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  refreshTheme(): void {
+    this.chart.refreshTheme();
+    this.waveform.refreshTheme();
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.audioToken++;
+    if (this.rafId != null) cancelAnimationFrame(this.rafId);
+    if (this.scrollRaf != null) cancelAnimationFrame(this.scrollRaf);
+    if (this.filterTimer != null) window.clearTimeout(this.filterTimer);
+    window.removeEventListener('keydown', this.onKeyDown);
+    this.unsubscribePlayer();
+    this.player.pause();
+    this.player.unload();
+    this.chart.destroy();
+    this.waveform.destroy();
+    this.container.replaceChildren();
+  }
+}
