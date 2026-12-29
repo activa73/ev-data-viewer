@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import singleCsv from './fixtures/single.csv?raw';
-import { detectCsvKind, isAudioFileName } from '../src/lib/detect';
+import { detectCsvKind, dragHasFiles, isAudioFileName } from '../src/lib/detect';
 import { parseLogCsv } from '../src/lib/parseLog';
 
 describe('parseLogCsv — fixture réelle EV Data', () => {
@@ -72,5 +72,19 @@ describe('détection de format', () => {
     expect(isAudioFileName('clip', 'audio/mp4')).toBe(true);
     expect(isAudioFileName('20261229-175116_OBDCaptureSeries.csv', 'text/csv')).toBe(false);
     expect(isAudioFileName('photo.jpg', 'image/jpeg')).toBe(false);
+  });
+
+  it('détecte un glisser-déposer de fichiers quel que soit le navigateur', () => {
+    expect(dragHasFiles(null)).toBe(false);
+    expect(dragHasFiles({})).toBe(false);
+    expect(dragHasFiles({ types: ['text/plain'] })).toBe(false);
+    expect(dragHasFiles({ types: ['Files'] })).toBe(true);
+    // Firefox : DOMStringList non itérable + type spécifique
+    const mozList = { 0: 'application/x-moz-file', length: 1, contains: () => true };
+    expect(dragHasFiles({ types: mozList as unknown as ArrayLike<string> })).toBe(true);
+    // FileList/items présents même si types vide
+    expect(dragHasFiles({ types: [], files: { length: 1, 0: {} } })).toBe(true);
+    expect(dragHasFiles({ types: [], items: [{ kind: 'file' }] })).toBe(true);
+    expect(dragHasFiles({ types: [], items: [{ kind: 'string' }] })).toBe(false);
   });
 });

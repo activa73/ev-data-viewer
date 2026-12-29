@@ -1,5 +1,5 @@
 import { AudioPlayer } from '../audio/audioPlayer';
-import { detectCsvKind, isAudioFileName } from '../lib/detect';
+import { detectCsvKind, dragHasFiles, isAudioFileName } from '../lib/detect';
 import { formatFileSize } from '../lib/format';
 import { parseCsvOffThread } from '../lib/parseClient';
 import type { LogData, SeriesData } from '../lib/types';
@@ -19,9 +19,7 @@ function isCsvCandidate(file: File): boolean {
   return /\.(csv|txt)$/i.test(file.name) || file.type.includes('csv') || file.type.startsWith('text/');
 }
 
-function hasDraggedFiles(event: DragEvent): boolean {
-  return !!event.dataTransfer && [...event.dataTransfer.types].includes('Files');
-}
+
 
 export class App {
   private readonly root: HTMLElement;
@@ -185,28 +183,34 @@ export class App {
     });
 
     window.addEventListener('dragenter', (event) => {
-      if (!hasDraggedFiles(event)) return;
+      if (!dragHasFiles(event.dataTransfer)) return;
       event.preventDefault();
       this.dragDepth++;
       this.dropOverlay.classList.remove('hidden');
     });
     window.addEventListener('dragover', (event) => {
-      if (!hasDraggedFiles(event)) return;
+      if (!dragHasFiles(event.dataTransfer)) return;
       event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      try {
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      } catch {
+        // Certains navigateurs refusent l'écriture de dropEffect hors geste natif.
+      }
     });
     window.addEventListener('dragleave', (event) => {
-      if (!hasDraggedFiles(event)) return;
+      if (!dragHasFiles(event.dataTransfer)) return;
       this.dragDepth = Math.max(0, this.dragDepth - 1);
       if (this.dragDepth === 0) this.dropOverlay.classList.add('hidden');
     });
     window.addEventListener('drop', (event) => {
-      if (!hasDraggedFiles(event)) return;
+      const dataTransfer = event.dataTransfer;
+      const files = dataTransfer ? Array.from(dataTransfer.files ?? []) : [];
+      if (!dataTransfer || (files.length === 0 && !dragHasFiles(dataTransfer))) return;
       event.preventDefault();
+      event.stopPropagation();
       this.dragDepth = 0;
       this.dropOverlay.classList.add('hidden');
-      const files = event.dataTransfer ? [...event.dataTransfer.files] : [];
-      void this.handleFiles(files);
+      if (files.length > 0) void this.handleFiles(files);
     });
   }
 
