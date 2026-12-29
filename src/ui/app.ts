@@ -1,7 +1,8 @@
 import { AudioPlayer } from '../audio/audioPlayer';
 import { detectCsvKind, dragHasFiles, isAudioFileName } from '../lib/detect';
-import { formatFileSize } from '../lib/format';
+import { formatFileSize, formatOffsetMs } from '../lib/format';
 import { parseCsvOffThread } from '../lib/parseClient';
+import { parseSyncSidecar, type SyncSidecar } from '../lib/sync';
 import type { LogData, SeriesData } from '../lib/types';
 import { ICONS, escapeHtml, query } from './dom';
 import { LogView } from './logView';
@@ -17,6 +18,10 @@ const DEMO_FILES: Array<{ name: string; type: string }> = [
 
 function isCsvCandidate(file: File): boolean {
   return /\.(csv|txt)$/i.test(file.name) || file.type.includes('csv') || file.type.startsWith('text/');
+}
+
+function isJsonCandidate(file: File): boolean {
+  return /\.json$/i.test(file.name) || file.type === 'application/json' || file.type.endsWith('+json');
 }
 
 function describeReadError(error: unknown): string {
@@ -58,6 +63,7 @@ export class App {
   private logView: LogView | null = null;
   private activeTab: Tab | null = null;
   private lastAppliedTab: Tab | null = null;
+  private pendingSync: SyncSidecar | null = null;
   private busyDepth = 0;
   private dragDepth = 0;
 
@@ -126,7 +132,7 @@ export class App {
           <div class="view hidden" data-view="log"></div>
         </div>
       </main>
-      <input type="file" hidden multiple data-file-input accept=".csv,.m4a,.mp3,.wav,.ogg,.aac,.flac,.opus,text/csv,audio/*" />
+      <input type="file" hidden multiple data-file-input accept=".csv,.json,.m4a,.mp3,.wav,.ogg,.aac,.flac,.opus,text/csv,application/json,audio/*" />
       <div class="drop-overlay hidden" data-drop-overlay><div class="drop-card">Déposez vos fichiers CSV et audio<small>Si le dépôt échoue (Brave Flatpak), utilisez le bouton Importer</small></div></div>
       <div class="toasts" data-toasts></div>
       <div class="busy-overlay hidden" data-busy><div class="busy-card"><div class="spinner"></div><span data-busy-text>Analyse des fichiers…</span></div></div>
@@ -297,6 +303,9 @@ export class App {
           buffer: file.arrayBuffer(),
         };
       }
+      if (isJsonCandidate(file)) {
+        return { file, kind: 'sync' as const, text: file.text() };
+      }
       if (!isCsvCandidate(file)) {
         return { file, kind: 'unsupported' as const };
       }
@@ -307,6 +316,7 @@ export class App {
     let pendingAudio: File | null = null;
     let pendingSeries: SeriesData | null = null;
     let pendingLog: LogData | null = null;
+    let pendingSync: SyncSidecar | null = null;
     try {
       for (const entry of entries) {
         const { file } = entry;
@@ -317,6 +327,13 @@ export class App {
               type: file.type,
               lastModified: file.lastModified,
             });
+            added++;
+            continue;
+          }
+          if (entry.kind === 'sync') {
+            const sidecar = parseSyncSidecar(await entry.text);
+            if (!sidecar) throw new Error('Fichier de synchronisation invalide.');
+            pendingSync = sidecar;
             added++;
             continue;
           }
@@ -338,12 +355,22 @@ export class App {
         }
       }
 
-      if (pendingAudio) this.audioFile = pendingAudio;
+      if (pendingAudio) {
+        this.audioFile = pendingAudio;
+        if (!pendingSeries && this.seriesView) {
+          await this.seriesView.setAudio(pendingAudio);
+        }
+      }
       if (pendingSeries) {
         await this.setSeries(pendingSeries);
       }
       if (pendingLog) {
         this.setLog(pendingLog);
+      }
+      if (pendingSync) {
+        this.applySync(pendingSync, true);
+      } else if (this.pendingSync) {
+        this.tryApplyPendingSync();
       }
       if (pendingAudio && !pendingSeries && !this.series) {
         this.updateUi();
@@ -351,7 +378,7 @@ export class App {
           'Audio chargé. Ajoutez un CSV continu pour le synchroniser.',
           'info',
         );
-      } else if (!pendingSeries && !pendingLog && added > 0) {
+      } else if (added > 0 && !pendingSeries && !pendingLog) {
         this.updateUi();
       }
       if (added > 0) {
@@ -359,6 +386,49 @@ export class App {
       }
     } finally {
       this.hideBusy();
+    }
+  }
+
+  private applySync(sidecar: SyncSidecar, notifyWaiting: boolean): void {
+    if (!this.series || !this.seriesView) {
+      this.pendingSync = sidecar;
+      if (notifyWaiting) {
+        this.toast(
+          'Synchro chargée — ajoutez le CSV continu et l’audio correspondants.',
+          'info',
+          6000,
+        );
+      }
+      return;
+    }
+    const result = this.seriesView.applySyncSidecar(sidecar);
+    if (result.ok) {
+      this.pendingSync = null;
+      this.toast(`Synchro restaurée : ${formatOffsetMs(sidecar.offsetSec)}`, 'success');
+      return;
+    }
+    if (result.code === 'no-audio') {
+      this.pendingSync = sidecar;
+      if (notifyWaiting) {
+        this.toast(
+          'Synchro chargée — ajoutez le fichier audio correspondant.',
+          'info',
+          6000,
+        );
+      }
+      return;
+    }
+    this.pendingSync = null;
+    this.toast(result.reason, 'error', 6500);
+  }
+
+  private tryApplyPendingSync(): void {
+    const sidecar = this.pendingSync;
+    if (!sidecar || !this.series || !this.seriesView) return;
+    const result = this.seriesView.applySyncSidecar(sidecar);
+    if (result.ok) {
+      this.pendingSync = null;
+      this.toast(`Synchro restaurée : ${formatOffsetMs(sidecar.offsetSec)}`, 'success');
     }
   }
 
@@ -378,6 +448,7 @@ export class App {
     this.updateUi(true);
     if (this.audioFile) {
       await this.seriesView.setAudio(this.audioFile);
+      this.tryApplyPendingSync();
     }
   }
 

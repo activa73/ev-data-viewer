@@ -15,13 +15,19 @@ import {
   parseOffsetMsInput,
 } from '../lib/format';
 import {
+  buildSyncSidecar,
   centeredOffset,
   loadStoredOffset,
+  offsetFingerprintKey,
   offsetForAnchor,
   offsetStorageKey,
   roundOffsetSec,
   saveStoredOffset,
+  syncMatchesAudio,
+  syncMatchesCsv,
+  syncSidecarFileName,
   type OffsetStorageLike,
+  type SyncSidecar,
 } from '../lib/sync';
 import { formatClock, formatTimestampLocal, formatTimeLocal } from '../lib/time';
 import type { SeriesData, SeriesRow } from '../lib/types';
@@ -34,6 +40,10 @@ export interface SeriesViewCallbacks {
   onRequestAudio: () => void;
   onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
 }
+
+export type ApplySyncResult =
+  | { ok: true }
+  | { ok: false; code: 'no-audio' | 'csv-mismatch' | 'audio-mismatch'; reason: string };
 
 const ROW_HEIGHT = 32;
 const TABLE_HEADER_FALLBACK = 34;
@@ -185,6 +195,8 @@ export class SeriesView {
             <button type="button" class="btn small primary" data-action="anchor" disabled title="Cale la ligne sélectionnée sur la position audio actuelle">Caler ici</button>
             <button type="button" class="btn small" data-action="center" title="Centre l'audio sur la plage CSV">Centrer</button>
             <button type="button" class="btn small" data-action="reset-offset" title="Remet l'offset à 0">0</button>
+            <span class="sync-sep"></span>
+            <button type="button" class="btn small" data-action="export-sync" disabled title="Télécharge un fichier .sync.json à conserver avec le CSV et l'audio">Exporter synchro</button>
           </div>
           <div class="sync-hint" data-sync-hint></div>
         </div>
@@ -246,6 +258,7 @@ export class SeriesView {
       query<HTMLInputElement>(container, '[data-offset-input]'),
       query<HTMLButtonElement>(container, '[data-action="center"]'),
       query<HTMLButtonElement>(container, '[data-action="reset-offset"]'),
+      query<HTMLButtonElement>(container, '[data-action="export-sync"]'),
     ];
 
     this.chart = new TimeSeriesChart(query(container, '[data-chart-wrap]'), {
@@ -313,6 +326,9 @@ export class SeriesView {
           break;
         case 'reset-offset':
           if (this.player.track) this.setOffset(0);
+          break;
+        case 'export-sync':
+          this.exportSyncSidecar();
           break;
         default:
           break;
@@ -479,6 +495,12 @@ export class SeriesView {
     this.syncFromPlayer();
   }
 
+  private csvFingerprint(): { rows: number; startMs: number; endMs: number } | null {
+    const series = this.series;
+    if (!series) return null;
+    return { rows: series.rows.length, startMs: series.startMs, endMs: series.endMs };
+  }
+
   private restoreOffsetForPair(): void {
     const series = this.series;
     const track = this.player.track;
@@ -486,8 +508,11 @@ export class SeriesView {
       this.offsetSec = 0;
       return;
     }
-    const key = offsetStorageKey(series.fileName, track.name, track.size);
-    const stored = loadStoredOffset(getStorage(), key);
+    const storage = getStorage();
+    const fingerprint = this.csvFingerprint();
+    const stored =
+      (fingerprint ? loadStoredOffset(storage, offsetFingerprintKey(fingerprint, track.size)) : null) ??
+      loadStoredOffset(storage, offsetStorageKey(series.fileName, track.name, track.size));
     this.offsetSec = stored ? roundOffsetSec(stored.offsetSec) : 0;
   }
 
@@ -495,13 +520,74 @@ export class SeriesView {
     const series = this.series;
     const track = this.player.track;
     if (!series || !track) return;
-    const key = offsetStorageKey(series.fileName, track.name, track.size);
-    saveStoredOffset(getStorage(), key, {
+    const storage = getStorage();
+    const data = {
       offsetSec: this.offsetSec,
       updatedAt: Date.now(),
       audioName: track.name,
       audioSize: track.size,
+    };
+    saveStoredOffset(storage, offsetStorageKey(series.fileName, track.name, track.size), data);
+    const fingerprint = this.csvFingerprint();
+    if (fingerprint) {
+      saveStoredOffset(storage, offsetFingerprintKey(fingerprint, track.size), data);
+    }
+  }
+
+  exportSyncSidecar(): void {
+    const series = this.series;
+    const track = this.player.track;
+    const fingerprint = this.csvFingerprint();
+    if (!series || !track || !fingerprint) return;
+    const sidecar = buildSyncSidecar({
+      csv: { name: series.fileName, ...fingerprint },
+      audio: { name: track.name, size: track.size, durationSec: track.duration },
+      offsetSec: this.offsetSec,
     });
+    const fileName = syncSidecarFileName(series.fileName);
+    const blob = new Blob([`${JSON.stringify(sidecar, null, 2)}\n`], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    this.callbacks.onToast(
+      `Synchro exportée : ${fileName} — conservez-le avec le CSV et l'audio.`,
+      'success',
+    );
+  }
+
+  applySyncSidecar(sidecar: SyncSidecar): ApplySyncResult {
+    const series = this.series;
+    const fingerprint = this.csvFingerprint();
+    if (!series || !fingerprint) {
+      return { ok: false, code: 'csv-mismatch', reason: 'Aucune capture continue chargée.' };
+    }
+    if (!syncMatchesCsv(sidecar, fingerprint)) {
+      return {
+        ok: false,
+        code: 'csv-mismatch',
+        reason: "Ce fichier de synchro ne correspond pas au CSV continu chargé.",
+      };
+    }
+    const track = this.player.track;
+    if (!track) {
+      return { ok: false, code: 'no-audio', reason: 'Audio non chargé.' };
+    }
+    if (!syncMatchesAudio(sidecar, { name: track.name, size: track.size, durationSec: track.duration })) {
+      return {
+        ok: false,
+        code: 'audio-mismatch',
+        reason: "Ce fichier de synchro ne correspond pas à l'audio chargé.",
+      };
+    }
+    this.setOffset(sidecar.offsetSec);
+    return { ok: true };
   }
 
   /**
@@ -692,13 +778,15 @@ export class SeriesView {
         "Chargez un fichier audio (.m4a) pour synchroniser la lecture avec les mesures.";
     } else if (this.selectedRowIndex == null) {
       this.syncHintEl.textContent =
-        'Sélectionnez une ligne du tableau, positionnez l’audio sur l’onde, puis « Caler ici » pour caler cette ligne.';
+        'Sélectionnez une ligne du tableau, positionnez l’audio sur l’onde, puis « Caler ici » pour caler cette ligne. ' +
+        'L’offset est mémorisé automatiquement pour ce couple CSV + audio.';
     } else {
       const row = this.series?.rows[this.selectedRowIndex];
       const rel = row ? (row.timestampMs - (this.series?.startMs ?? 0)) / 1000 : 0;
       this.syncHintEl.textContent =
         `Ligne #${this.selectedRowIndex + 1} sélectionnée (${formatRelative(rel)}) — ` +
-        'positionnez l’audio puis « Caler ici » pour caler cette ligne.';
+        'positionnez l’audio puis « Caler ici » pour caler cette ligne. ' +
+        'L’offset est mémorisé automatiquement pour ce couple CSV + audio.';
     }
   }
 

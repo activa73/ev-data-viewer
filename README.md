@@ -74,6 +74,20 @@ restent fixes.
    corresponde à la position audio courante.
 4. Affinez avec les boutons ±10 ms / ±100 ms si besoin ; l'offset est sauvegardé.
 
+**Sauvegarde de la synchronisation**
+
+- **Automatique dans le navigateur** : l'offset est enregistré dans le `localStorage`
+  dès sa modification, par empreinte du contenu CSV (nombre de lignes + premier et
+  dernier horodatage) et de l'audio (taille). Recharger la même paire de fichiers dans
+  le même navigateur restaure l'offset sans rien faire (même après renommage des
+  fichiers).
+- **Portable avec les fichiers** : le bouton **Exporter synchro** télécharge un petit
+  fichier `<nom-du-csv>.sync.json` à conserver à côté du CSV et de l'audio. Pour
+  restaurer le calage, déposez/importez ce JSON avec la paire de fichiers (ou après
+  les avoir chargés) : l'offset est appliqué dès que le CSV et l'audio correspondent.
+  Le JSON est reconnu par glisser-déposer ou via **Importer** (`.json`). Les fichiers
+  CSV et audio ne sont jamais modifiés.
+
 ### Journal OSD single
 
 - Cartes de synthèse : entrées, requêtes UDS `0x22`, réponses positives, anomalies,

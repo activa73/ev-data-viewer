@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   audioSecToCsvRelSec,
+  buildSyncSidecar,
   centeredOffset,
   csvRelToAudioSec,
   loadStoredOffset,
+  offsetFingerprintKey,
   offsetForAnchor,
   offsetStorageKey,
+  parseSyncSidecar,
   roundOffsetSec,
   saveStoredOffset,
+  syncMatchesAudio,
+  syncMatchesCsv,
+  syncSidecarFileName,
   type OffsetStorageLike,
 } from '../src/lib/sync';
 import { computePeaks, targetPeakCount } from '../src/lib/peaks';
@@ -79,6 +85,53 @@ describe('synchronisation audio / CSV', () => {
     expect(loadStoredOffset(storage, 'bad')).toBeNull();
     expect(loadStoredOffset(storage, 'missing')).toBeNull();
     expect(loadStoredOffset(undefined, 'x')).toBeNull();
+  });
+});
+
+describe('fichier de synchro portable (.sync.json)', () => {
+  const csv = { name: '20261229-175116_OBDCaptureSeries.csv', rows: 103, startMs: 1_000_000, endMs: 1_021_585 };
+  const audio = { name: '20261229-175116_OBDCaptureSeries.m4a', size: 358_058, durationSec: 21.896 };
+
+  it('construit et relit un fichier de synchro', () => {
+    const sidecar = buildSyncSidecar({ csv, audio, offsetSec: 0.1555, updatedAt: 42 });
+    expect(sidecar.offsetSec).toBe(0.156);
+    expect(sidecar.updatedAt).toBe(42);
+    expect(JSON.parse(JSON.stringify(sidecar))).toEqual(sidecar);
+    const parsed = parseSyncSidecar(JSON.stringify(sidecar));
+    expect(parsed).toEqual(sidecar);
+    expect(syncSidecarFileName(csv.name)).toBe('20261229-175116_OBDCaptureSeries.sync.json');
+  });
+
+  it('accepte un BOM et rejette les fichiers invalides', () => {
+    const sidecar = buildSyncSidecar({ csv, audio, offsetSec: -0.25, updatedAt: 1 });
+    expect(parseSyncSidecar('\uFEFF' + JSON.stringify(sidecar))?.offsetSec).toBe(-0.25);
+    expect(parseSyncSidecar('{oops')).toBeNull();
+    expect(parseSyncSidecar('[]')).toBeNull();
+    expect(parseSyncSidecar(JSON.stringify({ ...sidecar, app: 'autre' }))).toBeNull();
+    expect(parseSyncSidecar(JSON.stringify({ ...sidecar, version: 2 }))).toBeNull();
+    expect(parseSyncSidecar(JSON.stringify({ ...sidecar, offsetSec: 'x' }))).toBeNull();
+    expect(parseSyncSidecar(JSON.stringify({ ...sidecar, csv: {} }))).toBeNull();
+    expect(parseSyncSidecar(JSON.stringify({ ...sidecar, audio: null }))).toBeNull();
+  });
+
+  it('vérifie la correspondance CSV par empreinte et audio par taille/nom', () => {
+    const sidecar = buildSyncSidecar({ csv, audio, offsetSec: 0.2 });
+    const fp = { rows: csv.rows, startMs: csv.startMs, endMs: csv.endMs };
+    expect(syncMatchesCsv(sidecar, fp)).toBe(true);
+    expect(syncMatchesCsv(sidecar, { ...fp, rows: 102 })).toBe(false);
+    expect(syncMatchesCsv(sidecar, { ...fp, startMs: 1 })).toBe(false);
+    expect(syncMatchesCsv(sidecar, { ...fp, endMs: 2 })).toBe(false);
+    expect(syncMatchesAudio(sidecar, { name: 'renomme.m4a', size: audio.size })).toBe(true);
+    expect(syncMatchesAudio(sidecar, { name: audio.name, size: 1 })).toBe(true);
+    expect(syncMatchesAudio(sidecar, { name: 'autre.m4a', size: 1 })).toBe(false);
+    expect(syncMatchesAudio(sidecar, { name: 'autre', size: undefined })).toBe(false);
+  });
+
+  it('génère une clé localStorage par empreinte indépendante des noms', () => {
+    const key = offsetFingerprintKey({ rows: 103, startMs: 1_000_000, endMs: 1_021_585 }, 358_058);
+    expect(key).toBe('ev-data-viewer.offset.v2.1000000-1021585-103|358058');
+    expect(offsetFingerprintKey({ rows: 103, startMs: 1_000_000, endMs: 1_021_585 }, 358_058)).toBe(key);
+    expect(offsetFingerprintKey({ rows: 103, startMs: 1_000_000, endMs: 1_021_586 }, 358_058)).not.toBe(key);
   });
 });
 
