@@ -50,6 +50,7 @@ const ROW_HEIGHT = 32;
 const TABLE_HEADER_FALLBACK = 34;
 const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
 const CURVES_KEY_PREFIX = 'ev-data-viewer.curves.v1.';
+const UNIT_KEY_PREFIX = 'ev-data-viewer.unit.v1.';
 const FORMULA_INPUT_HELP =
   'Variables : raw (valeur brute décimale) ou hex · valable pour ce couple ECU/DID · ex. (raw - 300) * 0.01';
 
@@ -59,6 +60,10 @@ function formulaStorageKey(parameterKey: string): string {
 
 function curvesStorageKey(parameterKey: string): string {
   return `${CURVES_KEY_PREFIX}${parameterKey}`;
+}
+
+function unitStorageKey(parameterKey: string): string {
+  return `${UNIT_KEY_PREFIX}${parameterKey}`;
 }
 
 function readStoredItem(key: string): string | null {
@@ -112,6 +117,8 @@ export class SeriesView {
   private chartDataTimer: number | null = null;
   private readonly formulas = new Map<string, string>();
   private readonly formulaSaveTimers = new Map<string, number>();
+  private readonly units = new Map<string, string>();
+  private readonly unitSaveTimers = new Map<string, number>();
 
   private readonly statRows: HTMLElement;
   private readonly statParams: HTMLElement;
@@ -249,6 +256,7 @@ export class SeriesView {
             <div>Paramètre</div><div>Valeur brute</div><div>Hex</div><div>Trame brute</div>
             <div title="Variables : raw (valeur brute décimale), hex (valeur hexadécimale) · opérateurs + - * / % ** &amp; | ^ &lt;&lt; &gt;&gt; · fonctions abs, round, floor, ceil, sqrt, min, max, clamp, pow">Formule</div>
             <div>Valeur calculée</div>
+            <div>Unité</div>
           </div>
           <div class="table-spacer" data-table-spacer>
             <div class="table-rows" data-table-rows></div>
@@ -427,7 +435,7 @@ export class SeriesView {
       });
     });
     this.tableRows.addEventListener('click', (event) => {
-      if ((event.target as HTMLElement).closest('.formula-input')) return;
+      if ((event.target as HTMLElement).closest('.formula-input, .unit-input')) return;
       const rowEl = (event.target as HTMLElement).closest<HTMLElement>('.table-row.virtual');
       if (!rowEl) return;
       const index = Number(rowEl.dataset.rowIndex);
@@ -437,11 +445,13 @@ export class SeriesView {
       const target = event.target as HTMLElement;
       if (target.matches('.formula-input')) {
         this.handleFormulaInput(target as HTMLInputElement);
+      } else if (target.matches('.unit-input')) {
+        this.handleUnitInput(target as HTMLInputElement);
       }
     });
     this.tableRows.addEventListener('keydown', (event) => {
       const target = event.target as HTMLElement;
-      if (!target.matches('.formula-input')) return;
+      if (!target.matches('.formula-input, .unit-input')) return;
       if (event.key === 'Enter') {
         event.preventDefault();
         (target as HTMLInputElement).blur();
@@ -489,14 +499,19 @@ export class SeriesView {
     this.currentRowIndex = null;
     for (const timer of this.formulaSaveTimers.values()) window.clearTimeout(timer);
     this.formulaSaveTimers.clear();
+    for (const timer of this.unitSaveTimers.values()) window.clearTimeout(timer);
+    this.unitSaveTimers.clear();
     if (this.chartDataTimer != null) {
       window.clearTimeout(this.chartDataTimer);
       this.chartDataTimer = null;
     }
     this.formulas.clear();
+    this.units.clear();
     for (const parameter of series.parameters) {
       const stored = readStoredItem(formulaStorageKey(parameter.key));
       if (stored && stored.trim() !== '') this.formulas.set(parameter.key, stored);
+      const storedUnit = readStoredItem(unitStorageKey(parameter.key));
+      if (storedUnit && storedUnit.trim() !== '') this.units.set(parameter.key, storedUnit);
     }
     const numericParams = series.parameters.filter((parameter) => parameter.hasNumeric);
     const defaults = numericParams.length > 0 ? numericParams : series.parameters;
@@ -1251,6 +1266,36 @@ export class SeriesView {
     this.scheduleFormulaSave(parameterKey, formula);
   }
 
+  private handleUnitInput(input: HTMLInputElement): void {
+    const series = this.series;
+    const parameterKey = input.dataset.unitKey;
+    if (!series || !parameterKey) return;
+    const value = input.value;
+    this.units.set(parameterKey, value);
+    for (const rowEl of this.tableRows.querySelectorAll<HTMLElement>('.table-row.virtual')) {
+      if (rowEl.dataset.formulaKey !== parameterKey) continue;
+      const otherInput = rowEl.querySelector<HTMLInputElement>('.unit-input');
+      if (otherInput && otherInput !== input) otherInput.value = value;
+    }
+    this.scheduleUnitSave(parameterKey, value);
+  }
+
+  private scheduleUnitSave(parameterKey: string, value: string): void {
+    const existing = this.unitSaveTimers.get(parameterKey);
+    if (existing != null) window.clearTimeout(existing);
+    const timer = window.setTimeout(() => {
+      this.unitSaveTimers.delete(parameterKey);
+      const storage = getStorage();
+      if (!storage) return;
+      try {
+        storage.setItem(unitStorageKey(parameterKey), value);
+      } catch {
+        // Stockage indisponible : l'unité reste en mémoire.
+      }
+    }, 250);
+    this.unitSaveTimers.set(parameterKey, timer);
+  }
+
   private scheduleFormulaSave(parameterKey: string, value: string): void {
     const existing = this.formulaSaveTimers.get(parameterKey);
     if (existing != null) window.clearTimeout(existing);
@@ -1271,13 +1316,22 @@ export class SeriesView {
     const series = this.series;
     if (!series || this.destroyed) return;
     const activeElement = document.activeElement;
-    let restoreFocus: { rowIndex: string; start: number | null; end: number | null } | null = null;
+    let restoreFocus: {
+      className: string;
+      rowIndex: string;
+      start: number | null;
+      end: number | null;
+    } | null = null;
     if (
       activeElement instanceof HTMLInputElement &&
-      activeElement.classList.contains('formula-input') &&
+      (activeElement.classList.contains('formula-input') ||
+        activeElement.classList.contains('unit-input')) &&
       this.tableRows.contains(activeElement)
     ) {
       restoreFocus = {
+        className: activeElement.classList.contains('formula-input')
+          ? 'formula-input'
+          : 'unit-input',
         rowIndex: activeElement.dataset.rowIndex ?? '',
         start: activeElement.selectionStart,
         end: activeElement.selectionEnd,
@@ -1306,6 +1360,7 @@ export class SeriesView {
       const hex = decimalToHex(row.rawValue);
       const formula = this.formulas.get(row.parameterKey) ?? '';
       const computed = this.computeCell(formula, row);
+      const unit = this.units.get(row.parameterKey) ?? '';
       div.innerHTML =
         `<div class="cell mono muted">${row.index + 1}</div>` +
         `<div class="cell mono">${escapeHtml(formatRelative(rel))}</div>` +
@@ -1317,13 +1372,14 @@ export class SeriesView {
         `<div class="cell mono" title="${escapeHtml(hex)}">${escapeHtml(hex || '—')}</div>` +
         `<div class="cell mono ellipsis" title="${escapeHtml(row.rawFrame)}">${escapeHtml(row.rawFrame || '—')}</div>` +
         `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" data-formula-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : escapeHtml(FORMULA_INPUT_HELP)}" spellcheck="false" autocomplete="off" /></div>` +
-        `<div class="cell mono right computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</div>`;
+        `<div class="cell mono right computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</div>` +
+        `<div class="cell unit-cell"><input type="text" class="unit-input" value="${escapeHtml(unit)}" placeholder="ex. %" data-unit-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="Unité associée à ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>`;
       fragment.appendChild(div);
     }
     this.tableRows.replaceChildren(fragment);
     if (restoreFocus) {
       const input = this.tableRows.querySelector<HTMLInputElement>(
-        `.formula-input[data-row-index="${restoreFocus.rowIndex}"]`,
+        `.${restoreFocus.className}[data-row-index="${restoreFocus.rowIndex}"]`,
       );
       if (input) {
         input.focus({ preventScroll: true });
@@ -1382,6 +1438,8 @@ export class SeriesView {
     if (this.chartDataTimer != null) window.clearTimeout(this.chartDataTimer);
     for (const timer of this.formulaSaveTimers.values()) window.clearTimeout(timer);
     this.formulaSaveTimers.clear();
+    for (const timer of this.unitSaveTimers.values()) window.clearTimeout(timer);
+    this.unitSaveTimers.clear();
     window.removeEventListener('keydown', this.onKeyDown);
     this.unsubscribePlayer();
     this.player.pause();

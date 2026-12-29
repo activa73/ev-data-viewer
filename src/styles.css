@@ -1111,11 +1111,11 @@ select {
 .table-row {
   display: grid;
   grid-template-columns:
-    38px 88px 174px 44px 52px minmax(140px, 1.4fr) 92px 84px minmax(140px, 1.4fr)
-    minmax(130px, 1.2fr) 112px;
+    36px 84px 172px 42px 50px minmax(136px, 1.4fr) 90px 82px minmax(136px, 1.4fr)
+    minmax(124px, 1.2fr) 108px 72px;
   align-items: center;
   column-gap: 6px;
-  min-width: 1175px;
+  min-width: 1220px;
   padding: 0 10px;
 }
 
@@ -1142,7 +1142,7 @@ select {
 
 .table-spacer {
   position: relative;
-  min-width: 1175px;
+  min-width: 1220px;
 }
 
 .table-rows {
@@ -1194,11 +1194,13 @@ select {
   white-space: nowrap;
 }
 
-.formula-cell {
+.formula-cell,
+.unit-cell {
   overflow: visible;
 }
 
-.formula-input {
+.formula-input,
+.unit-input {
   width: 100%;
   height: 22px;
   padding: 0 6px;
@@ -1210,12 +1212,19 @@ select {
   font-size: 11px;
 }
 
-.formula-input::placeholder {
+.unit-input {
+  padding: 0 4px;
+  text-align: center;
+}
+
+.formula-input::placeholder,
+.unit-input::placeholder {
   color: var(--muted);
   opacity: 0.65;
 }
 
-.formula-input:focus {
+.formula-input:focus,
+.unit-input:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);

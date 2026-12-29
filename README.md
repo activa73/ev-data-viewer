@@ -39,6 +39,7 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   normalisation en pourcentage ; cases **brut** / **calc** par paramètre.
 - Tableau virtuel (jusqu'à 100 000 lignes) filtrable par paramètre et recherche
   texte, colonnes valeur brute décimale / hex / trame.
+- Colonne **Unité** éditable à la fin du tableau, mémorisée par couple ECU/DID.
 - Colonnes **Formule** et **Valeur calculée** : la formule saisie s'applique à tout
   le **couple ECU + DID** (`DA/02D2` et `DB/02D2` sont indépendants) et est mémorisée
   dans le navigateur. Chaque puce de paramètre propose deux cases **brut** (trait
