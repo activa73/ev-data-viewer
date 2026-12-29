@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Lecteur local des captures OBD EV Data (CSV série continu, journal single et audio synchronisé)",
+  "description": "Lecteur local des captures OBD EV Data (CSV capture simple, série continue et audio synchronisé)",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

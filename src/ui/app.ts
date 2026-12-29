@@ -88,19 +88,19 @@ export class App {
       </header>
       <div class="file-bar hidden" data-file-bar></div>
       <nav class="tabs hidden" data-tabs aria-label="Vues">
+        <button type="button" class="tab" data-tab="log">Capture simple <span class="badge-count" data-tab-count="log"></span></button>
         <button type="button" class="tab" data-tab="series">Capture continue <span class="badge-count" data-tab-count="series"></span></button>
-        <button type="button" class="tab" data-tab="log">Journal OSD single <span class="badge-count" data-tab-count="log"></span></button>
       </nav>
       <main class="main">
         <section class="empty-state" data-empty>
           <div class="empty-hero">
             <h1>Lisez vos captures OBD EV Data</h1>
-            <p>Séries continues, journal single et fichier audio associé — analysés et synchronisés localement dans votre navigateur.</p>
+            <p>Captures simples, séries continues et fichier audio associé — analysés et synchronisés localement dans votre navigateur.</p>
             <div class="dropzone" data-dropzone>
               <div class="dropzone-icon" aria-hidden="true">${ICONS.upload}</div>
               <div class="dropzone-text">
                 <strong>Glissez-déposez vos fichiers ici</strong>
-                <span>CSV série continu · CSV journal OSD · audio M4A / MP3 / WAV · synchro .sync.json</span>
+                <span>CSV capture simple · CSV série continu · audio M4A / MP3 / WAV · synchro .sync.json</span>
               </div>
               <button type="button" class="btn primary" data-action="import-empty">Choisir des fichiers</button>
             </div>
@@ -109,14 +109,14 @@ export class App {
             </div>
             <div class="format-cards">
               <div class="format-card">
+                <h3>Capture simple</h3>
+                <code>…_OBDCapture.csv</code>
+                <p>Connexions, requêtes UDS 0x22, résultats, NRC, durées et trames envoyées / reçues, avec filtres et synthèse.</p>
+              </div>
+              <div class="format-card">
                 <h3>Capture continue</h3>
                 <code>…_OBDCaptureSeries.csv</code>
                 <p>Séries temporelles par paramètre (ECU + DID), valeurs brutes, trames, graphique zoomable et tableau virtuel.</p>
-              </div>
-              <div class="format-card">
-                <h3>Journal OSD single</h3>
-                <code>…_OBDCapture.csv</code>
-                <p>Connexions, requêtes UDS 0x22, résultats, NRC, durées et trames envoyées / reçues, avec filtres et synthèse.</p>
               </div>
               <div class="format-card">
                 <h3>Audio synchronisé</h3>
@@ -366,11 +366,11 @@ export class App {
           await this.seriesView.setAudio(pendingAudio);
         }
       }
-      if (pendingSeries) {
-        await this.setSeries(pendingSeries);
-      }
       if (pendingLog) {
         this.setLog(pendingLog);
+      }
+      if (pendingSeries) {
+        await this.setSeries(pendingSeries, !pendingLog);
       }
       if (pendingSync) {
         this.applySync(pendingSync, true);
@@ -437,7 +437,7 @@ export class App {
     }
   }
 
-  private async setSeries(data: SeriesData): Promise<void> {
+  private async setSeries(data: SeriesData, activate = true): Promise<void> {
     this.series = data;
     if (this.seriesView) {
       this.seriesView.destroy();
@@ -448,9 +448,14 @@ export class App {
       onToast: (message, kind) => this.toast(message, kind),
     });
     this.seriesView.setData(data);
-    this.activeTab = 'series';
-    this.lastAppliedTab = null;
-    this.updateUi(true);
+    if (activate) {
+      this.activeTab = 'series';
+      this.lastAppliedTab = null;
+      this.updateUi(true);
+    } else {
+      if (!this.activeTab) this.activeTab = 'series';
+      this.updateUi();
+    }
     if (this.audioFile) {
       await this.seriesView.setAudio(this.audioFile);
       this.tryApplyPendingSync();
@@ -541,7 +546,7 @@ export class App {
       );
     }
     if (this.log) {
-      chips.push(chip('log', 'Journal', this.log.fileName, `${this.log.rows.length} entrées`));
+      chips.push(chip('log', 'Simple', this.log.fileName, `${this.log.rows.length} entrées`));
     }
     if (this.audioFile) {
       chips.push(

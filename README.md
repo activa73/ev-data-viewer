@@ -3,8 +3,8 @@
 Application web locale pour lire et analyser les fichiers générés par **EV Data**
 (captures OBD UDS `0x22`) :
 
-- **capture continue** : CSV série + fichier audio associé, avec lecture synchronisée ;
-- **journal OSD single** : évènements de connexion et requêtes UDS.
+- **capture simple** : évènements de connexion et requêtes UDS ;
+- **capture continue** : CSV série + fichier audio associé, avec lecture synchronisée.
 
 Traitement **100 % local dans le navigateur** : aucun fichier n'est envoyé sur Internet,
 aucune dépendance réseau à l'exécution.
@@ -21,7 +21,7 @@ Séparateur `;`, BOM UTF-8, colonnes :
 - valeurs brutes affichées en décimal et en hexadécimal (sans décodage métier) ;
 - une ligne par lecture, plusieurs paramètres possibles (`ecu` + `did`).
 
-### Journal OSD single — `…_OBDCapture.csv`
+### Capture simple — `…_OBDCapture.csv`
 
 `horodatage;evenement;adresse_ecu;nom_calculateur;did;requete;resultat;nrc;duree_ms;trame_envoyee;trame_recue;message`
 
@@ -88,7 +88,7 @@ restent fixes.
   Le JSON est reconnu par glisser-déposer ou via **Importer** (`.json`). Les fichiers
   CSV et audio ne sont jamais modifiés.
 
-### Journal OSD single
+### Capture simple
 
 - Cartes de synthèse : entrées, requêtes UDS `0x22`, réponses positives, anomalies,
   durée moyenne, période.

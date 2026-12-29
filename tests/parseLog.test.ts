@@ -6,7 +6,7 @@ import { parseLogCsv } from '../src/lib/parseLog';
 describe('parseLogCsv — fixture réelle EV Data', () => {
   const data = parseLogCsv(singleCsv, '20261229-174956_OBDCapture.csv');
 
-  it('lit les 3 entrées du journal single', () => {
+  it('lit les 3 entrées de la capture simple', () => {
     expect(data.rows).toHaveLength(3);
     expect(data.ignoredRows).toBe(0);
     expect(data.warnings).toEqual([]);
