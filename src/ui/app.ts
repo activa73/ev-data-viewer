@@ -100,7 +100,7 @@ export class App {
               <div class="dropzone-icon" aria-hidden="true">${ICONS.upload}</div>
               <div class="dropzone-text">
                 <strong>Glissez-déposez vos fichiers ici</strong>
-                <span>CSV série continu · CSV journal OSD · audio M4A / MP3 / WAV</span>
+                <span>CSV série continu · CSV journal OSD · audio M4A / MP3 / WAV · synchro .sync.json</span>
               </div>
               <button type="button" class="btn primary" data-action="import-empty">Choisir des fichiers</button>
             </div>
@@ -123,6 +123,11 @@ export class App {
                 <code>…_OBDCaptureAudio.m4a</code>
                 <p>Onde sonore, lecture pilotée par le temps CSV et calage fin manuel par offset ou point d'ancrage.</p>
               </div>
+              <div class="format-card">
+                <h3>Synchronisation</h3>
+                <code>…_OBDCaptureSeries.sync.json</code>
+                <p>Fichier exporté par « Exporter synchro » : déposez-le avec le CSV et l'audio (ou après eux) pour restaurer automatiquement l'offset.</p>
+              </div>
             </div>
             <p class="privacy-note">🔒 Aucun fichier n'est envoyé sur Internet — tout est traité localement dans le navigateur.</p>
           </div>
@@ -133,7 +138,7 @@ export class App {
         </div>
       </main>
       <input type="file" hidden multiple data-file-input accept=".csv,.json,.m4a,.mp3,.wav,.ogg,.aac,.flac,.opus,text/csv,application/json,audio/*" />
-      <div class="drop-overlay hidden" data-drop-overlay><div class="drop-card">Déposez vos fichiers CSV et audio<small>Si le dépôt échoue (Brave Flatpak), utilisez le bouton Importer</small></div></div>
+      <div class="drop-overlay hidden" data-drop-overlay><div class="drop-card">Déposez vos fichiers CSV, audio et synchro (.sync.json)<small>Si le dépôt échoue (Brave Flatpak), utilisez le bouton Importer</small></div></div>
       <div class="toasts" data-toasts></div>
       <div class="busy-overlay hidden" data-busy><div class="busy-card"><div class="spinner"></div><span data-busy-text>Analyse des fichiers…</span></div></div>
     `;
