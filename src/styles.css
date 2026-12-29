@@ -1121,12 +1121,8 @@ select {
   font-size: 11px;
 }
 
-.formula-tooltip .ft-error {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--border-soft);
-  color: var(--error);
-  font-weight: 600;
+.formula-header {
+  cursor: help;
 }
 
 .table-scroll {

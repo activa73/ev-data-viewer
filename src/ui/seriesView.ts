@@ -154,6 +154,7 @@ export class SeriesView {
   private readonly tableSpacer: HTMLElement;
   private readonly tableRows: HTMLElement;
   private readonly tableHeader: HTMLElement;
+  private readonly formulaHeaderEl: HTMLElement;
   private readonly formulaTooltipEl: HTMLElement;
 
   constructor(container: HTMLElement, player: AudioPlayer, callbacks: SeriesViewCallbacks) {
@@ -258,7 +259,7 @@ export class SeriesView {
           <div class="table-row table-header-row" data-table-header>
             <div>#</div><div>Temps rel.</div><div>Horodatage</div><div>ECU</div><div>DID</div>
             <div>Paramètre</div><div>Valeur brute</div><div>Hex</div><div>Trame brute</div>
-            <div title="Variables : raw (valeur brute décimale), hex (valeur hexadécimale) · opérateurs + - * / % ** &amp; | ^ &lt;&lt; &gt;&gt; · fonctions abs, round, floor, ceil, sqrt, min, max, clamp, pow">Formule</div>
+            <div class="formula-header" data-formula-help>Formule</div>
             <div>Valeur calculée</div>
             <div>Unité</div>
           </div>
@@ -297,6 +298,7 @@ export class SeriesView {
     this.tableSpacer = query(container, '[data-table-spacer]');
     this.tableRows = query(container, '[data-table-rows]');
     this.tableHeader = query(container, '[data-table-header]');
+    this.formulaHeaderEl = query(container, '[data-formula-help]');
     this.formulaTooltipEl = query(container, '[data-formula-tooltip]');
 
     this.syncControls = [
@@ -464,22 +466,10 @@ export class SeriesView {
         (target as HTMLInputElement).blur();
       }
     });
-    this.tableRows.addEventListener('pointerover', (event) => {
-      const target = event.target as HTMLElement;
-      if (target.matches('.formula-input')) this.showFormulaTooltip(target as HTMLInputElement);
+    this.formulaHeaderEl.addEventListener('pointerenter', () => {
+      this.showFormulaTooltip(this.formulaHeaderEl);
     });
-    this.tableRows.addEventListener('pointerout', (event) => {
-      const target = event.target as HTMLElement;
-      if (target.matches('.formula-input')) this.hideFormulaTooltip();
-    });
-    this.tableRows.addEventListener('focusin', (event) => {
-      const target = event.target as HTMLElement;
-      if (target.matches('.formula-input')) this.showFormulaTooltip(target as HTMLInputElement);
-    });
-    this.tableRows.addEventListener('focusout', (event) => {
-      const target = event.target as HTMLElement;
-      if (target.matches('.formula-input')) this.hideFormulaTooltip();
-    });
+    this.formulaHeaderEl.addEventListener('pointerleave', () => this.hideFormulaTooltip());
     window.addEventListener('keydown', this.onKeyDown);
   }
 
@@ -1274,13 +1264,10 @@ export class SeriesView {
       if (otherInput) {
         if (otherInput !== input) otherInput.value = formula;
         otherInput.classList.toggle('invalid', syntaxError);
-        otherInput.dataset.error = syntaxError ? errorMessage : '';
+        otherInput.title = syntaxError ? errorMessage : '';
       }
       const cell = rowEl.querySelector<HTMLElement>('.computed-cell');
       if (cell) this.applyComputedCell(cell, formula, row);
-    }
-    if (!this.formulaTooltipEl.classList.contains('hidden')) {
-      this.showFormulaTooltip(input);
     }
     this.refreshChipStates();
     if (wasComputed || this.calcKeys.has(parameterKey)) {
@@ -1330,15 +1317,15 @@ export class SeriesView {
     this.unitSaveTimers.set(parameterKey, timer);
   }
 
-  private showFormulaTooltip(input: HTMLInputElement): void {
-    const error = (input.dataset.error ?? '').trim();
-    this.formulaTooltipEl.innerHTML =
-      FORMULA_HELP_HTML + (error ? `<div class="ft-error">${escapeHtml(error)}</div>` : '');
+  private showFormulaTooltip(anchor: HTMLElement): void {
+    this.formulaTooltipEl.innerHTML = FORMULA_HELP_HTML;
     this.formulaTooltipEl.classList.remove('hidden');
-    const rect = input.getBoundingClientRect();
+    const rect = anchor.getBoundingClientRect();
     const tipRect = this.formulaTooltipEl.getBoundingClientRect();
-    let top = rect.top - tipRect.height - 8;
-    if (top < 8) top = Math.min(window.innerHeight - tipRect.height - 8, rect.bottom + 8);
+    let top = rect.bottom + 8;
+    if (top + tipRect.height > window.innerHeight - 8) {
+      top = rect.top - tipRect.height - 8;
+    }
     let left = rect.left;
     if (left + tipRect.width > window.innerWidth - 8) {
       left = window.innerWidth - tipRect.width - 8;
@@ -1428,7 +1415,7 @@ export class SeriesView {
         `<div class="cell mono right" title="${escapeHtml(row.rawValue)}">${escapeHtml(row.rawValue || '—')}</div>` +
         `<div class="cell mono" title="${escapeHtml(hex)}">${escapeHtml(hex || '—')}</div>` +
         `<div class="cell mono ellipsis" title="${escapeHtml(row.rawFrame)}">${escapeHtml(row.rawFrame || '—')}</div>` +
-        `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" data-formula-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" data-error="${computed.error ? escapeHtml(computed.title) : ''}" aria-label="Formule pour ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>` +
+        `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" data-formula-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : ''}" aria-label="Formule pour ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>` +
         `<div class="cell mono right computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</div>` +
         `<div class="cell unit-cell"><input type="text" class="unit-input" value="${escapeHtml(unit)}" placeholder="ex. %" data-unit-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="Unité associée à ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>`;
       fragment.appendChild(div);
