@@ -427,13 +427,23 @@ export class TimeSeriesChart {
     const xOf = (rel: number): number =>
       left + ((rel - viewport.start) / span) * plotWidth;
 
-    const single = curves.length === 1;
+    // Échelle réelle si toutes les courbes concernent le même paramètre
+    // (brut seul, calculé seul ou les deux) ; % seulement si plusieurs
+    // paramètres différents sont superposés.
+    const useRawScale = curves.every((curve) => curve.colorIndex === curves[0].colorIndex);
     let rawLo = 0;
     let rawHi = 1;
-    if (single) {
-      const parameter = curves[0].parameter;
-      rawLo = parameter.min;
-      rawHi = parameter.max;
+    if (useRawScale) {
+      rawLo = Number.POSITIVE_INFINITY;
+      rawHi = Number.NEGATIVE_INFINITY;
+      for (const curve of curves) {
+        if (curve.parameter.min < rawLo) rawLo = curve.parameter.min;
+        if (curve.parameter.max > rawHi) rawHi = curve.parameter.max;
+      }
+      if (!Number.isFinite(rawLo) || !Number.isFinite(rawHi)) {
+        rawLo = 0;
+        rawHi = 1;
+      }
       if (rawLo === rawHi) {
         const pad = Math.max(1, Math.abs(rawLo) * 0.1);
         rawLo -= pad;
@@ -457,7 +467,7 @@ export class TimeSeriesChart {
     ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
-    if (single) {
+    if (useRawScale) {
       const ticks = niceTicks(rawLo, rawHi, 5);
       for (const tick of ticks) {
         const y = yOfRaw(tick);
@@ -514,7 +524,7 @@ export class TimeSeriesChart {
       const color = parameterColor(curve.colorIndex);
       const dashed = curve.kind === 'calc';
       const yOf = (value: number): number =>
-        single ? yOfRaw(value) : yOfNorm(normOf(parameter, value));
+        useRawScale ? yOfRaw(value) : yOfNorm(normOf(parameter, value));
       const points = parameter.points;
       const startMs = series.startMs + viewport.start * 1000;
       const endMs = series.startMs + viewport.end * 1000;
