@@ -188,6 +188,7 @@ export class SeriesView {
   private readonly syncControls: Array<HTMLButtonElement | HTMLInputElement>;
   private readonly anchorBtn: HTMLButtonElement;
   private readonly tableCountEl: HTMLElement;
+  private readonly activeFiltersEl: HTMLElement;
   private readonly tableScroll: HTMLElement;
   private readonly tableSpacer: HTMLElement;
   private readonly tableRows: HTMLElement;
@@ -307,6 +308,7 @@ export class SeriesView {
             <div class="table-count" data-table-count></div>
           </div>
         </div>
+        <div class="active-filters hidden" data-active-filters></div>
         <div class="table-scroll" data-table-scroll>
           <div class="table-row table-header-row" data-table-header>
             <div>#</div><div>Temps rel.</div><div>Horodatage</div>
@@ -377,6 +379,7 @@ export class SeriesView {
     this.syncHintEl = query(container, '[data-sync-hint]');
     this.anchorBtn = query(container, '[data-action="anchor"]');
     this.tableCountEl = query(container, '[data-table-count]');
+    this.activeFiltersEl = query(container, '[data-active-filters]');
     this.tableScroll = query(container, '[data-table-scroll]');
     this.tableSpacer = query(container, '[data-table-spacer]');
     this.tableRows = query(container, '[data-table-rows]');
@@ -569,6 +572,16 @@ export class SeriesView {
         option.classList.toggle('hidden', needle !== '' && !haystack.includes(needle));
       }
       this.updateSelectAllState();
+    });
+    this.activeFiltersEl.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-clear-filter]');
+      if (!button) return;
+      const key = button.dataset.clearFilter as ColumnFilterKey | undefined;
+      if (!key || !(key in this.columnFilters)) return;
+      this.columnFilters[key].clear();
+      if (this.filterPopoverKey === key) this.closeFilterPopover();
+      this.refreshFilterButton(key);
+      this.updateFilters();
     });
     document.addEventListener('pointerdown', this.onDocumentPointerDown);
     this.tableScroll.addEventListener('scroll', () => {
@@ -1674,8 +1687,44 @@ export class SeriesView {
     this.tableSpacer.style.height = height;
     this.tableRows.style.height = height;
     this.tableCountEl.textContent = `${this.filteredRows.length} / ${series.rows.length} mesure(s)`;
+    this.renderActiveFilters();
     this.tableScroll.scrollTop = 0;
     this.renderVirtualRows();
+  }
+
+  private renderActiveFilters(): void {
+    const chips: HTMLElement[] = [];
+    for (const key of Object.keys(this.columnFilters) as ColumnFilterKey[]) {
+      const selected = this.columnFilters[key];
+      if (selected.size === 0) continue;
+      const labelByValue = new Map(this.filterOptions[key]);
+      const labels = [...selected].map((value) => labelByValue.get(value) ?? value);
+      const display =
+        labels.length <= 3
+          ? labels.join(', ')
+          : `${labels.slice(0, 3).join(', ')} +${labels.length - 3}`;
+      const chip = document.createElement('span');
+      chip.className = 'active-filter-chip';
+      const text = document.createElement('span');
+      text.textContent = `${FILTER_TITLES[key]} : ${display}`;
+      text.title = `${FILTER_TITLES[key]} : ${labels.join(', ')}`;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'active-filter-remove';
+      remove.textContent = '×';
+      remove.title = 'Retirer ce filtre';
+      remove.dataset.clearFilter = key;
+      remove.setAttribute('aria-label', `Retirer le filtre ${FILTER_TITLES[key]}`);
+      chip.append(text, remove);
+      chips.push(chip);
+    }
+    if (chips.length === 0) {
+      this.activeFiltersEl.classList.add('hidden');
+      this.activeFiltersEl.replaceChildren();
+      return;
+    }
+    this.activeFiltersEl.classList.remove('hidden');
+    this.activeFiltersEl.replaceChildren(...chips);
   }
 
   private computeCell(
