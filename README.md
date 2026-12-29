@@ -40,20 +40,24 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
 - Tableau virtuel (jusqu'à 100 000 lignes) avec filtres type Excel : une flèche dans
   l'en-tête des colonnes (ECU, DID, Paramètre, Valeur brute, Hex, Trame brute, Valeur
   calculée) ouvre un menu avec recherche, « Tout sélectionner », cases à cocher et
-  boutons OK / Annuler / Effacer ; colonnes valeur brute décimale / hex / trame.
+  boutons OK / Annuler / Effacer ; les filtres actifs et leurs valeurs multiples sont
+  affichés dans une barre au-dessus du tableau ; colonnes valeur brute décimale /
+  hex / trame.
 - Bouton **Export** (avant le compteur) : télécharge toutes les lignes et colonnes
   du tableau en CSV (`<nom-import>_export.csv`, séparateur `;`, BOM UTF-8), avec
   formule, valeur calculée et unité. Ce fichier est directement réimportable dans
   l'application (les formules et unités qu'il contient sont restaurées).
 - Clic droit sur une ligne : boîte de dialogue permettant de supprimer la mesure
-  de l'affichage (tableau, graphique et calculs ; les fichiers importés ne sont pas
-  modifiés).
+  de l'affichage (tableau, graphique, filtres et calculs ; les fichiers importés ne
+  sont pas modifiés et recharger le CSV restaure les lignes supprimées).
 - Colonne **Unité** éditable à la fin du tableau, mémorisée par couple ECU/DID.
 - Colonnes **Formule** et **Valeur calculée** : la formule saisie s'applique à tout
   le **couple ECU + DID** (`DA/02D2` et `DB/02D2` sont indépendants) et est mémorisée
-  dans le navigateur. Chaque puce de paramètre propose deux cases **brut** (trait
-  plein) et **calc** (trait pointillé) pour afficher la valeur brute, la valeur
-  calculée, ou les deux ; le choix est mémorisé. Variables : `raw`
+  dans le navigateur. L'aide de la formule (variables, opérateurs, fonctions,
+  exemples) s'affiche au survol du titre de colonne **Formule**. Le tableau des
+  paramètres à droite du graphique propose deux cases **Brut** (trait plein) et
+  **Calc** (trait pointillé) pour afficher la valeur brute, la valeur calculée, ou
+  les deux ; le choix est mémorisé. Variables : `raw`
   (valeur brute décimale) et `hex` (même valeur en hexadécimal) ; opérateurs
   `+ - * / % ** & | ^ << >> ~`, parenthèses, littéraux `0x…`, fonctions `abs`,
   `round(x[, n])`, `floor`, `ceil`, `trunc`, `sqrt`, `sign`, `min`, `max`,
@@ -133,6 +137,7 @@ npm run dev       # serveur de développement (http://localhost:5173)
 npm test          # tests unitaires Vitest
 npm run build     # vérification TypeScript + build statique dans dist/
 npm run preview   # sert le build statique (http://localhost:4173)
+npm run preview -- --host 127.0.0.1 --port 5173   # build statique sur 5173
 ```
 
 Le dossier `dist/` est un site statique (chemins relatifs) déployable sur n'importe
@@ -154,17 +159,17 @@ navigateur), mais l'import manuel de fichiers fonctionne.
 
 ```
 src/
-  lib/          parseurs CSV, horodatage, formatage, calcul de synchro, onde, maths graphique
+  lib/          parseurs CSV, horodatage, formules, export CSV, édition, synchro, onde, maths graphique
   workers/      parsing CSV et calcul des pics audio hors thread principal
   audio/        lecteur audio HTML5 et décodage de l'onde
-  ui/           application, vue continue, vue journal, graphique Canvas, onde
-tests/          tests unitaires Vitest + fixtures réelles EV Data
-public/examples/ exemple chargeable depuis l'application
+  ui/           application, capture continue, capture simple, graphique Canvas, onde
+tests/          tests unitaires Vitest + fixtures CSV réelles EV Data
+public/examples/ exemple chargeable depuis l'application (CSV simple, CSV série, audio)
 ```
 
-Les fixtures de `tests/fixtures/` et `public/examples/` proviennent de captures
-EV Data réelles (une capture single et une capture continue avec audio) utilisées
-pour valider les parseurs et la démonstration.
+Les fixtures de `tests/fixtures/` (deux CSV réels) servent à valider les parseurs ;
+`public/examples/` contient l'exemple complet (capture simple, capture continue et
+audio) chargé par le bouton **Exemple**.
 
 ## Dépannage du glisser-déposer
 
@@ -188,9 +193,10 @@ flatpak override --user --filesystem=~/Documents com.brave.Browser
 
 ## Limites connues (v1)
 
-- Les valeurs brutes ne sont pas décodées en unités physiques (volts, °C…).
+- Le décodage métier n'est pas automatique : il se fait via les formules et unités
+  définies par l'utilisateur dans le tableau.
 - Les formats audio dépendent du support du navigateur (AAC/M4A OK sur Chromium,
   Firefox et Safari récents). Si le décodage de l'onde échoue, la lecture et la
   synchronisation restent disponibles.
-- Un seul CSV série, un seul CSV journal et un seul audio sont chargés à la fois
-  (le dernier fichier importé remplace le précédent du même type).
+- Un seul CSV série, un seul CSV de capture simple et un seul audio sont chargés à
+  la fois (le dernier fichier importé remplace le précédent du même type).

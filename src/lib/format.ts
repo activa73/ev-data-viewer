@@ -30,13 +30,6 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
 }
 
-export function formatRateHz(intervalMs: number | null): string {
-  if (intervalMs == null || intervalMs <= 0) return '—';
-  const hz = 1000 / intervalMs;
-  const hzText = hz >= 10 ? hz.toFixed(1) : hz.toFixed(2);
-  return `${hzText} Hz · ${Math.round(intervalMs)} ms`;
-}
-
 export function formatNumber(value: number): string {
   if (!Number.isFinite(value)) return '—';
   if (Number.isInteger(value)) return String(value);
