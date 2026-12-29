@@ -51,8 +51,14 @@ const TABLE_HEADER_FALLBACK = 34;
 const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
 const CURVES_KEY_PREFIX = 'ev-data-viewer.curves.v1.';
 const UNIT_KEY_PREFIX = 'ev-data-viewer.unit.v1.';
-const FORMULA_INPUT_HELP =
-  'Variables : raw (valeur brute décimale) ou hex · valable pour ce couple ECU/DID · ex. (raw - 300) * 0.01';
+const FORMULA_HELP_HTML = `
+  <div class="ft-title">Formule — couple ECU/DID</div>
+  <div class="ft-row"><strong>Variables :</strong> <code>raw</code> (valeur brute décimale) · <code>hex</code> (valeur hexadécimale)</div>
+  <div class="ft-row"><strong>Littéraux :</strong> <code>0xFF</code>, <code>0x0BB8</code></div>
+  <div class="ft-row"><strong>Opérateurs :</strong> <code>+ - * / % **</code> · bit à bit <code>&amp; | ^ &lt;&lt; &gt;&gt; ~</code> · parenthèses</div>
+  <div class="ft-row"><strong>Fonctions :</strong> <code>abs</code>, <code>round(x[, n])</code>, <code>floor</code>, <code>ceil</code>, <code>trunc</code>, <code>sqrt</code>, <code>sign</code>, <code>min</code>, <code>max</code>, <code>clamp(x, min, max)</code>, <code>pow</code></div>
+  <div class="ft-row"><strong>Exemples :</strong> <code>(raw - 300) * 0.01</code> · <code>(hex &gt;&gt; 8) &amp; 0xFF</code></div>
+`;
 
 function formulaStorageKey(parameterKey: string): string {
   return `${FORMULA_KEY_PREFIX}${parameterKey}`;
@@ -148,6 +154,7 @@ export class SeriesView {
   private readonly tableSpacer: HTMLElement;
   private readonly tableRows: HTMLElement;
   private readonly tableHeader: HTMLElement;
+  private readonly formulaTooltipEl: HTMLElement;
 
   constructor(container: HTMLElement, player: AudioPlayer, callbacks: SeriesViewCallbacks) {
     this.container = container;
@@ -245,10 +252,7 @@ export class SeriesView {
               <input type="search" data-filter-search placeholder="nom, DID, trame…" />
             </label>
           </div>
-          <div class="table-meta">
-            <span class="formula-hint">Formule : <code>raw</code> (brut) ou <code>hex</code> · ex. <code>(raw - 300) * 0.01</code> · <code>(hex &gt;&gt; 8) &amp; 0xFF</code></span>
-            <div class="table-count" data-table-count></div>
-          </div>
+          <div class="table-count" data-table-count></div>
         </div>
         <div class="table-scroll" data-table-scroll>
           <div class="table-row table-header-row" data-table-header>
@@ -263,6 +267,7 @@ export class SeriesView {
           </div>
         </div>
       </section>
+      <div class="formula-tooltip hidden" data-formula-tooltip></div>
     `;
 
     this.statRows = query(container, '[data-stat="rows"]');
@@ -292,6 +297,7 @@ export class SeriesView {
     this.tableSpacer = query(container, '[data-table-spacer]');
     this.tableRows = query(container, '[data-table-rows]');
     this.tableHeader = query(container, '[data-table-header]');
+    this.formulaTooltipEl = query(container, '[data-formula-tooltip]');
 
     this.syncControls = [
       ...container.querySelectorAll<HTMLButtonElement>('[data-nudge]'),
@@ -428,6 +434,7 @@ export class SeriesView {
       }, 100);
     });
     this.tableScroll.addEventListener('scroll', () => {
+      this.hideFormulaTooltip();
       if (this.scrollRaf != null) return;
       this.scrollRaf = requestAnimationFrame(() => {
         this.scrollRaf = null;
@@ -456,6 +463,22 @@ export class SeriesView {
         event.preventDefault();
         (target as HTMLInputElement).blur();
       }
+    });
+    this.tableRows.addEventListener('pointerover', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.matches('.formula-input')) this.showFormulaTooltip(target as HTMLInputElement);
+    });
+    this.tableRows.addEventListener('pointerout', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.matches('.formula-input')) this.hideFormulaTooltip();
+    });
+    this.tableRows.addEventListener('focusin', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.matches('.formula-input')) this.showFormulaTooltip(target as HTMLInputElement);
+    });
+    this.tableRows.addEventListener('focusout', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.matches('.formula-input')) this.hideFormulaTooltip();
     });
     window.addEventListener('keydown', this.onKeyDown);
   }
@@ -1251,10 +1274,13 @@ export class SeriesView {
       if (otherInput) {
         if (otherInput !== input) otherInput.value = formula;
         otherInput.classList.toggle('invalid', syntaxError);
-        otherInput.title = syntaxError ? errorMessage : FORMULA_INPUT_HELP;
+        otherInput.dataset.error = syntaxError ? errorMessage : '';
       }
       const cell = rowEl.querySelector<HTMLElement>('.computed-cell');
       if (cell) this.applyComputedCell(cell, formula, row);
+    }
+    if (!this.formulaTooltipEl.classList.contains('hidden')) {
+      this.showFormulaTooltip(input);
     }
     this.refreshChipStates();
     if (wasComputed || this.calcKeys.has(parameterKey)) {
@@ -1302,6 +1328,29 @@ export class SeriesView {
       }
     }, 250);
     this.unitSaveTimers.set(parameterKey, timer);
+  }
+
+  private showFormulaTooltip(input: HTMLInputElement): void {
+    const error = (input.dataset.error ?? '').trim();
+    this.formulaTooltipEl.innerHTML =
+      FORMULA_HELP_HTML + (error ? `<div class="ft-error">${escapeHtml(error)}</div>` : '');
+    this.formulaTooltipEl.classList.remove('hidden');
+    const rect = input.getBoundingClientRect();
+    const tipRect = this.formulaTooltipEl.getBoundingClientRect();
+    let top = rect.top - tipRect.height - 8;
+    if (top < 8) top = Math.min(window.innerHeight - tipRect.height - 8, rect.bottom + 8);
+    let left = rect.left;
+    if (left + tipRect.width > window.innerWidth - 8) {
+      left = window.innerWidth - tipRect.width - 8;
+    }
+    left = Math.max(8, left);
+    top = Math.max(8, top);
+    this.formulaTooltipEl.style.left = `${left}px`;
+    this.formulaTooltipEl.style.top = `${top}px`;
+  }
+
+  private hideFormulaTooltip(): void {
+    this.formulaTooltipEl.classList.add('hidden');
   }
 
   private scheduleFormulaSave(parameterKey: string, value: string): void {
@@ -1379,7 +1428,7 @@ export class SeriesView {
         `<div class="cell mono right" title="${escapeHtml(row.rawValue)}">${escapeHtml(row.rawValue || '—')}</div>` +
         `<div class="cell mono" title="${escapeHtml(hex)}">${escapeHtml(hex || '—')}</div>` +
         `<div class="cell mono ellipsis" title="${escapeHtml(row.rawFrame)}">${escapeHtml(row.rawFrame || '—')}</div>` +
-        `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" data-formula-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : escapeHtml(FORMULA_INPUT_HELP)}" spellcheck="false" autocomplete="off" /></div>` +
+        `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" data-formula-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" data-error="${computed.error ? escapeHtml(computed.title) : ''}" aria-label="Formule pour ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>` +
         `<div class="cell mono right computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</div>` +
         `<div class="cell unit-cell"><input type="text" class="unit-input" value="${escapeHtml(unit)}" placeholder="ex. %" data-unit-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="Unité associée à ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>`;
       fragment.appendChild(div);
