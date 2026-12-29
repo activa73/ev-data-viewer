@@ -115,18 +115,8 @@ export class App {
               </div>
               <div class="format-card">
                 <h3>Capture continue</h3>
-                <code>…_OBDCaptureSeries.csv</code>
-                <p>Séries temporelles par paramètre (ECU + DID), valeurs brutes, trames, graphique zoomable et tableau virtuel.</p>
-              </div>
-              <div class="format-card">
-                <h3>Audio synchronisé</h3>
-                <code>…_OBDCaptureAudio.m4a</code>
-                <p>Onde sonore, lecture pilotée par le temps CSV et calage fin manuel par offset ou point d'ancrage.</p>
-              </div>
-              <div class="format-card">
-                <h3>Synchronisation</h3>
-                <code>…_OBDCaptureSeries.sync.json</code>
-                <p>Fichier exporté par « Exporter synchro » : déposez-le avec le CSV et l'audio (ou après eux) pour restaurer automatiquement l'offset.</p>
+                <code>…_OBDCaptureSeries.csv</code> + <code>…_OBDCaptureAudio.m4a</code> + <code>…_OBDCaptureSeries.sync.json</code>
+                <p>Séries temporelles par paramètre (ECU + DID), trames, graphique zoomable et tableau virtuel, avec onde sonore, lecture synchronisée et calage manuel (offset / ancrage). Le fichier .sync.json exporté par « Exporter synchro » se dépose avec le CSV et l'audio pour restaurer automatiquement l'offset.</p>
               </div>
             </div>
             <p class="privacy-note">🔒 Aucun fichier n'est envoyé sur Internet — tout est traité localement dans le navigateur.</p>
