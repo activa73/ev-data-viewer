@@ -434,7 +434,6 @@ export class SeriesView {
       this.restoreOffsetForPair();
       this.waveform.setOffset(this.offsetSec);
       this.updateAudioHeader();
-      this.updateDomainAndViewport();
       this.updateSyncUi();
       this.updateStats();
       this.syncFromPlayer();
@@ -458,7 +457,6 @@ export class SeriesView {
       if (token !== this.audioToken || this.destroyed) return;
       this.waveform.setTrack(null);
       this.updateAudioHeader();
-      this.updateDomainAndViewport();
       this.updateSyncUi();
       this.updateStats();
       this.callbacks.onToast(
@@ -475,7 +473,6 @@ export class SeriesView {
     this.waveform.setTrack(null);
     this.offsetSec = 0;
     this.waveform.setOffset(0);
-    this.updateDomainAndViewport();
     this.updateAudioHeader();
     this.updateSyncUi();
     this.updateStats();
@@ -507,35 +504,13 @@ export class SeriesView {
     });
   }
 
+  /**
+   * L'axe temporel reste calé sur la plage CSV, indépendamment de l'audio :
+   * régler l'offset déplace uniquement la bande son, jamais les données.
+   */
   private computeDomain(): Viewport {
     const csvDuration = (this.series?.durationMs ?? 0) / 1000;
-    let start = 0;
-    let end = Math.max(csvDuration, 0.001);
-    const audioDuration = this.player.track?.duration ?? 0;
-    if (audioDuration > 0) {
-      start = Math.min(start, -this.offsetSec);
-      end = Math.max(end, audioDuration - this.offsetSec);
-    }
-    if (end - start < 0.1) end = start + 0.1;
-    return { start, end };
-  }
-
-  private isFullViewport(): boolean {
-    return (
-      Math.abs(this.viewport.start - this.domain.start) < 1e-6 &&
-      Math.abs(this.viewport.end - this.domain.end) < 1e-6
-    );
-  }
-
-  private updateDomainAndViewport(): void {
-    const wasFull = this.isFullViewport() || this.viewport.end <= this.viewport.start;
-    this.domain = this.computeDomain();
-    if (wasFull) {
-      this.viewport = { ...this.domain };
-    } else {
-      this.viewport = clampViewport(this.viewport, this.domain.start, this.domain.end);
-    }
-    this.applyViewport();
+    return { start: 0, end: Math.max(csvDuration, 0.1) };
   }
 
   private applyViewport(): void {
@@ -566,7 +541,6 @@ export class SeriesView {
     const next = roundOffsetSec(valueSec);
     this.offsetSec = next;
     this.waveform.setOffset(next);
-    this.updateDomainAndViewport();
     this.updateSyncUi();
     this.updateStats();
     this.syncFromPlayer();
@@ -793,7 +767,7 @@ export class SeriesView {
     if (nextIndex === this.currentRowIndex) return;
     this.currentRowIndex = nextIndex;
     this.renderVirtualRows();
-    if (nextIndex != null && this.followInput.checked && this.active) {
+    if (nextIndex != null && this.followInput.checked && this.active && !this.player.paused) {
       const position = this.filteredPosition.get(nextIndex);
       if (position != null) this.scrollToRowPosition(position);
     }

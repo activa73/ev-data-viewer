@@ -61,6 +61,10 @@ Convention : `tempsAudio = tempsCSV_relatif + offset`, où `tempsCSV_relatif` es
 écoulé depuis la première ligne du CSV et `offset` est la position audio (en secondes)
 de cette première ligne.
 
+L'axe temporel du graphique reste calé sur la plage du CSV : régler l'offset déplace
+uniquement la bande son (l'onde glisse horizontalement), les courbes et le tableau
+restent fixes.
+
 **Procédure de calage conseillée**
 
 1. Cliquez sur la ligne CSV à caler (l'audio se place à cet instant).
