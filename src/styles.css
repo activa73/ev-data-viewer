@@ -1048,12 +1048,12 @@ select {
 .table-row {
   display: grid;
   grid-template-columns:
-    52px 94px 186px 56px 58px minmax(140px, 1fr) 92px 84px minmax(150px, 1fr) 110px
-    minmax(170px, 1.3fr);
+    44px 80px 164px 44px 50px minmax(108px, 1fr) 76px 68px minmax(140px, 1.2fr)
+    minmax(128px, 1fr) 108px;
   align-items: center;
-  column-gap: 8px;
-  min-width: 1300px;
-  padding: 0 14px;
+  column-gap: 6px;
+  min-width: 1100px;
+  padding: 0 10px;
 }
 
 .table-header-row {
@@ -1064,15 +1064,22 @@ select {
   border-bottom: 1px solid var(--border);
   background: var(--bg-panel-2);
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
+}
+
+.table-header-row > div {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .table-spacer {
   position: relative;
-  min-width: 1300px;
+  min-width: 1100px;
 }
 
 .table-rows {

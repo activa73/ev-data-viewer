@@ -239,10 +239,9 @@ export class SeriesView {
         <div class="table-scroll" data-table-scroll>
           <div class="table-row table-header-row" data-table-header>
             <div>#</div><div>Temps rel.</div><div>Horodatage</div><div>ECU</div><div>DID</div>
-            <div>Paramètre</div><div>Valeur brute</div><div>Hex</div>
+            <div>Paramètre</div><div>Valeur brute</div><div>Hex</div><div>Trame brute</div>
             <div title="Variables : raw (valeur brute décimale), hex (valeur hexadécimale) · opérateurs + - * / % ** &amp; | ^ &lt;&lt; &gt;&gt; · fonctions abs, round, floor, ceil, sqrt, min, max, clamp, pow">Formule</div>
             <div>Valeur calculée</div>
-            <div>Trame brute</div>
           </div>
           <div class="table-spacer" data-table-spacer>
             <div class="table-rows" data-table-rows></div>
@@ -1120,9 +1119,9 @@ export class SeriesView {
         `<div class="cell ellipsis" title="${escapeHtml(row.parameterName)}">${escapeHtml(row.parameterName)}</div>` +
         `<div class="cell mono right">${escapeHtml(row.rawValue || '—')}</div>` +
         `<div class="cell mono">${escapeHtml(hex || '—')}</div>` +
+        `<div class="cell mono ellipsis" title="${escapeHtml(row.rawFrame)}">${escapeHtml(row.rawFrame || '—')}</div>` +
         `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" data-param-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : escapeHtml(FORMULA_INPUT_HELP)}" spellcheck="false" autocomplete="off" /></div>` +
-        `<div class="cell mono right computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</div>` +
-        `<div class="cell mono ellipsis" title="${escapeHtml(row.rawFrame)}">${escapeHtml(row.rawFrame || '—')}</div>`;
+        `<div class="cell mono right computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</div>`;
       fragment.appendChild(div);
     }
     this.tableRows.replaceChildren(fragment);
