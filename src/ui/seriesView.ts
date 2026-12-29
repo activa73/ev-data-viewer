@@ -1230,8 +1230,10 @@ export class SeriesView {
     this.filteredRows = series.rows.filter((row) => {
       if (parameterKey && row.parameterKey !== parameterKey) return false;
       if (needle) {
+        const hex = decimalToHex(row.rawValue);
         const haystack =
-          `${row.ecu} ${row.did} ${row.parameterName} ${row.rawValue} ${row.rawFrame}`.toLowerCase();
+          `${row.ecu} ${row.did} 0x${row.ecu} 0x${row.did} ${row.parameterName} ` +
+          `${row.rawValue} ${hex} ${hex.slice(2)} ${row.rawFrame}`.toLowerCase();
         if (!haystack.includes(needle)) return false;
       }
       return true;
