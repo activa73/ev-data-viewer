@@ -35,8 +35,8 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
 
 - Graphique temporel Canvas multi-paramètres avec zoom molette, déplacement par
   glisser, double-clic pour la vue complète, survol avec valeurs et trames.
-- Échelle brute quand un seul paramètre est affiché, échelle normalisée (0–100 %)
-  quand plusieurs courbes sont superposées ; cases à cocher par paramètre.
+- Échelle en valeurs réelles (min/max communs aux courbes affichées), sans
+  normalisation en pourcentage ; cases **brut** / **calc** par paramètre.
 - Tableau virtuel (jusqu'à 100 000 lignes) filtrable par paramètre et recherche
   texte, colonnes valeur brute décimale / hex / trame.
 - Colonnes **Formule** et **Valeur calculée** : la formule saisie s'applique à tout

@@ -427,72 +427,46 @@ export class TimeSeriesChart {
     const xOf = (rel: number): number =>
       left + ((rel - viewport.start) / span) * plotWidth;
 
-    // Échelle réelle si toutes les courbes concernent le même paramètre
-    // (brut seul, calculé seul ou les deux) ; % seulement si plusieurs
-    // paramètres différents sont superposés.
-    const useRawScale = curves.every((curve) => curve.colorIndex === curves[0].colorIndex);
-    let rawLo = 0;
-    let rawHi = 1;
-    if (useRawScale) {
-      rawLo = Number.POSITIVE_INFINITY;
-      rawHi = Number.NEGATIVE_INFINITY;
-      for (const curve of curves) {
-        if (curve.parameter.min < rawLo) rawLo = curve.parameter.min;
-        if (curve.parameter.max > rawHi) rawHi = curve.parameter.max;
-      }
-      if (!Number.isFinite(rawLo) || !Number.isFinite(rawHi)) {
-        rawLo = 0;
-        rawHi = 1;
-      }
-      if (rawLo === rawHi) {
-        const pad = Math.max(1, Math.abs(rawLo) * 0.1);
-        rawLo -= pad;
-        rawHi += pad;
-      } else {
-        const pad = (rawHi - rawLo) * 0.08;
-        rawLo -= pad;
-        rawHi += pad;
-      }
+    // Échelle en valeurs réelles : min/max communs à toutes les courbes
+    // affichées, sans normalisation en pourcentage.
+    let rawLo = Number.POSITIVE_INFINITY;
+    let rawHi = Number.NEGATIVE_INFINITY;
+    for (const curve of curves) {
+      if (curve.parameter.min < rawLo) rawLo = curve.parameter.min;
+      if (curve.parameter.max > rawHi) rawHi = curve.parameter.max;
+    }
+    if (!Number.isFinite(rawLo) || !Number.isFinite(rawHi)) {
+      rawLo = 0;
+      rawHi = 1;
+    }
+    if (rawLo === rawHi) {
+      const pad = Math.max(1, Math.abs(rawLo) * 0.1);
+      rawLo -= pad;
+      rawHi += pad;
+    } else {
+      const pad = (rawHi - rawLo) * 0.08;
+      rawLo -= pad;
+      rawHi += pad;
     }
     const yOfRaw = (value: number): number =>
       top + plotHeight - ((value - rawLo) / (rawHi - rawLo)) * plotHeight;
-    const normOf = (parameter: ParameterSeries, value: number): number => {
-      const range = parameter.max - parameter.min;
-      if (range <= 0) return 0.5;
-      return (value - parameter.min) / range;
-    };
-    const yOfNorm = (norm: number): number => top + plotHeight - norm * plotHeight;
 
     // Grille horizontale + graduations Y
     ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
-    if (useRawScale) {
-      const ticks = niceTicks(rawLo, rawHi, 5);
-      for (const tick of ticks) {
-        const y = yOfRaw(tick);
-        if (y < top - 1 || y > top + plotHeight + 1) continue;
-        ctx.strokeStyle = this.theme.grid;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(left, Math.round(y) + 0.5);
-        ctx.lineTo(left + plotWidth, Math.round(y) + 0.5);
-        ctx.stroke();
-        ctx.fillStyle = this.theme.muted;
-        ctx.fillText(formatRawTick(tick), left - 8, y);
-      }
-    } else {
-      for (const norm of [0, 0.25, 0.5, 0.75, 1]) {
-        const y = yOfNorm(norm);
-        ctx.strokeStyle = this.theme.grid;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(left, Math.round(y) + 0.5);
-        ctx.lineTo(left + plotWidth, Math.round(y) + 0.5);
-        ctx.stroke();
-        ctx.fillStyle = this.theme.muted;
-        ctx.fillText(`${Math.round(norm * 100)} %`, left - 8, y);
-      }
+    const ticks = niceTicks(rawLo, rawHi, 5);
+    for (const tick of ticks) {
+      const y = yOfRaw(tick);
+      if (y < top - 1 || y > top + plotHeight + 1) continue;
+      ctx.strokeStyle = this.theme.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(left, Math.round(y) + 0.5);
+      ctx.lineTo(left + plotWidth, Math.round(y) + 0.5);
+      ctx.stroke();
+      ctx.fillStyle = this.theme.muted;
+      ctx.fillText(formatRawTick(tick), left - 8, y);
     }
 
     // Grille verticale + graduations X
@@ -523,8 +497,7 @@ export class TimeSeriesChart {
       if (parameter.points.length === 0) continue;
       const color = parameterColor(curve.colorIndex);
       const dashed = curve.kind === 'calc';
-      const yOf = (value: number): number =>
-        useRawScale ? yOfRaw(value) : yOfNorm(normOf(parameter, value));
+      const yOf = (value: number): number => yOfRaw(value);
       const points = parameter.points;
       const startMs = series.startMs + viewport.start * 1000;
       const endMs = series.startMs + viewport.end * 1000;
