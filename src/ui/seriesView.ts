@@ -1231,9 +1231,10 @@ export class SeriesView {
       if (parameterKey && row.parameterKey !== parameterKey) return false;
       if (needle) {
         const hex = decimalToHex(row.rawValue);
-        const haystack =
+        const haystack = (
           `${row.ecu} ${row.did} 0x${row.ecu} 0x${row.did} ${row.parameterName} ` +
-          `${row.rawValue} ${hex} ${hex.slice(2)} ${row.rawFrame}`.toLowerCase();
+          `${row.rawValue} ${hex} ${hex.slice(2)} ${row.rawFrame}`
+        ).toLowerCase();
         if (!haystack.includes(needle)) return false;
       }
       return true;
