@@ -39,8 +39,9 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   quand plusieurs courbes sont superposées ; cases à cocher par paramètre.
 - Tableau virtuel (jusqu'à 100 000 lignes) filtrable par paramètre et recherche
   texte, colonnes valeur brute décimale / hex / trame.
-- Colonnes **Formule** et **Valeur calculée** : la formule saisie s'applique à tout
-  le paramètre (ECU/DID) et est mémorisée dans le navigateur. Variables : `raw`
+- Colonnes **Formule** et **Valeur calculée** : la formule saisie s'applique à tous
+  les ECU partageant le même **DID** (une formule différente peut être définie par
+  DID) et est mémorisée dans le navigateur. Variables : `raw`
   (valeur brute décimale) et `hex` (même valeur en hexadécimal) ; opérateurs
   `+ - * / % ** & | ^ << >> ~`, parenthèses, littéraux `0x…`, fonctions `abs`,
   `round(x[, n])`, `floor`, `ceil`, `trunc`, `sqrt`, `sign`, `min`, `max`,

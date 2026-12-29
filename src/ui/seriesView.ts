@@ -50,10 +50,10 @@ const ROW_HEIGHT = 32;
 const TABLE_HEADER_FALLBACK = 34;
 const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
 const FORMULA_INPUT_HELP =
-  'Variables : raw (valeur brute décimale) ou hex · ex. (raw - 300) * 0.01';
+  'Variables : raw (valeur brute décimale) ou hex · appliquée à tous les ECU du même DID · ex. (raw - 300) * 0.01';
 
-function formulaStorageKey(parameterKey: string): string {
-  return `${FORMULA_KEY_PREFIX}${parameterKey}`;
+function formulaStorageKey(did: string): string {
+  return `${FORMULA_KEY_PREFIX}${did}`;
 }
 
 function readStoredItem(key: string): string | null {
@@ -461,9 +461,25 @@ export class SeriesView {
     for (const timer of this.formulaSaveTimers.values()) window.clearTimeout(timer);
     this.formulaSaveTimers.clear();
     this.formulas.clear();
+    const seenDids = new Set<string>();
     for (const parameter of series.parameters) {
-      const stored = readStoredItem(formulaStorageKey(parameter.key));
-      if (stored && stored.trim() !== '') this.formulas.set(parameter.key, stored);
+      if (seenDids.has(parameter.did)) continue;
+      seenDids.add(parameter.did);
+      let stored = readStoredItem(formulaStorageKey(parameter.did));
+      // Compatibilité avec l'ancienne clé ECU-DID.
+      if ((!stored || stored.trim() === '') && parameter.key !== parameter.did) {
+        const legacy = readStoredItem(formulaStorageKey(parameter.key));
+        if (legacy && legacy.trim() !== '') {
+          stored = legacy;
+          const storage = getStorage();
+          try {
+            storage?.setItem(formulaStorageKey(parameter.did), legacy);
+          } catch {
+            // Ignoré.
+          }
+        }
+      }
+      if (stored && stored.trim() !== '') this.formulas.set(parameter.did, stored);
     }
     const numericParams = series.parameters.filter((parameter) => parameter.hasNumeric);
     const defaults = numericParams.length > 0 ? numericParams : series.parameters;
@@ -1027,10 +1043,10 @@ export class SeriesView {
 
   private handleFormulaInput(input: HTMLInputElement): void {
     const series = this.series;
-    const paramKey = input.dataset.paramKey;
-    if (!series || !paramKey) return;
+    const didKey = input.dataset.formulaKey;
+    if (!series || !didKey) return;
     const formula = input.value;
-    this.formulas.set(paramKey, formula);
+    this.formulas.set(didKey, formula);
     const editedRowIndex = Number(input.dataset.rowIndex);
     const editedRow = series.rows[editedRowIndex];
     const probe = editedRow
@@ -1039,7 +1055,7 @@ export class SeriesView {
     const syntaxError = probe != null && !probe.ok;
     const errorMessage = probe != null && !probe.ok ? probe.error : '';
     for (const rowEl of this.tableRows.querySelectorAll<HTMLElement>('.table-row.virtual')) {
-      if (rowEl.dataset.paramKey !== paramKey) continue;
+      if (rowEl.dataset.formulaKey !== didKey) continue;
       const rowIndex = Number(rowEl.dataset.rowIndex);
       const row = series.rows[rowIndex];
       if (!row) continue;
@@ -1052,23 +1068,23 @@ export class SeriesView {
       const cell = rowEl.querySelector<HTMLElement>('.computed-cell');
       if (cell) this.applyComputedCell(cell, formula, row);
     }
-    this.scheduleFormulaSave(paramKey, formula);
+    this.scheduleFormulaSave(didKey, formula);
   }
 
-  private scheduleFormulaSave(paramKey: string, value: string): void {
-    const existing = this.formulaSaveTimers.get(paramKey);
+  private scheduleFormulaSave(didKey: string, value: string): void {
+    const existing = this.formulaSaveTimers.get(didKey);
     if (existing != null) window.clearTimeout(existing);
     const timer = window.setTimeout(() => {
-      this.formulaSaveTimers.delete(paramKey);
+      this.formulaSaveTimers.delete(didKey);
       const storage = getStorage();
       if (!storage) return;
       try {
-        storage.setItem(formulaStorageKey(paramKey), value);
+        storage.setItem(formulaStorageKey(didKey), value);
       } catch {
         // Stockage indisponible : la formule reste en mémoire.
       }
     }, 250);
-    this.formulaSaveTimers.set(paramKey, timer);
+    this.formulaSaveTimers.set(didKey, timer);
   }
 
   private renderVirtualRows(): void {
@@ -1106,9 +1122,9 @@ export class SeriesView {
         (row.index === this.currentRowIndex ? ' current' : '');
       div.style.transform = `translateY(${position * ROW_HEIGHT}px)`;
       div.dataset.rowIndex = String(row.index);
-      div.dataset.paramKey = row.parameterKey;
+      div.dataset.formulaKey = row.did;
       const hex = decimalToHex(row.rawValue);
-      const formula = this.formulas.get(row.parameterKey) ?? '';
+      const formula = this.formulas.get(row.did) ?? '';
       const computed = this.computeCell(formula, row);
       div.innerHTML =
         `<div class="cell mono muted">${row.index + 1}</div>` +
@@ -1120,7 +1136,7 @@ export class SeriesView {
         `<div class="cell mono right" title="${escapeHtml(row.rawValue)}">${escapeHtml(row.rawValue || '—')}</div>` +
         `<div class="cell mono" title="${escapeHtml(hex)}">${escapeHtml(hex || '—')}</div>` +
         `<div class="cell mono ellipsis" title="${escapeHtml(row.rawFrame)}">${escapeHtml(row.rawFrame || '—')}</div>` +
-        `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" data-param-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : escapeHtml(FORMULA_INPUT_HELP)}" spellcheck="false" autocomplete="off" /></div>` +
+        `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" data-formula-key="${escapeHtml(row.did)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : escapeHtml(FORMULA_INPUT_HELP)}" spellcheck="false" autocomplete="off" /></div>` +
         `<div class="cell mono right computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</div>`;
       fragment.appendChild(div);
     }
