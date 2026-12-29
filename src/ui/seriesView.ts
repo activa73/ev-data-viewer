@@ -172,16 +172,23 @@ export class SeriesView {
       </div>
       <div class="warnings hidden" data-warnings></div>
       <section class="panel chart-panel">
-        <div class="panel-head">
-          <div class="param-chips" data-param-chips></div>
-          <div class="btn-group chart-actions">
-            <button type="button" class="btn icon-btn" data-action="zoom-out" title="Dézoomer">−</button>
-            <button type="button" class="btn icon-btn" data-action="zoom-in" title="Zoomer">+</button>
-            <button type="button" class="btn" data-action="zoom-reset" title="Vue complète (double-clic sur le graphique)">Vue complète</button>
+        <div class="chart-layout">
+          <div class="chart-main">
+            <div class="chart-toolbar">
+              <div class="btn-group chart-actions">
+                <button type="button" class="btn icon-btn" data-action="zoom-out" title="Dézoomer">−</button>
+                <button type="button" class="btn icon-btn" data-action="zoom-in" title="Zoomer">+</button>
+                <button type="button" class="btn" data-action="zoom-reset" title="Vue complète (double-clic sur le graphique)">Vue complète</button>
+              </div>
+            </div>
+            <div class="chart-wrap" data-chart-wrap></div>
+            <div class="chart-hint">Molette : zoom · glisser : déplacer · clic : positionner la lecture · double-clic : vue complète</div>
           </div>
+          <aside class="param-sidebar">
+            <div class="param-sidebar-title">Paramètres</div>
+            <div class="param-chips" data-param-chips></div>
+          </aside>
         </div>
-        <div class="chart-wrap" data-chart-wrap></div>
-        <div class="chart-hint">Molette : zoom · glisser : déplacer · clic : positionner la lecture · double-clic : vue complète</div>
       </section>
       <section class="panel audio-panel">
         <div class="panel-head audio-head">
