@@ -556,7 +556,7 @@ select {
 
 .chart-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   align-items: stretch;
 }
 
@@ -608,42 +608,96 @@ select {
   padding: 0;
 }
 
-.param-sidebar .param-chip {
-  display: grid;
-  grid-template-columns: auto auto auto minmax(0, 1fr);
-  grid-template-areas:
-    'raw calc dot meta'
-    'name name name name';
-  align-items: center;
-  gap: 4px 5px;
+.param-table {
   width: 100%;
-  padding: 6px 8px;
-  border-radius: 9px;
-  white-space: normal;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11.5px;
 }
 
-.param-sidebar .chip-raw {
-  grid-area: raw;
+.param-table th {
+  padding: 4px 4px 6px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.param-sidebar .chip-calc {
-  grid-area: calc;
+.param-table th:nth-child(1),
+.param-table td:nth-child(1) {
+  width: 14px;
+  padding-left: 0;
+  padding-right: 0;
 }
 
-.param-sidebar .chip-dot {
-  grid-area: dot;
+.param-table th:nth-child(2),
+.param-table td:nth-child(2) {
+  width: 62px;
 }
 
-.param-sidebar .chip-meta {
-  grid-area: meta;
+.param-table th:nth-child(4),
+.param-table td:nth-child(4),
+.param-table th:nth-child(5),
+.param-table td:nth-child(5) {
+  width: 48px;
+  text-align: center;
 }
 
-.param-sidebar .chip-name {
-  grid-area: name;
-  max-width: none;
-  white-space: normal;
+.param-table td {
+  padding: 5px 4px;
+  border-bottom: 1px solid var(--border-soft);
+  vertical-align: middle;
+}
+
+.param-row {
+  opacity: 0.62;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.param-row:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.param-row.active {
+  opacity: 1;
+  background: color-mix(in srgb, var(--chip-color, var(--accent)) 8%, transparent);
+}
+
+.param-id-cell {
+  font-size: 10.5px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.param-name-cell {
   line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+.param-table .chip-flag {
+  padding: 1px;
+  border: none;
+  background: transparent;
+}
+
+.param-table .chip-flag:hover:not(.disabled) {
+  border-color: transparent;
+  color: inherit;
+}
+
+.param-table .chip-flag.disabled {
+  opacity: 0.35;
+}
+
+.param-check-head .line-swatch {
+  vertical-align: middle;
+  margin-right: 2px;
 }
 
 .param-chip {

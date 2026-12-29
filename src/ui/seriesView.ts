@@ -360,10 +360,10 @@ export class SeriesView {
     });
     this.chipsEl.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
-      if (target.closest('label, input')) return;
-      const chip = target.closest<HTMLElement>('.param-chip');
-      if (!chip) return;
-      const rawToggle = chip.querySelector<HTMLInputElement>('.chip-raw-toggle');
+      if (target.closest('label, input, th')) return;
+      const row = target.closest<HTMLElement>('.param-row');
+      if (!row) return;
+      const rawToggle = row.querySelector<HTMLInputElement>('.chip-raw-toggle');
       if (!rawToggle) return;
       rawToggle.checked = !rawToggle.checked;
       rawToggle.dispatchEvent(new Event('change', { bubbles: true }));
@@ -825,19 +825,49 @@ export class SeriesView {
     const series = this.series;
     if (!series) return;
     this.chipsEl.replaceChildren();
+    const table = document.createElement('table');
+    table.className = 'param-table';
+    table.innerHTML =
+      '<thead><tr>' +
+      '<th class="param-color-cell"></th>' +
+      '<th>ECU/DID</th>' +
+      '<th>Paramètre</th>' +
+      '<th class="param-check-head" title="Afficher la valeur brute (trait plein)"><span class="line-swatch solid"></span> Brut</th>' +
+      '<th class="param-check-head" title="Afficher la valeur calculée (trait pointillé)"><span class="line-swatch dashed"></span> Calc</th>' +
+      '</tr></thead>';
+    const tbody = document.createElement('tbody');
     series.parameters.forEach((parameter, index) => {
       const color = parameterColor(index);
-      const chip = document.createElement('div');
-      chip.className = 'param-chip';
-      chip.dataset.key = parameter.key;
-      chip.style.setProperty('--chip-color', color);
-      chip.title =
+      const info =
         `${parameter.name} · ECU ${parameter.ecu} · DID ${parameter.did} · ` +
         `${parameter.points.length} point(s)` +
         (parameter.hasNumeric
           ? ` · valeurs ${formatNumber(parameter.min)} à ${formatNumber(parameter.max)}`
           : ' · non numérique');
+      const row = document.createElement('tr');
+      row.className = 'param-row';
+      row.dataset.key = parameter.key;
+      row.style.setProperty('--chip-color', color);
 
+      const colorCell = document.createElement('td');
+      colorCell.className = 'param-color-cell';
+      const dot = document.createElement('span');
+      dot.className = 'chip-dot';
+      dot.style.background = color;
+      colorCell.appendChild(dot);
+
+      const idCell = document.createElement('td');
+      idCell.className = 'param-id-cell mono';
+      idCell.textContent = `${parameter.ecu}/${parameter.did}`;
+      idCell.title = info;
+
+      const nameCell = document.createElement('td');
+      nameCell.className = 'param-name-cell';
+      nameCell.textContent = parameter.name;
+      nameCell.title = info;
+
+      const rawCell = document.createElement('td');
+      rawCell.className = 'param-check-cell';
       const rawLabel = document.createElement('label');
       rawLabel.className = 'chip-flag chip-raw';
       rawLabel.title = 'Afficher la valeur brute (trait plein)';
@@ -846,13 +876,11 @@ export class SeriesView {
       rawInput.className = 'chip-raw-toggle';
       rawInput.dataset.key = parameter.key;
       rawInput.checked = this.rawKeys.has(parameter.key);
-      const rawSwatch = document.createElement('span');
-      rawSwatch.className = 'line-swatch solid';
-      rawSwatch.style.borderTopColor = color;
-      const rawText = document.createElement('span');
-      rawText.textContent = 'brut';
-      rawLabel.append(rawInput, rawSwatch, rawText);
+      rawLabel.appendChild(rawInput);
+      rawCell.appendChild(rawLabel);
 
+      const calcCell = document.createElement('td');
+      calcCell.className = 'param-check-cell';
       const calcLabel = document.createElement('label');
       calcLabel.className = 'chip-flag chip-calc';
       const calcInput = document.createElement('input');
@@ -860,33 +888,22 @@ export class SeriesView {
       calcInput.className = 'chip-calc-toggle';
       calcInput.dataset.key = parameter.key;
       calcInput.checked = this.calcKeys.has(parameter.key);
-      const calcSwatch = document.createElement('span');
-      calcSwatch.className = 'line-swatch dashed';
-      calcSwatch.style.borderTopColor = color;
-      const calcText = document.createElement('span');
-      calcText.textContent = 'calc';
-      calcLabel.append(calcInput, calcSwatch, calcText);
+      calcLabel.appendChild(calcInput);
+      calcCell.appendChild(calcLabel);
 
-      const dot = document.createElement('span');
-      dot.className = 'chip-dot';
-      dot.style.background = color;
-      const meta = document.createElement('span');
-      meta.className = 'chip-meta';
-      meta.textContent = `${parameter.ecu}/${parameter.did}`;
-      const text = document.createElement('span');
-      text.className = 'chip-name';
-      text.textContent = parameter.name;
-      chip.append(rawLabel, calcLabel, dot, meta, text);
-      this.chipsEl.appendChild(chip);
+      row.append(colorCell, idCell, nameCell, rawCell, calcCell);
+      tbody.appendChild(row);
     });
+    table.appendChild(tbody);
+    this.chipsEl.appendChild(table);
     this.refreshChipStates();
   }
 
   private refreshChipStates(): void {
     const series = this.series;
     if (!series) return;
-    for (const chip of this.chipsEl.querySelectorAll<HTMLElement>('.param-chip')) {
-      const key = chip.dataset.key ?? '';
+    for (const row of this.chipsEl.querySelectorAll<HTMLElement>('.param-row')) {
+      const key = row.dataset.key ?? '';
       if (!key) continue;
       const hasFormula = (this.formulas.get(key) ?? '').trim() !== '';
       if (this.calcKeys.has(key) && !hasFormula) {
@@ -895,16 +912,16 @@ export class SeriesView {
       }
       const rawEnabled = this.rawKeys.has(key);
       const calcEnabled = this.calcKeys.has(key);
-      const rawToggle = chip.querySelector<HTMLInputElement>('.chip-raw-toggle');
-      const calcToggle = chip.querySelector<HTMLInputElement>('.chip-calc-toggle');
+      const rawToggle = row.querySelector<HTMLInputElement>('.chip-raw-toggle');
+      const calcToggle = row.querySelector<HTMLInputElement>('.chip-calc-toggle');
       if (rawToggle) rawToggle.checked = rawEnabled;
       if (calcToggle) {
         calcToggle.checked = calcEnabled;
         calcToggle.disabled = !hasFormula;
       }
-      const rawLabel = chip.querySelector<HTMLElement>('.chip-raw');
+      const rawLabel = row.querySelector<HTMLElement>('.chip-raw');
       if (rawLabel) rawLabel.classList.toggle('active', rawEnabled);
-      const calcLabel = chip.querySelector<HTMLElement>('.chip-calc');
+      const calcLabel = row.querySelector<HTMLElement>('.chip-calc');
       if (calcLabel) {
         calcLabel.classList.toggle('active', calcEnabled);
         calcLabel.classList.toggle('disabled', !hasFormula);
@@ -912,7 +929,7 @@ export class SeriesView {
           ? 'Afficher la valeur calculée (trait pointillé)'
           : 'Saisissez une formule dans le tableau pour activer la valeur calculée';
       }
-      chip.classList.toggle('active', rawEnabled || calcEnabled);
+      row.classList.toggle('active', rawEnabled || calcEnabled);
     }
   }
 
