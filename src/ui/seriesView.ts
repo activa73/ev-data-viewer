@@ -699,7 +699,7 @@ export class SeriesView {
       const meta = document.createElement('span');
       meta.className = 'chip-meta';
       meta.textContent = `${parameter.ecu}/${parameter.did}`;
-      label.append(checkbox, dot, text, meta);
+      label.append(checkbox, dot, meta, text);
       this.chipsEl.appendChild(label);
     });
   }
