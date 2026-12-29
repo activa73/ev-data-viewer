@@ -246,7 +246,7 @@ export class SeriesView {
             </label>
           </div>
           <div class="table-meta">
-            <span class="formula-hint">Formule : <code>raw</code> (brut) ou <code>hex</code> · ex. <code>(raw - 300) * 0.01</code></span>
+            <span class="formula-hint">Formule : <code>raw</code> (brut) ou <code>hex</code> · ex. <code>(raw - 300) * 0.01</code> · <code>(hex &gt;&gt; 8) &amp; 0xFF</code></span>
             <div class="table-count" data-table-count></div>
           </div>
         </div>
