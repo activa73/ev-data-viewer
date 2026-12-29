@@ -127,6 +127,26 @@ Les fixtures de `tests/fixtures/` et `public/examples/` proviennent de captures
 EV Data réelles (une capture single et une capture continue avec audio) utilisées
 pour valider les parseurs et la démonstration.
 
+## Dépannage du glisser-déposer
+
+Si le glisser-déposer affiche une erreur du type « A requested file or directory could not
+be found… » ou « fichier inaccessible », le navigateur est probablement exécuté dans un
+bac à sable sans accès au dossier source (cas fréquent de **Brave en Flatpak** : seuls
+`~/Téléchargements` et `~/Bureau` sont accessibles par défaut, le sélecteur de fichiers
+passant par le portail).
+
+Solutions :
+
+- cliquer sur **Importer** pour choisir les fichiers (fonctionne toujours) ;
+- déposer les fichiers depuis `~/Téléchargements` ou `~/Bureau` ;
+- ou autoriser Brave à accéder à vos fichiers, puis redémarrer Brave :
+
+```bash
+flatpak override --user --filesystem=home com.brave.Browser
+# ou seulement un dossier :
+flatpak override --user --filesystem=~/Documents com.brave.Browser
+```
+
 ## Limites connues (v1)
 
 - Les valeurs brutes ne sont pas décodées en unités physiques (volts, °C…).

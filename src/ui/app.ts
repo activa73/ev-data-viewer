@@ -19,6 +19,20 @@ function isCsvCandidate(file: File): boolean {
   return /\.(csv|txt)$/i.test(file.name) || file.type.includes('csv') || file.type.startsWith('text/');
 }
 
+function describeReadError(error: unknown): string {
+  const name =
+    error && typeof error === 'object' && 'name' in error
+      ? String((error as { name?: unknown }).name ?? '')
+      : '';
+  if (name === 'NotFoundError' || name === 'NotReadableError') {
+    return (
+      'fichier inaccessible après glisser-déposer (navigateur sandboxé type Brave Flatpak ' +
+      "sans accès à ce dossier) — utilisez le bouton Importer ou autorisez l'accès aux fichiers."
+    );
+  }
+  return error instanceof Error ? error.message : 'erreur de lecture';
+}
+
 
 
 export class App {
@@ -113,7 +127,7 @@ export class App {
         </div>
       </main>
       <input type="file" hidden multiple data-file-input accept=".csv,.m4a,.mp3,.wav,.ogg,.aac,.flac,.opus,text/csv,audio/*" />
-      <div class="drop-overlay hidden" data-drop-overlay><div class="drop-card">Déposez vos fichiers CSV et audio</div></div>
+      <div class="drop-overlay hidden" data-drop-overlay><div class="drop-card">Déposez vos fichiers CSV et audio<small>Si le dépôt échoue (Brave Flatpak), utilisez le bouton Importer</small></div></div>
       <div class="toasts" data-toasts></div>
       <div class="busy-overlay hidden" data-busy><div class="busy-card"><div class="spinner"></div><span data-busy-text>Analyse des fichiers…</span></div></div>
     `;
@@ -273,24 +287,44 @@ export class App {
 
   private async handleFiles(files: File[]): Promise<void> {
     if (files.length === 0) return;
+    // Toutes les lectures sont lancées immédiatement, avant le moindre `await` :
+    // Firefox peut invalider les File issus d'un glisser-déposer après l'événement.
+    const entries = files.map((file) => {
+      if (isAudioFileName(file.name, file.type)) {
+        return {
+          file,
+          kind: 'audio' as const,
+          buffer: file.arrayBuffer(),
+        };
+      }
+      if (!isCsvCandidate(file)) {
+        return { file, kind: 'unsupported' as const };
+      }
+      return { file, kind: 'csv' as const, text: file.text() };
+    });
     this.showBusy('Analyse des fichiers…');
     let added = 0;
     let pendingAudio: File | null = null;
     let pendingSeries: SeriesData | null = null;
     let pendingLog: LogData | null = null;
     try {
-      for (const file of files) {
+      for (const entry of entries) {
+        const { file } = entry;
         try {
-          if (isAudioFileName(file.name, file.type)) {
-            pendingAudio = file;
+          if (entry.kind === 'audio') {
+            const buffer = await entry.buffer;
+            pendingAudio = new File([buffer], file.name, {
+              type: file.type,
+              lastModified: file.lastModified,
+            });
             added++;
             continue;
           }
-          if (!isCsvCandidate(file)) {
+          if (entry.kind === 'unsupported') {
             throw new Error('Type de fichier non pris en charge.');
           }
           this.setBusyText(`Analyse de ${file.name}…`);
-          const text = await file.text();
+          const text = await entry.text;
           const kind = detectCsvKind(text);
           if (kind === 'unknown') {
             throw new Error('Format CSV non reconnu (en-tête inattendu).');
@@ -300,11 +334,7 @@ export class App {
           else pendingLog = parsed;
           added++;
         } catch (error) {
-          this.toast(
-            `${file.name} : ${error instanceof Error ? error.message : 'erreur de lecture'}`,
-            'error',
-            6500,
-          );
+          this.toast(`${file.name} : ${describeReadError(error)}`, 'error', 8500);
         }
       }
 
