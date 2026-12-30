@@ -634,7 +634,7 @@ export class SeriesView {
           void this.exportSyncSidecar();
           break;
         case 'export-csv':
-          this.exportCsv();
+          void this.exportCsv();
           break;
         case 'transcribe':
           void this.transcribeAudio();
@@ -1028,7 +1028,7 @@ export class SeriesView {
     }
   }
 
-  exportCsv(): void {
+  async exportCsv(): Promise<void> {
     const series = this.series;
     if (!series) return;
     const content = buildSeriesExportCsv(series, {
@@ -1036,19 +1036,25 @@ export class SeriesView {
       units: this.units,
     });
     const fileName = seriesExportFileName(series.fileName);
-    const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
-    this.callbacks.onToast(
-      `Export CSV : ${fileName} (${series.rows.length} mesure(s)).`,
-      'success',
-    );
+    try {
+      const result = await saveTextWithPicker({
+        fileName,
+        content,
+        description: 'Export CSV',
+        accept: { 'text/csv': ['.csv'] },
+        mimeType: 'text/csv;charset=utf-8',
+      });
+      if (!result) return;
+      this.callbacks.onToast(
+        result.direct
+          ? `Export CSV enregistré : ${result.name} (${series.rows.length} mesure(s)).`
+          : `Export CSV : ${result.name} (${series.rows.length} mesure(s)) — fichier placé dans les téléchargements.`,
+        'success',
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Échec de l'enregistrement.";
+      this.callbacks.onToast(`Export CSV : ${message}`, 'error');
+    }
   }
 
   async exportSyncSidecar(): Promise<void> {
