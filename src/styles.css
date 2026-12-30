@@ -1363,7 +1363,7 @@ select {
 .interpretation-report {
   display: block;
   width: 100%;
-  min-height: 220px;
+  min-height: 120px;
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--border-soft);
@@ -1374,6 +1374,7 @@ select {
   font-size: 11.5px;
   line-height: 1.5;
   resize: vertical;
+  overflow-y: auto;
   box-sizing: border-box;
 }
 
@@ -2062,10 +2063,6 @@ body.col-resizing {
   text-align: center;
 }
 
-.table-row.virtual > .cell:nth-child(6) {
-  text-align: left;
-}
-
 .cell.muted {
   color: var(--muted);
 }
@@ -2169,10 +2166,6 @@ body.col-resizing {
 
 .log-table td.right {
   text-align: center;
-}
-
-.log-table td:nth-child(7) {
-  text-align: left;
 }
 
 .log-table tbody tr {
@@ -2477,6 +2470,16 @@ body.col-resizing {
 
   .dataset-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .analysis-section-head {
+    flex-wrap: wrap;
+  }
+
+  .analysis-section-title-group {
+    flex-wrap: wrap;
   }
 }
 

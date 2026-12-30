@@ -213,6 +213,7 @@ export class SeriesView {
   private readonly warningsEl: HTMLElement;
   private readonly chipsEl: HTMLElement;
   private readonly playBtn: HTMLButtonElement;
+  private readonly audioPanel: HTMLElement;
   private readonly transcribeBtn: HTMLButtonElement;
   private readonly interpretBtn: HTMLButtonElement;
   private readonly exportTranscriptBtn: HTMLButtonElement;
@@ -298,7 +299,6 @@ export class SeriesView {
             <div class="chart-hint">Molette : zoom · glisser : déplacer · clic : positionner la lecture · double-clic : vue complète</div>
           </div>
           <aside class="param-sidebar">
-            <div class="param-sidebar-title">Paramètres</div>
             <div class="param-chips" data-param-chips></div>
           </aside>
         </div>
@@ -309,11 +309,13 @@ export class SeriesView {
             <div class="waveform-wrap" data-waveform-wrap></div>
           </div>
           <aside class="param-sidebar audio-sidebar">
-            <div class="param-sidebar-title">Paramètres</div>
             <div class="transport-options">
               <label class="field-inline">Volume
                 <input type="range" data-volume min="0" max="1" step="0.05" value="1" />
               </label>
+            </div>
+            <div class="time-readouts">
+              <div class="time-line"><span class="time-label">Audio</span><span class="time-value mono" data-time-audio>—</span></div>
             </div>
           </aside>
         </div>
@@ -324,9 +326,6 @@ export class SeriesView {
             <div class="sync-head-main">
               <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
               <div class="sync-title">Synchronisation <span class="muted">audio ↔ CSV</span></div>
-            </div>
-            <div class="time-readouts">
-              <div class="time-line"><span class="time-label">Audio</span><span class="time-value mono" data-time-audio>—</span></div>
             </div>
           </div>
           <div class="sync-controls">
@@ -397,7 +396,7 @@ export class SeriesView {
               <button type="button" class="btn small" data-action="export-interpretation" disabled title="Exporter le rapport d’interprétation">Export Interprétation</button>
             </div>
             <div class="interpretation-wrap hidden" data-interpretation-wrap>
-              <textarea class="interpretation-report" data-interpretation rows="12" spellcheck="false" aria-label="Interprétation éditable"></textarea>
+              <textarea class="interpretation-report" data-interpretation rows="4" spellcheck="false" aria-label="Interprétation éditable"></textarea>
             </div>
           </section>
         </div>
@@ -472,6 +471,7 @@ export class SeriesView {
     this.warningsEl = query(container, '[data-warnings]');
     this.chipsEl = query(container, '[data-param-chips]');
     this.playBtn = query(container, '[data-action="play"]');
+    this.audioPanel = query(container, '.audio-panel');
     this.transcribeBtn = query(container, '[data-action="transcribe"]');
     this.interpretBtn = query(container, '[data-action="interpret"]');
     this.exportTranscriptBtn = query(container, '[data-action="export-transcript"]');
@@ -485,6 +485,7 @@ export class SeriesView {
     this.interpretationEl = query<HTMLTextAreaElement>(container, '[data-interpretation]');
     this.interpretationEl.addEventListener('input', () => {
       this.currentInterpretation = this.interpretationEl.value;
+      this.resizeInterpretation();
     });
     this.transcribeModelSelect.value = loadStoredTranscribeModel();
     this.timeAudioEl = query(container, '[data-time-audio]');
@@ -1655,13 +1656,22 @@ export class SeriesView {
   }
 
   private updateAudioHeader(): void {
-    this.playBtn.disabled = !this.player.track;
-    this.transcribeBtn.disabled = !this.player.track || this.transcribing;
+    const hasAudio = !!this.player.track;
+    this.playBtn.disabled = !hasAudio;
+    this.transcribeBtn.disabled = !hasAudio || this.transcribing;
+    this.audioPanel.classList.toggle('hidden', !hasAudio);
+  }
+
+  private resizeInterpretation(): void {
+    const element = this.interpretationEl;
+    element.style.height = 'auto';
+    element.style.height = `${Math.max(120, element.scrollHeight)}px`;
   }
 
   private resetInterpretation(): void {
     this.currentInterpretation = '';
     this.interpretationEl.value = '';
+    this.interpretationEl.style.height = '';
     this.interpretationWrap.classList.add('hidden');
     this.exportInterpretationBtn.disabled = true;
   }
@@ -1687,6 +1697,7 @@ export class SeriesView {
     this.interpretationWrap.classList.remove('hidden');
     this.exportInterpretationBtn.disabled = false;
     this.interpretationEl.title = fileName;
+    this.resizeInterpretation();
     return true;
   }
 
@@ -1764,6 +1775,7 @@ export class SeriesView {
     this.interpretationEl.value = result.text;
     this.interpretationWrap.classList.remove('hidden');
     this.exportInterpretationBtn.disabled = false;
+    this.resizeInterpretation();
     this.callbacks.onToast('Interprétation générée.', 'success');
   }
 
