@@ -373,8 +373,6 @@ export class SeriesView {
               <div class="analysis-section-title-group">
                 <span class="analysis-section-title">Transcription</span>
                 <button type="button" class="btn small primary" data-action="transcribe" disabled title="Transcrire le fichier audio localement avec Whisper">Transcrire</button>
-              </div>
-              <div class="analysis-actions">
                 <label class="analysis-model">Qualité
                   <select data-transcribe-model aria-label="Qualité du modèle de transcription">
                     <option value="Xenova/whisper-tiny">Rapide (tiny)</option>
@@ -382,6 +380,8 @@ export class SeriesView {
                     <option value="Xenova/whisper-small">Précis (small)</option>
                   </select>
                 </label>
+              </div>
+              <div class="analysis-actions">
                 <button type="button" class="btn small" data-action="export-transcript" disabled title="Exporter le transcript à côté des fichiers CSV et audio">Export</button>
               </div>
             </div>
