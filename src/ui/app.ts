@@ -55,6 +55,7 @@ export class App {
   private readonly busyText: HTMLElement;
   private readonly themeBtn: HTMLButtonElement;
   private readonly fileInput: HTMLInputElement;
+  private readonly defaultAccept: string;
 
   private series: SeriesData | null = null;
   private log: LogData | null = null;
@@ -145,6 +146,7 @@ export class App {
     this.busyText = query(root, '[data-busy-text]');
     this.themeBtn = query(root, '[data-action="theme"]');
     this.fileInput = query(root, '[data-file-input]');
+    this.defaultAccept = this.fileInput.accept;
 
     this.bindEvents();
     this.updateThemeButton();
@@ -158,7 +160,7 @@ export class App {
       switch (target.dataset.action) {
         case 'import':
         case 'import-empty':
-          this.fileInput.click();
+          this.pickFiles(this.defaultAccept);
           break;
         case 'demo':
         case 'demo-empty':
@@ -194,6 +196,7 @@ export class App {
     this.fileInput.addEventListener('change', () => {
       const files = this.fileInput.files ? [...this.fileInput.files] : [];
       this.fileInput.value = '';
+      this.fileInput.accept = this.defaultAccept;
       void this.handleFiles(files);
     });
 
@@ -434,7 +437,9 @@ export class App {
       this.seriesView = null;
     }
     this.seriesView = new SeriesView(this.seriesMount, this.player, {
-      onRequestAudio: () => this.fileInput.click(),
+      onRequestData: () => this.pickFiles('.csv,text/csv'),
+      onRequestAudio: () =>
+        this.pickFiles('.m4a,.mp3,.wav,.ogg,.aac,.flac,.opus,audio/*'),
       onToast: (message, kind) => this.toast(message, kind),
     });
     this.seriesView.setData(data);
@@ -550,6 +555,11 @@ export class App {
     }
     this.fileBar.classList.remove('hidden');
     this.fileBar.innerHTML = chips.join('');
+  }
+
+  private pickFiles(accept: string): void {
+    this.fileInput.accept = accept;
+    this.fileInput.click();
   }
 
   private async loadDemo(): Promise<void> {

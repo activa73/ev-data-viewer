@@ -505,6 +505,18 @@ select {
   border: 1px solid var(--border-soft);
   border-radius: 12px;
   background: var(--bg-panel);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.dataset-block:hover {
+  border-color: var(--accent);
+  background: var(--bg-panel-2);
+}
+
+.dataset-block:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .dataset-title {
@@ -991,10 +1003,6 @@ select {
 .sync-head .play-btn {
   width: 30px;
   height: 30px;
-}
-
-.audio-actions {
-  flex: 0 0 auto;
 }
 
 .waveform-wrap {

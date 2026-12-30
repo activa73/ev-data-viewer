@@ -39,6 +39,7 @@ import { parameterColor } from './palette';
 import { WaveformView } from './waveform';
 
 export interface SeriesViewCallbacks {
+  onRequestData: () => void;
   onRequestAudio: () => void;
   onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
 }
@@ -173,7 +174,6 @@ export class SeriesView {
   private readonly warningsEl: HTMLElement;
   private readonly chipsEl: HTMLElement;
   private readonly audioSizeEl: HTMLElement;
-  private readonly changeAudioBtn: HTMLButtonElement;
   private readonly playBtn: HTMLButtonElement;
   private readonly timeAudioEl: HTMLElement;
   private readonly rateSelect: HTMLSelectElement;
@@ -209,7 +209,7 @@ export class SeriesView {
     this.callbacks = callbacks;
     container.innerHTML = `
       <div class="dataset-row">
-        <div class="dataset-block">
+        <div class="dataset-block" data-action="change-data" role="button" tabindex="0" title="Cliquer pour changer le fichier CSV">
           <div class="dataset-title">Data</div>
           <div class="dataset-grid">
             <div class="stat-card"><span class="stat-label">Fichier</span><span class="stat-value stat-text" data-stat="file-name" title="">—</span></div>
@@ -220,7 +220,7 @@ export class SeriesView {
             <div class="stat-card"><span class="stat-label">Durée</span><span class="stat-value" data-stat="duration">—</span></div>
           </div>
         </div>
-        <div class="dataset-block">
+        <div class="dataset-block" data-action="change-audio" role="button" tabindex="0" title="Cliquer pour changer le fichier audio">
           <div class="dataset-title">Audio</div>
           <div class="dataset-grid dataset-grid-audio">
             <div class="stat-card"><span class="stat-label">Fichier</span><span class="stat-value stat-text" data-stat="audio-name" title="">—</span></div>
@@ -260,9 +260,6 @@ export class SeriesView {
                     <span class="audio-size mono" data-audio-size>Aucun fichier audio</span>
                   </div>
                 </div>
-              </div>
-              <div class="audio-actions">
-                <button type="button" class="btn" data-action="change-audio">Changer l'audio</button>
               </div>
             </div>
             <div class="waveform-wrap" data-waveform-wrap></div>
@@ -387,7 +384,6 @@ export class SeriesView {
     this.warningsEl = query(container, '[data-warnings]');
     this.chipsEl = query(container, '[data-param-chips]');
     this.audioSizeEl = query(container, '[data-audio-size]');
-    this.changeAudioBtn = query(container, '[data-action="change-audio"]');
     this.playBtn = query(container, '[data-action="play"]');
     this.timeAudioEl = query(container, '[data-time-audio]');
     this.rateSelect = query(container, '[data-rate]');
@@ -502,6 +498,9 @@ export class SeriesView {
         case 'play':
           this.player.toggle();
           break;
+        case 'change-data':
+          this.callbacks.onRequestData();
+          break;
         case 'change-audio':
           this.callbacks.onRequestAudio();
           break;
@@ -520,6 +519,16 @@ export class SeriesView {
         default:
           break;
       }
+    });
+
+    this.container.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const target = (event.target as HTMLElement).closest<HTMLElement>(
+        '.dataset-block[data-action]',
+      );
+      if (!target) return;
+      event.preventDefault();
+      target.click();
     });
 
     this.rateSelect.addEventListener('change', () => {
@@ -1468,12 +1477,10 @@ export class SeriesView {
     if (track) {
       this.audioSizeEl.textContent = formatFileSize(track.size);
       this.audioSizeEl.title = track.name;
-      this.changeAudioBtn.textContent = "Changer l'audio";
       this.playBtn.disabled = false;
     } else {
       this.audioSizeEl.textContent = 'Aucun fichier audio';
       this.audioSizeEl.removeAttribute('title');
-      this.changeAudioBtn.textContent = "Charger l'audio";
       this.playBtn.disabled = true;
     }
   }
