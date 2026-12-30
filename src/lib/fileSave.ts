@@ -16,7 +16,7 @@ type ShowSaveFilePicker = (options?: SaveFilePickerOptions) => Promise<FileHandl
 
 export interface SaveTextResult {
   name: string;
-  /** `true` si le fichier a été enregistré via le sélecteur natif, `false` via téléchargement. */
+  /** `true` si le fichier a été enregistré via le sélecteur natif ou le lien de téléchargement, `false` si annulé. */
   direct: boolean;
 }
 
@@ -31,35 +31,156 @@ function getSavePicker(): ShowSaveFilePicker | null {
   return typeof picker === 'function' ? picker.bind(window) : null;
 }
 
-function downloadContent(
-  content: string | Uint8Array,
-  fileName: string,
-  mimeType: string,
-): void {
-  const blob = new Blob([content as BlobPart], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.rel = 'noopener';
-  link.style.display = 'none';
-  document.body.appendChild(link);
-  link.click();
-  window.setTimeout(() => {
-    link.remove();
-    URL.revokeObjectURL(url);
-  }, 60_000);
+function safeFileName(name: string, fallback: string): string {
+  const cleaned = name.trim().replace(/[\\/]/g, '_');
+  return cleaned || fallback;
 }
 
-interface SaveDialogOptions {
+function escapeAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+const IS_CHROMIUM = /Chrome|Chromium|Edg|OPR/i.test(navigator.userAgent);
+
+/**
+ * Les navigateurs Chromium limitent les téléchargements à un par onglet
+ * lorsque la permission « Téléchargements automatiques » du site est bloquée
+ * (cas de Brave avec `localhost:5173`). Chaque téléchargement est donc
+ * déclenché depuis une fenêtre auxiliaire éphémère, qui bénéficie de son
+ * propre compteur, puis se referme immédiatement.
+ */
+function triggerDownloadInHelperWindow(blobUrl: string, fileName: string): boolean {
+  let popup: Window | null = null;
+  try {
+    popup = window.open('', '_blank', 'width=320,height=140');
+  } catch {
+    return false;
+  }
+  if (!popup) return false;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Enregistrement…</title></head><body style="font-family:sans-serif"><p>Ouverture de l’enregistrement…</p><a id="dl" download="${escapeAttr(fileName)}" href="${escapeAttr(blobUrl)}">Enregistrer</a><script>document.getElementById('dl').click(); setTimeout(function(){ window.close(); }, 250);<\/script></body></html>`;
+  try {
+    popup.document.open();
+    popup.document.write(html);
+    popup.document.close();
+  } catch {
+    try {
+      popup.close();
+    } catch {
+      // fenêtre déjà fermée
+    }
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Dialogue de nom avec un vrai lien `<a download>` cliqué par l'utilisateur.
+ * Un vrai clic utilisateur est nécessaire : les téléchargements déclenchés
+ * par programme (`link.click()`) sont bloqués après le premier par certains
+ * navigateurs (dont Brave).
+ */
+function openDownloadDialog(options: {
   fileName: string;
   content: string | Uint8Array;
   mimeType: string;
-  /** `true` si le sélecteur natif est disponible mais a échoué : on propose de réessayer. */
-  pickerFailed?: boolean;
+}): Promise<SaveTextResult | null> {
+  return new Promise((resolve) => {
+    const blob = new Blob([options.content as BlobPart], { type: options.mimeType });
+    const blobUrl = URL.createObjectURL(blob);
+    let downloadTriggered = false;
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay save-dialog-overlay';
+    overlay.innerHTML = `
+      <div class="modal-card save-dialog-card" role="dialog" aria-modal="true" aria-labelledby="save-dialog-title">
+        <div class="modal-head">
+          <h3 id="save-dialog-title">Enregistrer le fichier</h3>
+          <button type="button" class="btn icon-btn" data-save-cancel title="Fermer" aria-label="Fermer">×</button>
+        </div>
+        <div class="modal-body">
+          <label class="save-dialog-field">Nom du fichier
+            <input type="text" data-save-name spellcheck="false" autocomplete="off" />
+          </label>
+          <div class="dialog-note">
+            Choisissez le nom puis cliquez sur Enregistrer : le navigateur ouvrira le choix de
+            l’emplacement du fichier.
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-save-cancel>Annuler</button>
+          <a class="btn primary" data-save-confirm href="${blobUrl}" download="${escapeAttr(options.fileName)}">Enregistrer</a>
+        </div>
+      </div>
+    `;
+    const input = overlay.querySelector<HTMLInputElement>('[data-save-name]');
+    const confirmEl = overlay.querySelector<HTMLAnchorElement>('[data-save-confirm]');
+    if (!input || !confirmEl) {
+      URL.revokeObjectURL(blobUrl);
+      resolve(null);
+      return;
+    }
+    input.value = options.fileName;
+    const currentName = () => safeFileName(input.value, options.fileName);
+    const cleanup = (result: SaveTextResult | null) => {
+      window.removeEventListener('keydown', onKeyDown);
+      overlay.remove();
+      if (!downloadTriggered) URL.revokeObjectURL(blobUrl);
+      resolve(result);
+    };
+    input.addEventListener('input', () => {
+      confirmEl.setAttribute('download', currentName());
+    });
+    confirmEl.addEventListener('click', (event) => {
+      const name = currentName();
+      confirmEl.setAttribute('download', name);
+      if (IS_CHROMIUM && triggerDownloadInHelperWindow(blobUrl, name)) {
+        event.preventDefault();
+      }
+      downloadTriggered = true;
+      // Laisse le navigateur démarrer le téléchargement puis libère l'URL
+      // bien après la validation du dialogue d'emplacement.
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10 * 60_000);
+      window.setTimeout(() => {
+        cleanup({ name, direct: true });
+      }, 300);
+    });
+    const cancel = () => cleanup(null);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        cancel();
+      } else if (event.key === 'Enter' && event.target === input) {
+        event.preventDefault();
+        // Un clic programmatique sur le lien perdrait le geste utilisateur :
+        // on déplace le focus sur le lien, que l'utilisateur valide nativement.
+        confirmEl.focus();
+      }
+    };
+    overlay.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-save-cancel]')) cancel();
+    });
+    window.addEventListener('keydown', onKeyDown);
+    document.body.appendChild(overlay);
+    input.focus();
+    const dot = input.value.lastIndexOf('.');
+    if (dot > 0) input.setSelectionRange(0, dot);
+    else input.select();
+  });
 }
 
-function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | null> {
+/**
+ * Dialogue de secours quand le sélecteur natif existe mais a échoué
+ * (perte de geste utilisateur, erreur du navigateur, etc.) : le clic sur
+ * Réessayer relance le sélecteur dans un nouveau geste utilisateur.
+ */
+function openPickerRetryDialog(options: {
+  fileName: string;
+  content: string | Uint8Array;
+}): Promise<SaveTextResult | null> {
   return new Promise((resolve) => {
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay save-dialog-overlay';
@@ -74,28 +195,22 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
             <input type="text" data-save-name spellcheck="false" autocomplete="off" />
           </label>
           <div class="dialog-note" data-save-note>
-            ${
-              options.pickerFailed
-                ? 'Le sélecteur de fichier n’a pas pu s’ouvrir. Cliquez sur Réessayer pour choisir l’emplacement.'
-                : 'Cliquez sur Enregistrer pour télécharger le fichier sous ce nom.'
-            }
+            Le sélecteur de fichier n’a pas pu s’ouvrir. Cliquez sur Réessayer pour choisir l’emplacement.
           </div>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn" data-save-cancel>Annuler</button>
-          <button type="button" class="btn primary" data-save-confirm>${
-            options.pickerFailed ? 'Réessayer…' : 'Enregistrer'
-          }</button>
+          <button type="button" class="btn primary" data-save-confirm>Réessayer…</button>
         </div>
       </div>
     `;
     const input = overlay.querySelector<HTMLInputElement>('[data-save-name]');
+    const note = overlay.querySelector<HTMLElement>('[data-save-note]');
     if (!input) {
       resolve(null);
       return;
     }
     input.value = options.fileName;
-    const note = overlay.querySelector<HTMLElement>('[data-save-note]');
     let busy = false;
     const cleanup = (result: SaveTextResult | null) => {
       window.removeEventListener('keydown', onKeyDown);
@@ -104,34 +219,33 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
     };
     const confirm = () => {
       if (busy) return;
-      const name = input.value.trim() || options.fileName;
       const picker = getSavePicker();
-      if (picker) {
-        busy = true;
-        if (note) note.textContent = 'Choisissez l’emplacement du fichier…';
-        void picker({ suggestedName: name })
-          .then(async (handle) => {
-            const writable = await handle.createWritable();
-            await writable.write(options.content);
-            await writable.close();
-            cleanup({ name: handle.name ?? name, direct: true });
-          })
-          .catch((error: unknown) => {
-            busy = false;
-            if (error instanceof DOMException && error.name === 'AbortError') {
-              if (note) note.textContent = 'Enregistrement annulé. Cliquez sur Réessayer pour choisir l’emplacement.';
-              return;
-            }
-            if (note) {
-              note.textContent = `Le sélecteur n’a pas pu s’ouvrir : ${
-                error instanceof Error ? error.message : String(error)
-              }`;
-            }
-          });
+      if (!picker) {
+        cleanup(null);
         return;
       }
-      downloadContent(options.content, name, options.mimeType);
-      cleanup({ name, direct: false });
+      const name = safeFileName(input.value, options.fileName);
+      busy = true;
+      if (note) note.textContent = 'Choisissez l’emplacement du fichier…';
+      void picker({ suggestedName: name })
+        .then(async (handle) => {
+          const writable = await handle.createWritable();
+          await writable.write(options.content);
+          await writable.close();
+          cleanup({ name: handle.name ?? name, direct: true });
+        })
+        .catch((error: unknown) => {
+          busy = false;
+          if (error instanceof DOMException && error.name === 'AbortError') {
+            if (note) note.textContent = 'Enregistrement annulé. Cliquez sur Réessayer pour choisir l’emplacement.';
+            return;
+          }
+          if (note) {
+            note.textContent = `Le sélecteur n’a pas pu s’ouvrir : ${
+              error instanceof Error ? error.message : String(error)
+            }`;
+          }
+        });
     };
     const cancel = () => cleanup(null);
     const onKeyDown = (event: KeyboardEvent) => {
@@ -188,18 +302,11 @@ export function requestSaveDestination(
 async function saveContent(options: {
   fileName: string;
   content: string | Uint8Array;
-  description: string;
-  accept: Record<string, string[]>;
   mimeType: string;
 }): Promise<SaveTextResult | null> {
-  const dialogOptions: SaveDialogOptions = {
-    fileName: options.fileName,
-    content: options.content,
-    mimeType: options.mimeType,
-  };
   const destinationPromise = requestSaveDestination(options.fileName);
   if (!destinationPromise) {
-    return openSaveDialog(dialogOptions);
+    return openDownloadDialog(options);
   }
   try {
     const destination = await destinationPromise;
@@ -207,10 +314,7 @@ async function saveContent(options: {
     return await destination.write(options.content);
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return null;
-    // Le sélecteur existe mais a échoué : on ne télécharge pas silencieusement
-    // (certains navigateurs bloquent les téléchargements suivants), on laisse
-    // réessayer depuis un nouveau clic utilisateur.
-    return openSaveDialog({ ...dialogOptions, pickerFailed: true });
+    return openPickerRetryDialog(options);
   }
 }
 
@@ -221,7 +325,11 @@ export function saveTextWithPicker(options: {
   accept: Record<string, string[]>;
   mimeType: string;
 }): Promise<SaveTextResult | null> {
-  return saveContent(options);
+  return saveContent({
+    fileName: options.fileName,
+    content: options.content,
+    mimeType: options.mimeType,
+  });
 }
 
 export function saveBytesWithPicker(options: {
@@ -234,8 +342,6 @@ export function saveBytesWithPicker(options: {
   return saveContent({
     fileName: options.fileName,
     content: options.bytes,
-    description: options.description,
-    accept: options.accept,
     mimeType: options.mimeType,
   });
 }
