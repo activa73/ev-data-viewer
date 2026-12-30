@@ -215,6 +215,7 @@ export class SeriesView {
   private readonly playBtn: HTMLButtonElement;
   private readonly audioPanel: HTMLElement;
   private readonly transcribeBtn: HTMLButtonElement;
+  private readonly analyseBtn: HTMLButtonElement;
   private readonly interpretBtn: HTMLButtonElement;
   private readonly exportTranscriptBtn: HTMLButtonElement;
   private readonly exportInterpretationBtn: HTMLButtonElement;
@@ -371,6 +372,7 @@ export class SeriesView {
         <div class="panel-head analysis-head">
           <h3>Analyse</h3>
           <div class="analysis-actions">
+            <button type="button" class="btn small primary" data-action="analyse" disabled title="Lancer la transcription puis l’interprétation">Analyser</button>
             <button type="button" class="btn small" data-action="export-pdf" disabled title="Générer le rapport complet PDF (données, transcript, interprétation, graphique et onde audio)">Rapport PDF</button>
           </div>
         </div>
@@ -379,7 +381,8 @@ export class SeriesView {
             <div class="analysis-section-head">
               <div class="analysis-section-title-group">
                 <span class="analysis-section-title">Transcription</span>
-                <button type="button" class="btn small primary" data-action="transcribe" disabled title="Transcrire le fichier audio localement avec Whisper">Transcrire</button>
+              </div>
+              <div class="analysis-actions">
                 <label class="analysis-model">Qualité
                   <select data-transcribe-model aria-label="Qualité du modèle de transcription">
                     <option value="Xenova/whisper-tiny">Rapide (tiny)</option>
@@ -387,8 +390,7 @@ export class SeriesView {
                     <option value="Xenova/whisper-small">Précis (small)</option>
                   </select>
                 </label>
-              </div>
-              <div class="analysis-actions">
+                <button type="button" class="btn small primary" data-action="transcribe" disabled title="Transcrire le fichier audio localement avec Whisper">Transcrire</button>
                 <button type="button" class="btn small" data-action="export-transcript" disabled title="Exporter le transcript à côté des fichiers CSV et audio">Export Transcription</button>
               </div>
             </div>
@@ -399,9 +401,11 @@ export class SeriesView {
             <div class="analysis-section-head">
               <div class="analysis-section-title-group">
                 <span class="analysis-section-title">Interprétation</span>
-                <button type="button" class="btn small primary" data-action="interpret" disabled title="Interpréter le test à partir des données et du transcript">Interpréter</button>
               </div>
-              <button type="button" class="btn small" data-action="export-interpretation" disabled title="Exporter le rapport d’interprétation">Export Interprétation</button>
+              <div class="analysis-actions">
+                <button type="button" class="btn small primary" data-action="interpret" disabled title="Interpréter le test à partir des données et du transcript">Interpréter</button>
+                <button type="button" class="btn small" data-action="export-interpretation" disabled title="Exporter le rapport d’interprétation">Export Interprétation</button>
+              </div>
             </div>
             <div class="interpretation-wrap hidden" data-interpretation-wrap>
               <textarea class="interpretation-report" data-interpretation rows="4" spellcheck="false" aria-label="Interprétation éditable"></textarea>
@@ -481,6 +485,7 @@ export class SeriesView {
     this.playBtn = query(container, '[data-action="play"]');
     this.audioPanel = query(container, '.audio-panel');
     this.transcribeBtn = query(container, '[data-action="transcribe"]');
+    this.analyseBtn = query(container, '[data-action="analyse"]');
     this.interpretBtn = query(container, '[data-action="interpret"]');
     this.exportTranscriptBtn = query(container, '[data-action="export-transcript"]');
     this.exportInterpretationBtn = query(container, '[data-action="export-interpretation"]');
@@ -666,6 +671,9 @@ export class SeriesView {
           break;
         case 'export-csv':
           void this.exportCsv();
+          break;
+        case 'analyse':
+          void this.runAnalysis();
           break;
         case 'transcribe':
           void this.transcribeAudio();
@@ -936,6 +944,7 @@ export class SeriesView {
     this.series = series;
     this.masterSec = 0;
     this.virtualPlaying = false;
+    this.analyseBtn.disabled = false;
     this.interpretBtn.disabled = false;
     this.exportPdfBtn.disabled = false;
     this.currentTranscript = [];
@@ -1819,6 +1828,24 @@ export class SeriesView {
         return time ? `${time} — ${text}` : text;
       })
       .filter((line) => line.length > 0);
+  }
+
+  private async runAnalysis(): Promise<void> {
+    if (!this.series || this.transcribing) return;
+    const button = this.analyseBtn;
+    const previousLabel = button.textContent ?? 'Analyser';
+    button.disabled = true;
+    button.textContent = 'Analyse…';
+    try {
+      if (this.player.track) {
+        await this.transcribeAudio();
+      }
+      if (this.destroyed) return;
+      this.interpretTest();
+    } finally {
+      button.textContent = previousLabel;
+      button.disabled = !this.series;
+    }
   }
 
   private interpretTest(): void {
