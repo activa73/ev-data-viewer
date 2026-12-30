@@ -33,11 +33,15 @@ export function parseLogCsv(text: string, fileName = 'log.csv'): LogData {
     data: col('data'),
   };
 
+  const formulaColumn = col('formule');
+  const unitColumn = Math.max(col('unite'), col('unité'));
   const warnings: string[] = [];
   let ignoredRows = 0;
   let invalidTimestamps = 0;
   let firstInvalidLine = -1;
   const rows: LogRow[] = [];
+  const embeddedFormulas: Record<string, string> = {};
+  const embeddedUnits: Record<string, string> = {};
 
   const cell = (cells: string[], index: number): string =>
     index >= 0 ? (cells[index] ?? '').trim() : '';
@@ -56,13 +60,14 @@ export function parseLogCsv(text: string, fileName = 'log.csv'): LogData {
     const rawDid = cell(cells, idx.did);
     const rawAddress = cell(cells, idx.ecuAddress);
     const ecuAddress = rawAddress ? normalizeEcu(rawAddress) : '';
+    const did = rawDid === '' ? '' : normalizeDid(rawDid);
     rows.push({
       index: rows.length,
       timestampMs,
       event: cell(cells, idx.event).toLowerCase(),
       ecuAddress,
       ecuName: cell(cells, idx.ecuName),
-      did: rawDid === '' ? '' : normalizeDid(rawDid),
+      did,
       parameterName: cell(cells, idx.parameterName),
       nrc: cell(cells, idx.nrc).toUpperCase(),
       durationMs: Number.isFinite(durationNumber) && durationNumber >= 0 ? durationNumber : null,
@@ -71,6 +76,17 @@ export function parseLogCsv(text: string, fileName = 'log.csv'): LogData {
       data: cell(cells, idx.data).toUpperCase(),
       message: cell(cells, idx.message),
     });
+    if (ecuAddress && did) {
+      const key = `${ecuAddress}-${did}`;
+      if (formulaColumn >= 0) {
+        const formula = cell(cells, formulaColumn);
+        if (formula !== '') embeddedFormulas[key] = formula;
+      }
+      if (unitColumn >= 0) {
+        const unit = cell(cells, unitColumn);
+        if (unit !== '') embeddedUnits[key] = unit;
+      }
+    }
   }
 
   if (rows.length === 0) {
@@ -95,5 +111,7 @@ export function parseLogCsv(text: string, fileName = 'log.csv'): LogData {
     rows,
     warnings,
     ignoredRows,
+    embeddedFormulas,
+    embeddedUnits,
   };
 }

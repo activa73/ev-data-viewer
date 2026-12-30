@@ -3,8 +3,10 @@ import {
   loadColumnWidths,
   saveColumnWidths,
 } from '../lib/columnSizing';
+import { saveTextWithPicker } from '../lib/fileSave';
 import { decimalToHex, formatNumber } from '../lib/format';
 import { evaluateFormula, formatComputedValue } from '../lib/formula';
+import { buildLogExportCsv, logExportFileName } from '../lib/logExport';
 import { parseHexData } from '../lib/parseSeries';
 import { formatClock, formatTimeLocal, formatTimestampLocal } from '../lib/time';
 import type { LogData, LogRow } from '../lib/types';
@@ -157,6 +159,7 @@ export class LogView {
   private readonly selectCol: HTMLTableColElement;
   private readonly deleteSelectedBtn: HTMLButtonElement;
   private readonly cancelSelectionBtn: HTMLButtonElement;
+  private readonly exportFilteredBtn: HTMLButtonElement;
   private readonly dialogEl: HTMLElement;
   private readonly dialogTitleEl: HTMLElement;
   private readonly dialogBodyEl: HTMLElement;
@@ -172,10 +175,12 @@ export class LogView {
       <div class="warnings hidden" data-warnings></div>
       <section class="panel">
         <div class="panel-head table-head">
-          <h3>Capture simple</h3>
+          <h3>Mesures</h3>
           <div class="table-head-right">
             <button type="button" class="btn small hidden" data-log-action="cancel-selection" title="Quitter le mode sélection">Annuler</button>
             <button type="button" class="btn small danger hidden" data-log-action="delete-selected" title="Supprimer les entrées sélectionnées de l’affichage">Supprimer</button>
+            <button type="button" class="btn small" data-log-action="export-filtered" disabled title="Exporter uniquement les entrées affichées après filtres">Export Mesures (filtrées)</button>
+            <button type="button" class="btn small" data-log-action="export-csv" title="Exporter toutes les entrées en CSV">Export Mesures</button>
             <div class="table-count" data-count></div>
           </div>
         </div>
@@ -282,6 +287,7 @@ export class LogView {
     this.selectCol = query(container, '.log-table colgroup col.select-col');
     this.deleteSelectedBtn = query(container, '[data-log-action="delete-selected"]');
     this.cancelSelectionBtn = query(container, '[data-log-action="cancel-selection"]');
+    this.exportFilteredBtn = query(container, '[data-log-action="export-filtered"]');
     this.dialogEl = query(container, '[data-log-delete-dialog]');
     this.dialogTitleEl = query(container, '[data-log-dialog-title]');
     this.dialogBodyEl = query(container, '[data-log-dialog-body]');
@@ -354,6 +360,10 @@ export class LogView {
         this.openDeleteDialog();
       } else if (action.dataset.logAction === 'cancel-selection') {
         this.exitSelectionMode();
+      } else if (action.dataset.logAction === 'export-csv') {
+        void this.exportCsv();
+      } else if (action.dataset.logAction === 'export-filtered') {
+        void this.exportCsvFiltered();
       }
     });
     this.theadEl.addEventListener('change', (event) => {
@@ -491,6 +501,20 @@ export class LogView {
     this.closeFilterPopover();
     for (const key of LOG_FILTER_KEYS) this.columnFilters[key].clear();
     this.loadStoredFormulas();
+    if (data.embeddedFormulas) {
+      for (const [key, value] of Object.entries(data.embeddedFormulas)) {
+        if (value.trim() === '') continue;
+        this.formulas.set(key, value);
+        this.persistFormula(key, value);
+      }
+    }
+    if (data.embeddedUnits) {
+      for (const [key, value] of Object.entries(data.embeddedUnits)) {
+        if (value.trim() === '') continue;
+        this.units.set(key, value);
+        this.persistUnit(key, value);
+      }
+    }
     this.applyColumnWidths();
     this.updateSelectionUi();
     this.buildFilterOptions();
@@ -922,10 +946,74 @@ export class LogView {
       this.selectedIndex = null;
     }
     this.countEl.textContent = `${this.filtered.length} / ${data.rows.length} entrée(s)`;
+    const hasActiveFilters = LOG_FILTER_KEYS.some((key) => this.columnFilters[key].size > 0);
+    this.exportFilteredBtn.disabled = !hasActiveFilters || this.filtered.length === 0;
+    this.exportFilteredBtn.title = hasActiveFilters
+      ? `Exporter les ${this.filtered.length} entrée(s) affichée(s) après filtres`
+      : 'Aucun filtre actif';
     this.renderActiveFilters();
     this.renderTable();
     this.renderDetail();
     this.updateSelectionUi();
+  }
+
+  private async saveCsvExport(
+    content: string,
+    fileName: string,
+    count: number,
+    label: string,
+  ): Promise<void> {
+    try {
+      const result = await saveTextWithPicker({
+        fileName,
+        content,
+        description: 'Export CSV',
+        accept: { 'text/csv': ['.csv'] },
+        mimeType: 'text/csv;charset=utf-8',
+      });
+      if (!result) return;
+      this.callbacks.onToast?.(
+        result.direct
+          ? `${label} enregistré : ${result.name} (${count} entrée(s)).`
+          : `${label} : ${result.name} (${count} entrée(s)) — fichier placé dans les téléchargements.`,
+        'success',
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Échec de l'enregistrement.";
+      this.callbacks.onToast?.(`${label} : ${message}`, 'error');
+    }
+  }
+
+  async exportCsv(): Promise<void> {
+    const data = this.data;
+    if (!data) return;
+    const content = buildLogExportCsv(data.rows, {
+      formulas: this.formulas,
+      units: this.units,
+    });
+    await this.saveCsvExport(
+      content,
+      logExportFileName(data.fileName),
+      data.rows.length,
+      'Export Mesures',
+    );
+  }
+
+  async exportCsvFiltered(): Promise<void> {
+    const data = this.data;
+    if (!data) return;
+    const hasActiveFilters = LOG_FILTER_KEYS.some((key) => this.columnFilters[key].size > 0);
+    if (!hasActiveFilters) return;
+    const content = buildLogExportCsv(this.filtered, {
+      formulas: this.formulas,
+      units: this.units,
+    });
+    await this.saveCsvExport(
+      content,
+      logExportFileName(data.fileName, true),
+      this.filtered.length,
+      'Export Mesures (filtrées)',
+    );
   }
 
   private renderActiveFilters(): void {

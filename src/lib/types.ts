@@ -96,6 +96,10 @@ export interface LogData {
   rows: LogRow[];
   warnings: string[];
   ignoredRows: number;
+  /** Formules lues dans une colonne optionnelle `formule` (par couple ECU-DID). */
+  embeddedFormulas?: Record<string, string>;
+  /** Unités lues dans une colonne optionnelle `unite` (par couple ECU-DID). */
+  embeddedUnits?: Record<string, string>;
 }
 
 export type CsvKind = 'series' | 'log' | 'unknown';
