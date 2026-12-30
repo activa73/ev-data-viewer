@@ -72,13 +72,13 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
             <input type="text" data-save-name spellcheck="false" autocomplete="off" />
           </label>
           <div class="dialog-note">
-            Cliquez sur Enregistrer pour choisir le dossier d’enregistrement. Si votre navigateur
-            ne propose pas ce choix, le fichier sera téléchargé sous ce nom.
+            Cliquez sur Enregistrer… pour choisir le dossier et l’emplacement du fichier. Si votre
+            navigateur ne propose pas ce choix, le fichier sera téléchargé sous ce nom.
           </div>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn" data-save-cancel>Annuler</button>
-          <button type="button" class="btn primary" data-save-confirm>Enregistrer</button>
+          <button type="button" class="btn primary" data-save-confirm>Enregistrer…</button>
         </div>
       </div>
     `;
@@ -157,31 +157,14 @@ async function saveContent(options: {
   accept: Record<string, string[]>;
   mimeType: string;
 }): Promise<SaveTextResult | null> {
-  const dialogOptions: SaveDialogOptions = {
+  return openSaveDialog({
     fileName: options.fileName,
     content: options.content,
     mimeType: options.mimeType,
     description: options.description,
     accept: options.accept,
-    picker: null,
-  };
-  const picker = getSavePicker();
-  if (!picker) return openSaveDialog(dialogOptions);
-  try {
-    const handle = await picker({
-      suggestedName: options.fileName,
-      types: [{ description: options.description, accept: options.accept }],
-    });
-    const writable = await handle.createWritable();
-    await writable.write(options.content);
-    await writable.close();
-    return { name: handle.name ?? options.fileName, direct: true };
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') return null;
-    // Le sélecteur natif a échoué (geste expiré, contexte restreint…) :
-    // on repasse par le dialogue interne qui retentera le sélecteur au clic.
-    return openSaveDialog({ ...dialogOptions, picker });
-  }
+    picker: getSavePicker(),
+  });
 }
 
 /**
