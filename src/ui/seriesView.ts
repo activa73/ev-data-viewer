@@ -209,6 +209,7 @@ export class SeriesView {
   private readonly chipsEl: HTMLElement;
   private readonly playBtn: HTMLButtonElement;
   private readonly transcribeBtn: HTMLButtonElement;
+  private readonly exportTranscriptBtn: HTMLButtonElement;
   private readonly transcribeModelSelect: HTMLSelectElement;
   private readonly transcriptStatusEl: HTMLElement;
   private readonly transcriptEl: HTMLElement;
@@ -358,6 +359,7 @@ export class SeriesView {
               </select>
             </label>
             <button type="button" class="btn small primary" data-action="transcribe" disabled title="Transcrire le fichier audio localement avec Whisper">Transcrire</button>
+            <button type="button" class="btn small" data-action="export-transcript" disabled title="Exporter le transcript à côté des fichiers CSV et audio">Export</button>
           </div>
         </div>
         <div class="analysis-body">
@@ -436,6 +438,7 @@ export class SeriesView {
     this.chipsEl = query(container, '[data-param-chips]');
     this.playBtn = query(container, '[data-action="play"]');
     this.transcribeBtn = query(container, '[data-action="transcribe"]');
+    this.exportTranscriptBtn = query(container, '[data-action="export-transcript"]');
     this.transcribeModelSelect = query(container, '[data-transcribe-model]');
     this.transcriptStatusEl = query(container, '[data-transcript-status]');
     this.transcriptEl = query(container, '[data-transcript]');
@@ -612,6 +615,9 @@ export class SeriesView {
           break;
         case 'transcribe':
           void this.transcribeAudio();
+          break;
+        case 'export-transcript':
+          void this.exportTranscript();
           break;
         default:
           break;
@@ -1585,6 +1591,7 @@ export class SeriesView {
   private resetTranscript(): void {
     this.transcriptEl.replaceChildren();
     this.transcriptEl.classList.add('hidden');
+    this.exportTranscriptBtn.disabled = true;
     this.transcriptStatusEl.classList.remove('error');
     this.transcriptStatusEl.textContent = this.player.track
       ? 'Transcription locale avec Whisper (le modèle est téléchargé une seule fois puis mis en cache).'
@@ -1616,6 +1623,74 @@ export class SeriesView {
     }
     this.transcriptEl.replaceChildren(fragment);
     this.transcriptEl.classList.remove('hidden');
+    this.exportTranscriptBtn.disabled = segments.length === 0;
+  }
+
+  private collectTranscriptLines(): string[] {
+    return [...this.transcriptEl.querySelectorAll<HTMLElement>('.transcript-segment')]
+      .map((row) => {
+        const time = row.querySelector<HTMLElement>('.transcript-time')?.textContent?.trim() ?? '';
+        const text = row.querySelector<HTMLTextAreaElement>('.transcript-text')?.value.trim() ?? '';
+        if (!text) return '';
+        return time ? `${time} — ${text}` : text;
+      })
+      .filter((line) => line.length > 0);
+  }
+
+  private async exportTranscript(): Promise<void> {
+    const series = this.series;
+    if (!series) return;
+    const lines = this.collectTranscriptLines();
+    if (lines.length === 0) {
+      this.callbacks.onToast('Aucun transcript à exporter.', 'error');
+      return;
+    }
+    const fileName = `${series.fileName.replace(/\.csv$/i, '')}_Transcription.txt`;
+    const content = `${lines.join('\n')}\n`;
+    const picker = (
+      window as unknown as {
+        showSaveFilePicker?: (options: {
+          suggestedName: string;
+          types: Array<{ description: string; accept: Record<string, string[]> }>;
+        }) => Promise<{
+          createWritable: () => Promise<{
+            write: (data: string) => Promise<void>;
+            close: () => Promise<void>;
+          }>;
+        }>;
+      }
+    ).showSaveFilePicker;
+    if (typeof picker === 'function') {
+      try {
+        const handle = await picker({
+          suggestedName: fileName,
+          types: [{ description: 'Texte', accept: { 'text/plain': ['.txt'] } }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(content);
+        await writable.close();
+        this.callbacks.onToast(
+          `Transcription exportée : ${fileName} — à conserver avec le CSV et l'audio.`,
+          'success',
+        );
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      }
+    }
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    this.callbacks.onToast(
+      `Transcription exportée : ${fileName} — à conserver avec le CSV et l'audio.`,
+      'success',
+    );
   }
 
   private async transcribeAudio(): Promise<void> {
@@ -1627,6 +1702,7 @@ export class SeriesView {
     this.transcribeBtn.textContent = 'Transcription…';
     this.transcriptEl.replaceChildren();
     this.transcriptEl.classList.add('hidden');
+    this.exportTranscriptBtn.disabled = true;
     this.transcriptStatusEl.classList.remove('error');
     this.transcriptStatusEl.textContent = 'Préparation de l’audio…';
     try {
