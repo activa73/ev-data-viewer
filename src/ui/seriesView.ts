@@ -252,38 +252,9 @@ export class SeriesView {
         <div class="audio-layout">
           <div class="audio-main">
             <div class="waveform-wrap" data-waveform-wrap></div>
-            <div class="sync-row">
-              <div class="sync-head">
-                <div class="sync-head-main">
-                  <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
-                  <div class="sync-title">Synchronisation <span class="muted">audio ↔ CSV</span></div>
-                </div>
-                <div class="time-readouts">
-                  <div class="time-line"><span class="time-label">Audio</span><span class="time-value mono" data-time-audio>—</span></div>
-                </div>
-              </div>
-              <div class="sync-controls">
-                <button type="button" class="btn small" data-nudge="-1000">−1 s</button>
-                <button type="button" class="btn small" data-nudge="-100">−100 ms</button>
-                <button type="button" class="btn small" data-nudge="-10">−10 ms</button>
-                <label class="offset-field">Offset
-                  <input type="text" inputmode="decimal" data-offset-input value="0" aria-label="Offset audio en millisecondes" />
-                  <span>ms</span>
-                </label>
-                <button type="button" class="btn small" data-nudge="10">+10 ms</button>
-                <button type="button" class="btn small" data-nudge="100">+100 ms</button>
-                <button type="button" class="btn small" data-nudge="1000">+1 s</button>
-                <span class="sync-sep"></span>
-                <button type="button" class="btn small primary" data-action="anchor" disabled title="Cale la ligne sélectionnée sur la position audio actuelle">Caler ici</button>
-                <button type="button" class="btn small" data-action="reset-offset" title="Remet l'offset à 0">0</button>
-                <span class="sync-sep"></span>
-                <button type="button" class="btn small" data-action="export-sync" disabled title="Télécharge un fichier .sync.json à conserver avec le CSV et l'audio">Exporter synchro</button>
-              </div>
-              <div class="sync-hint" data-sync-hint></div>
-            </div>
           </div>
           <aside class="param-sidebar audio-sidebar">
-            <div class="param-sidebar-title">Lecture</div>
+            <div class="param-sidebar-title">Paramètres</div>
             <div class="transport-options">
               <label class="field-inline">Vitesse
                 <select data-rate>
@@ -301,6 +272,37 @@ export class SeriesView {
               <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
             </div>
           </aside>
+        </div>
+      </section>
+      <section class="panel sync-panel">
+        <div class="sync-row">
+          <div class="sync-head">
+            <div class="sync-head-main">
+              <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
+              <div class="sync-title">Synchronisation <span class="muted">audio ↔ CSV</span></div>
+            </div>
+            <div class="time-readouts">
+              <div class="time-line"><span class="time-label">Audio</span><span class="time-value mono" data-time-audio>—</span></div>
+            </div>
+          </div>
+          <div class="sync-controls">
+            <button type="button" class="btn small" data-nudge="-1000">−1 s</button>
+            <button type="button" class="btn small" data-nudge="-100">−100 ms</button>
+            <button type="button" class="btn small" data-nudge="-10">−10 ms</button>
+            <label class="offset-field">Offset
+              <input type="text" inputmode="decimal" data-offset-input value="0" aria-label="Offset audio en millisecondes" />
+              <span>ms</span>
+            </label>
+            <button type="button" class="btn small" data-nudge="10">+10 ms</button>
+            <button type="button" class="btn small" data-nudge="100">+100 ms</button>
+            <button type="button" class="btn small" data-nudge="1000">+1 s</button>
+            <span class="sync-sep"></span>
+            <button type="button" class="btn small primary" data-action="anchor" disabled title="Cale la ligne sélectionnée sur la position audio actuelle">Caler ici</button>
+            <button type="button" class="btn small" data-action="reset-offset" title="Remet l'offset à 0">0</button>
+            <span class="sync-sep"></span>
+            <button type="button" class="btn small" data-action="export-sync" disabled title="Télécharge un fichier .sync.json à conserver avec le CSV et l'audio">Exporter synchro</button>
+          </div>
+          <div class="sync-hint" data-sync-hint></div>
         </div>
       </section>
       <section class="panel table-panel">
