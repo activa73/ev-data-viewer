@@ -1,4 +1,5 @@
 import type { AudioPlayer } from '../audio/audioPlayer';
+import { decodeAudioForTranscription, transcribeAudio } from '../audio/transcription';
 import { decodeAudioPeaks } from '../audio/waveformLoader';
 import {
   clamp,
@@ -174,6 +175,10 @@ export class SeriesView {
   private readonly warningsEl: HTMLElement;
   private readonly chipsEl: HTMLElement;
   private readonly playBtn: HTMLButtonElement;
+  private readonly transcribeBtn: HTMLButtonElement;
+  private readonly transcriptStatusEl: HTMLElement;
+  private readonly transcriptEl: HTMLElement;
+  private transcribing = false;
   private readonly timeAudioEl: HTMLElement;
   private readonly rateSelect: HTMLSelectElement;
   private readonly volumeInput: HTMLInputElement;
@@ -305,6 +310,16 @@ export class SeriesView {
           <div class="sync-hint" data-sync-hint></div>
         </div>
       </section>
+      <section class="panel analysis-panel">
+        <div class="panel-head analysis-head">
+          <h3>Analyse</h3>
+          <button type="button" class="btn small primary" data-action="transcribe" disabled title="Transcrire le fichier audio localement avec Whisper">Transcrire</button>
+        </div>
+        <div class="analysis-body">
+          <div class="analysis-status" data-transcript-status>Chargez un fichier audio pour lancer la transcription.</div>
+          <div class="transcript hidden" data-transcript></div>
+        </div>
+      </section>
       <section class="panel table-panel">
         <div class="panel-head table-head">
           <h3>Mesures</h3>
@@ -375,6 +390,9 @@ export class SeriesView {
     this.warningsEl = query(container, '[data-warnings]');
     this.chipsEl = query(container, '[data-param-chips]');
     this.playBtn = query(container, '[data-action="play"]');
+    this.transcribeBtn = query(container, '[data-action="transcribe"]');
+    this.transcriptStatusEl = query(container, '[data-transcript-status]');
+    this.transcriptEl = query(container, '[data-transcript]');
     this.timeAudioEl = query(container, '[data-time-audio]');
     this.rateSelect = query(container, '[data-rate]');
     this.volumeInput = query(container, '[data-volume]');
@@ -505,6 +523,9 @@ export class SeriesView {
           break;
         case 'export-csv':
           this.exportCsv();
+          break;
+        case 'transcribe':
+          void this.transcribeAudio();
           break;
         default:
           break;
@@ -781,12 +802,14 @@ export class SeriesView {
   async setAudio(file: File): Promise<void> {
     if (this.destroyed) return;
     const token = ++this.audioToken;
+    this.resetTranscript();
     this.player.pause();
     this.waveform.setTrack(null);
     try {
       const track = await this.player.load(file);
       if (token !== this.audioToken || this.destroyed) return;
       this.waveform.setTrack(track);
+      this.resetTranscript();
       this.waveform.setStatus("Calcul de l'onde sonore…");
       this.restoreOffsetForPair();
       this.waveform.setOffset(this.offsetSec);
@@ -813,6 +836,7 @@ export class SeriesView {
     } catch (error) {
       if (token !== this.audioToken || this.destroyed) return;
       this.waveform.setTrack(null);
+      this.resetTranscript();
       this.updateAudioHeader();
       this.updateSyncUi();
       this.updateStats();
@@ -827,6 +851,7 @@ export class SeriesView {
     this.audioToken++;
     this.player.pause();
     this.player.unload();
+    this.resetTranscript();
     this.waveform.setTrack(null);
     this.offsetSec = 0;
     this.waveform.setOffset(0);
@@ -1464,6 +1489,58 @@ export class SeriesView {
 
   private updateAudioHeader(): void {
     this.playBtn.disabled = !this.player.track;
+    this.transcribeBtn.disabled = !this.player.track || this.transcribing;
+  }
+
+  private resetTranscript(): void {
+    this.transcriptEl.textContent = '';
+    this.transcriptEl.classList.add('hidden');
+    this.transcriptStatusEl.classList.remove('error');
+    this.transcriptStatusEl.textContent = this.player.track
+      ? 'Transcription locale avec Whisper (le modèle est téléchargé une seule fois puis mis en cache).'
+      : 'Chargez un fichier audio pour lancer la transcription.';
+  }
+
+  private async transcribeAudio(): Promise<void> {
+    const track = this.player.track;
+    if (!track || this.transcribing) return;
+    const token = this.audioToken;
+    this.transcribing = true;
+    this.transcribeBtn.disabled = true;
+    this.transcribeBtn.textContent = 'Transcription…';
+    this.transcriptEl.textContent = '';
+    this.transcriptEl.classList.add('hidden');
+    this.transcriptStatusEl.classList.remove('error');
+    this.transcriptStatusEl.textContent = 'Préparation de l’audio…';
+    try {
+      const audio = await decodeAudioForTranscription(track.file);
+      if (token !== this.audioToken || this.destroyed) return;
+      const text = await transcribeAudio(audio, 'french', (progress) => {
+        if (token !== this.audioToken || this.destroyed) return;
+        this.transcriptStatusEl.textContent = progress.label;
+      });
+      if (token !== this.audioToken || this.destroyed) return;
+      const cleaned = text.replace(/\s+/g, ' ').trim();
+      if (cleaned) {
+        this.transcriptEl.textContent = cleaned;
+        this.transcriptEl.classList.remove('hidden');
+        this.transcriptStatusEl.textContent = 'Transcription terminée.';
+      } else {
+        this.transcriptStatusEl.textContent = 'Aucune parole détectée dans cet audio.';
+      }
+    } catch (error) {
+      if (token !== this.audioToken || this.destroyed) return;
+      const message = error instanceof Error ? error.message : 'Échec de la transcription.';
+      this.transcriptStatusEl.classList.add('error');
+      this.transcriptStatusEl.textContent = `Erreur : ${message}`;
+      this.callbacks.onToast(`Transcription : ${message}`, 'error');
+    } finally {
+      if (token === this.audioToken && !this.destroyed) {
+        this.transcribing = false;
+        this.transcribeBtn.textContent = 'Transcrire';
+        this.transcribeBtn.disabled = !this.player.track;
+      }
+    }
   }
 
   private updateSyncUi(): void {

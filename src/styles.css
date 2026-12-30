@@ -1191,6 +1191,40 @@ select {
   line-height: 1.4;
 }
 
+/* ---------- Analyse / transcription ---------- */
+
+.analysis-head {
+  padding: 8px 14px;
+}
+
+.analysis-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+}
+
+.analysis-status {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.analysis-status.error {
+  color: var(--danger, #e5534b);
+}
+
+.transcript {
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--bg-panel-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Table ---------- */
 
 .table-head {
