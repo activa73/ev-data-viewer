@@ -4,6 +4,13 @@ import { formatFileSize, formatOffsetMs } from '../lib/format';
 import { parseCsvOffThread } from '../lib/parseClient';
 import { parseSyncSidecar, type SyncSidecar } from '../lib/sync';
 import type { LogData, SeriesData } from '../lib/types';
+import {
+  ECUS_FILE_ACCEPT,
+  loadVehicleSettings,
+  sanitizeEcuContent,
+  saveVehicleSettings,
+  type VehicleSettings,
+} from '../lib/vehicleSettings';
 import { ICONS, escapeHtml, query } from './dom';
 import { LogView } from './logView';
 import { SeriesView } from './seriesView';
@@ -60,6 +67,15 @@ export class App {
   private readonly themeBtn: HTMLButtonElement;
   private readonly fileInput: HTMLInputElement;
   private readonly defaultAccept: string;
+  private readonly settingsOverlay: HTMLElement;
+  private readonly settingsInputs: Record<string, HTMLInputElement>;
+  private readonly ecuFileInput: HTMLInputElement;
+  private readonly ecuFileLink: HTMLButtonElement;
+  private readonly ecuFileViewerSection: HTMLElement;
+  private readonly ecuFileViewerTitle: HTMLElement;
+  private readonly ecuFileViewer: HTMLElement;
+  private readonly changeEcuFileBtn: HTMLButtonElement;
+  private settings: VehicleSettings = loadVehicleSettings();
 
   private series: SeriesData | null = null;
   private log: LogData | null = null;
@@ -88,6 +104,7 @@ export class App {
         </div>
         <div class="header-actions">
           <button type="button" class="btn" data-action="demo" title="Charger les fichiers d'exemple inclus">Exemple</button>
+          <button type="button" class="btn" data-action="settings" title="Paramètres du véhicule et des calculateurs">Paramètres</button>
           <button type="button" class="btn primary" data-action="import">${ICONS.upload}<span>Importer</span></button>
           <button type="button" class="btn icon-only" data-action="theme" title="Changer de thème"></button>
         </div>
@@ -137,6 +154,61 @@ export class App {
       <div class="drop-overlay hidden" data-drop-overlay><div class="drop-card">Déposez vos fichiers CSV, audio, synchro (.sync.json) et transcript (.txt)<small>Si le dépôt échoue (Brave Flatpak), utilisez le bouton Importer</small></div></div>
       <div class="toasts" data-toasts></div>
       <div class="busy-overlay hidden" data-busy><div class="busy-card"><div class="spinner"></div><span data-busy-text>Analyse des fichiers…</span></div></div>
+      <div class="settings-overlay hidden" data-settings-overlay>
+        <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+          <div class="panel-head settings-head">
+            <h3 id="settings-title">Paramètres</h3>
+            <button type="button" class="btn small icon-btn" data-action="close-settings" title="Fermer" aria-label="Fermer">${ICONS.close}</button>
+          </div>
+          <div class="settings-body" data-settings-body>
+            <section class="settings-section" data-settings-main>
+              <h4>Paramètres véhicule</h4>
+              <div class="settings-group-title">Voiture</div>
+              <div class="settings-grid">
+                <label class="settings-field">Année
+                  <input type="text" data-setting="year" placeholder="2025" autocomplete="off" />
+                </label>
+                <label class="settings-field">Modèle
+                  <input type="text" data-setting="model" placeholder="Renault 5 E-Tech" autocomplete="off" />
+                </label>
+                <label class="settings-field">Finition
+                  <input type="text" data-setting="trim" placeholder="Techno" autocomplete="off" />
+                </label>
+                <label class="settings-field">Batterie
+                  <input type="text" data-setting="battery" placeholder="52 kWh" autocomplete="off" />
+                </label>
+                <label class="settings-field">Pays
+                  <input type="text" data-setting="country" placeholder="France" autocomplete="off" />
+                </label>
+              </div>
+              <div class="settings-field settings-field-wide">
+                <span class="settings-label">Calculateur (ECU)</span>
+                <div class="ecu-file-row">
+                  <input type="file" hidden accept="${ECUS_FILE_ACCEPT}" data-ecu-file-input />
+                  <button type="button" class="link-btn" data-action="pick-ecu-file">Ouvrir un fichier .txt…</button>
+                  <button type="button" class="link-btn hidden" data-action="view-ecu-file"></button>
+                  <button type="button" class="btn small hidden" data-action="change-ecu-file">Changer</button>
+                </div>
+                <span class="settings-hint">Extrait des calculateurs généré par OBD Scanner.</span>
+              </div>
+              <label class="settings-field">Nom du dongle OBD2
+                <input type="text" data-setting="dongle" placeholder="Vgate vLinker MC" autocomplete="off" />
+              </label>
+              <div class="settings-actions">
+                <span class="settings-saved" data-settings-saved>Enregistré localement</span>
+                <button type="button" class="btn small primary" data-action="close-settings">Fermer</button>
+              </div>
+            </section>
+            <section class="settings-section hidden" data-ecu-viewer-section>
+              <div class="ecu-viewer-head">
+                <h4 data-ecu-viewer-title>Calculateurs</h4>
+                <button type="button" class="btn small" data-action="close-ecu-viewer">Retour</button>
+              </div>
+              <pre class="ecu-viewer" data-ecu-viewer></pre>
+            </section>
+          </div>
+        </div>
+      </div>
     `;
 
     this.seriesMount = query(root, '[data-view="series"]');
@@ -152,6 +224,20 @@ export class App {
     this.themeBtn = query(root, '[data-action="theme"]');
     this.fileInput = query(root, '[data-file-input]');
     this.defaultAccept = this.fileInput.accept;
+    this.settingsOverlay = query(root, '[data-settings-overlay]');
+    this.settingsInputs = Object.fromEntries(
+      [...root.querySelectorAll<HTMLInputElement>('[data-setting]')].map((input) => [
+        input.dataset.setting ?? '',
+        input,
+      ]),
+    );
+    this.ecuFileInput = query(root, '[data-ecu-file-input]');
+    this.ecuFileLink = query(root, '[data-action="view-ecu-file"]');
+    this.ecuFileViewerSection = query(root, '[data-ecu-viewer-section]');
+    this.ecuFileViewerTitle = query(root, '[data-ecu-viewer-title]');
+    this.ecuFileViewer = query(root, '[data-ecu-viewer]');
+    this.changeEcuFileBtn = query(root, '[data-action="change-ecu-file"]');
+    this.populateSettingsForm();
 
     this.bindEvents();
     this.updateThemeButton();
@@ -174,9 +260,47 @@ export class App {
         case 'theme':
           this.toggleTheme();
           break;
+        case 'settings':
+          this.openSettings();
+          break;
+        case 'close-settings':
+          this.closeSettings();
+          break;
+        case 'pick-ecu-file':
+        case 'change-ecu-file':
+          this.ecuFileInput.click();
+          break;
+        case 'view-ecu-file':
+          this.openEcuViewer();
+          break;
+        case 'close-ecu-viewer':
+          this.closeEcuViewer();
+          break;
         default:
           break;
       }
+    });
+
+    this.settingsOverlay.addEventListener('click', (event) => {
+      if (event.target === this.settingsOverlay) this.closeSettings();
+    });
+    this.settingsOverlay.addEventListener('input', (event) => {
+      const input = event.target as HTMLInputElement;
+      const key = input.dataset.setting as keyof VehicleSettings | undefined;
+      if (!key || typeof input.value !== 'string') return;
+      this.settings = { ...this.settings, [key]: input.value };
+      saveVehicleSettings(this.settings);
+    });
+    this.ecuFileInput.addEventListener('change', () => {
+      const file = this.ecuFileInput.files?.[0];
+      this.ecuFileInput.value = '';
+      if (!file) return;
+      void this.loadEcuFile(file);
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || this.settingsOverlay.classList.contains('hidden')) return;
+      if (!this.ecuFileViewerSection.classList.contains('hidden')) this.closeEcuViewer();
+      else this.closeSettings();
     });
 
     this.fileBar.addEventListener('click', (event) => {
@@ -235,6 +359,71 @@ export class App {
       this.dropOverlay.classList.add('hidden');
       if (files.length > 0) void this.handleFiles(files);
     });
+  }
+
+  private populateSettingsForm(): void {
+    for (const [key, input] of Object.entries(this.settingsInputs)) {
+      input.value = this.settings[key as keyof VehicleSettings] ?? '';
+    }
+    this.updateEcuFileUi();
+  }
+
+  private updateEcuFileUi(): void {
+    const hasFile = Boolean(this.settings.ecuFileName && this.settings.ecuFileContent);
+    const pickBtn = this.root.querySelector<HTMLButtonElement>('[data-action="pick-ecu-file"]');
+    pickBtn?.classList.toggle('hidden', hasFile);
+    this.ecuFileLink.classList.toggle('hidden', !hasFile);
+    this.changeEcuFileBtn.classList.toggle('hidden', !hasFile);
+    this.ecuFileLink.textContent = hasFile ? this.settings.ecuFileName : '';
+    if (!hasFile) this.closeEcuViewer();
+  }
+
+  private openSettings(): void {
+    this.populateSettingsForm();
+    this.closeEcuViewer();
+    this.settingsOverlay.classList.remove('hidden');
+    const firstInput = Object.values(this.settingsInputs)[0];
+    firstInput?.focus();
+  }
+
+  private closeSettings(): void {
+    this.closeEcuViewer();
+    this.settingsOverlay.classList.add('hidden');
+  }
+
+  private async loadEcuFile(file: File): Promise<void> {
+    try {
+      const content = sanitizeEcuContent(await file.text());
+      if (!content.trim()) throw new Error('fichier vide.');
+      this.settings = { ...this.settings, ecuFileName: file.name, ecuFileContent: content };
+      saveVehicleSettings(this.settings);
+      this.updateEcuFileUi();
+      this.toast(`Calculateurs chargés : ${file.name}`, 'success');
+    } catch (error) {
+      this.toast(
+        `${file.name} : ${error instanceof Error ? error.message : 'lecture impossible.'}`,
+        'error',
+        6500,
+      );
+    }
+  }
+
+  private openEcuViewer(): void {
+    if (!this.settings.ecuFileContent) {
+      this.toast('Aucun fichier de calculateurs chargé.', 'info');
+      return;
+    }
+    this.ecuFileViewerTitle.textContent = this.settings.ecuFileName || 'Calculateurs';
+    this.ecuFileViewer.textContent = this.settings.ecuFileContent;
+    const main = this.root.querySelector<HTMLElement>('[data-settings-main]');
+    main?.classList.add('hidden');
+    this.ecuFileViewerSection.classList.remove('hidden');
+  }
+
+  private closeEcuViewer(): void {
+    this.ecuFileViewerSection.classList.add('hidden');
+    const main = this.root.querySelector<HTMLElement>('[data-settings-main]');
+    main?.classList.remove('hidden');
   }
 
   private getTheme(): 'dark' | 'light' {
