@@ -52,6 +52,9 @@ interface SaveDialogOptions {
   fileName: string;
   content: string | Uint8Array;
   mimeType: string;
+  description: string;
+  accept: Record<string, string[]>;
+  picker: ShowSaveFilePicker | null;
 }
 
 function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | null> {
@@ -69,8 +72,8 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
             <input type="text" data-save-name spellcheck="false" autocomplete="off" />
           </label>
           <div class="dialog-note">
-            Votre navigateur ne permet pas de choisir le dossier directement : le fichier sera
-            téléchargé avec ce nom. Vérifiez le dossier de téléchargements de votre navigateur.
+            Cliquez sur Enregistrer pour choisir le dossier d’enregistrement. Si votre navigateur
+            ne propose pas ce choix, le fichier sera téléchargé sous ce nom.
           </div>
         </div>
         <div class="modal-actions">
@@ -85,13 +88,38 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
       return;
     }
     input.value = options.fileName;
+    let busy = false;
     const cleanup = (result: SaveTextResult | null) => {
       window.removeEventListener('keydown', onKeyDown);
       overlay.remove();
       resolve(result);
     };
     const confirm = () => {
+      if (busy) return;
       const name = input.value.trim() || options.fileName;
+      const picker = options.picker ?? getSavePicker();
+      if (picker) {
+        busy = true;
+        void picker({
+          suggestedName: name,
+          types: [{ description: options.description, accept: options.accept }],
+        })
+          .then(async (handle) => {
+            const writable = await handle.createWritable();
+            await writable.write(options.content);
+            await writable.close();
+            cleanup({ name: handle.name ?? name, direct: true });
+          })
+          .catch((error: unknown) => {
+            if (error instanceof DOMException && error.name === 'AbortError') {
+              busy = false;
+              return;
+            }
+            downloadContent(options.content, name, options.mimeType);
+            cleanup({ name, direct: false });
+          });
+        return;
+      }
       downloadContent(options.content, name, options.mimeType);
       cleanup({ name, direct: false });
     };
@@ -129,14 +157,16 @@ async function saveContent(options: {
   accept: Record<string, string[]>;
   mimeType: string;
 }): Promise<SaveTextResult | null> {
+  const dialogOptions: SaveDialogOptions = {
+    fileName: options.fileName,
+    content: options.content,
+    mimeType: options.mimeType,
+    description: options.description,
+    accept: options.accept,
+    picker: null,
+  };
   const picker = getSavePicker();
-  if (!picker) {
-    return openSaveDialog({
-      fileName: options.fileName,
-      content: options.content,
-      mimeType: options.mimeType,
-    });
-  }
+  if (!picker) return openSaveDialog(dialogOptions);
   try {
     const handle = await picker({
       suggestedName: options.fileName,
@@ -148,7 +178,9 @@ async function saveContent(options: {
     return { name: handle.name ?? options.fileName, direct: true };
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return null;
-    throw error instanceof Error ? error : new Error(String(error));
+    // Le sélecteur natif a échoué (geste expiré, contexte restreint…) :
+    // on repasse par le dialogue interne qui retentera le sélecteur au clic.
+    return openSaveDialog({ ...dialogOptions, picker });
   }
 }
 
