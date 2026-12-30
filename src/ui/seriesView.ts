@@ -1293,7 +1293,7 @@ export class SeriesView {
       this.callbacks.onToast(
         result.direct
           ? `${label} enregistré : ${result.name} (${count} mesure(s)).`
-          : `${label} : ${result.name} (${count} mesure(s)) — fichier placé dans les téléchargements.`,
+          : `${label} : ${result.name} (${count} mesure(s)).`,
         'success',
       );
     } catch (error) {
@@ -1362,7 +1362,7 @@ export class SeriesView {
       this.callbacks.onToast(
         result.direct
           ? `Synchronisation enregistrée : ${result.name}`
-          : `Synchronisation exportée : ${result.name} — fichier placé dans les téléchargements.`,
+          : `Synchronisation exportée : ${result.name}.`,
         'success',
       );
     } catch (error) {
@@ -2202,7 +2202,7 @@ export class SeriesView {
       this.callbacks.onToast(
         result.direct
           ? `Rapport PDF enregistré : ${result.name}`
-          : `Rapport PDF : ${result.name} — fichier placé dans les téléchargements.`,
+          : `Rapport PDF : ${result.name}.`,
         'success',
       );
     } catch (error) {
@@ -2233,7 +2233,7 @@ export class SeriesView {
       this.callbacks.onToast(
         result.direct
           ? `Interprétation enregistrée : ${result.name}`
-          : `Interprétation exportée : ${result.name} — fichier placé dans les téléchargements.`,
+          : `Interprétation exportée : ${result.name}.`,
         'success',
       );
     } catch (error) {
@@ -2265,7 +2265,7 @@ export class SeriesView {
       this.callbacks.onToast(
         result.direct
           ? `Transcription enregistrée : ${result.name}`
-          : `Transcription exportée : ${result.name} — fichier placé dans les téléchargements.`,
+          : `Transcription exportée : ${result.name}.`,
         'success',
       );
     } catch (error) {

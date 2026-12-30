@@ -971,7 +971,7 @@ export class LogView {
       this.callbacks.onToast?.(
         result.direct
           ? `${label} enregistré : ${result.name} (${count} entrée(s)).`
-          : `${label} : ${result.name} (${count} entrée(s)) — fichier placé dans les téléchargements.`,
+          : `${label} : ${result.name} (${count} entrée(s)).`,
         'success',
       );
     } catch (error) {

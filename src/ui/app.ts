@@ -583,7 +583,7 @@ export class App {
       this.toast(
         result.direct
           ? `Bibliothèque enregistrée : ${result.name} (${count} entrée(s)).`
-          : `Bibliothèque exportée : ${result.name} (${count} entrée(s)) — fichier placé dans les téléchargements.`,
+          : `Bibliothèque exportée : ${result.name} (${count} entrée(s)).`,
         'success',
       );
     } catch (error) {
