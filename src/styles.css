@@ -1258,23 +1258,38 @@ select {
 
 .analysis-section-head {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px 10px;
 }
 
+.analysis-section-head > .analysis-actions {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
 .analysis-section-title-group {
   display: flex;
-  flex-wrap: wrap;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
+.analysis-section-head .btn {
+  flex: 0 0 auto;
+}
+
 .analysis-section-title {
   font-size: 12px;
   font-weight: 650;
+  white-space: nowrap;
+}
+
+.analysis-model {
+  min-width: 0;
 }
 
 .analysis-status {
