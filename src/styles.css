@@ -489,6 +489,52 @@ select {
   margin-bottom: 12px;
 }
 
+.dataset-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.dataset-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--bg-panel);
+}
+
+.dataset-title {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dataset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+.dataset-grid .stat-card {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.stat-value.stat-text {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
 .stat-card {
   display: flex;
   flex-direction: column;
@@ -2009,5 +2055,15 @@ select {
 
   .stats-row {
     grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  }
+
+  .dataset-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 460px) {
+  .dataset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

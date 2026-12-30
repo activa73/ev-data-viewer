@@ -342,7 +342,7 @@ export class App {
             throw new Error('Format CSV non reconnu (en-tête inattendu).');
           }
           const parsed = await parseCsvOffThread(kind, text, file.name);
-          if (parsed.kind === 'series') pendingSeries = parsed;
+          if (parsed.kind === 'series') pendingSeries = { ...parsed, fileSize: file.size };
           else pendingLog = parsed;
           added++;
         } catch (error) {

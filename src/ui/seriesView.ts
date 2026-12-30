@@ -31,7 +31,7 @@ import {
 } from '../lib/sync';
 import { removeSeriesRow } from '../lib/seriesEdit';
 import { buildSeriesExportCsv, seriesExportFileName } from '../lib/seriesExport';
-import { formatClock, formatTimestampLocal, formatTimeLocal } from '../lib/time';
+import { formatClock, formatTimestampLocal } from '../lib/time';
 import type { ParameterSeries, SeriesData, SeriesRow } from '../lib/types';
 import { TimeSeriesChart } from './chart';
 import { ICONS, escapeHtml, query } from './dom';
@@ -166,13 +166,15 @@ export class SeriesView {
   private readonly statDuration: HTMLElement;
   private readonly statRate: HTMLElement;
   private readonly statAudio: HTMLElement;
-  private readonly statOffset: HTMLElement;
+  private readonly statFileName: HTMLElement;
+  private readonly statFileSize: HTMLElement;
+  private readonly statAudioName: HTMLElement;
+  private readonly statAudioSize: HTMLElement;
   private readonly warningsEl: HTMLElement;
   private readonly chipsEl: HTMLElement;
   private readonly audioSizeEl: HTMLElement;
   private readonly changeAudioBtn: HTMLButtonElement;
   private readonly playBtn: HTMLButtonElement;
-  private readonly timeCsvEl: HTMLElement;
   private readonly timeAudioEl: HTMLElement;
   private readonly rateSelect: HTMLSelectElement;
   private readonly volumeInput: HTMLInputElement;
@@ -206,13 +208,26 @@ export class SeriesView {
     this.player = player;
     this.callbacks = callbacks;
     container.innerHTML = `
-      <div class="stats-row">
-        <div class="stat-card"><span class="stat-label">Mesures</span><span class="stat-value" data-stat="rows">—</span><span class="stat-sub" data-stat="rows-sub">—</span></div>
-        <div class="stat-card"><span class="stat-label">Durée CSV</span><span class="stat-value" data-stat="duration">—</span><span class="stat-sub" data-stat="times">—</span></div>
-        <div class="stat-card"><span class="stat-label">Paramètres</span><span class="stat-value" data-stat="params">—</span><span class="stat-sub" data-stat="ecus">—</span></div>
-        <div class="stat-card"><span class="stat-label">Cadence globale</span><span class="stat-value" data-stat="rate">—</span><span class="stat-sub">mesures / s</span></div>
-        <div class="stat-card"><span class="stat-label">Audio</span><span class="stat-value" data-stat="audio">—</span><span class="stat-sub" data-stat="audio-sub">—</span></div>
-        <div class="stat-card"><span class="stat-label">Écart CSV ↔ audio</span><span class="stat-value" data-stat="offset">—</span><span class="stat-sub">offset appliqué</span></div>
+      <div class="dataset-row">
+        <div class="dataset-block">
+          <div class="dataset-title">Data</div>
+          <div class="dataset-grid">
+            <div class="stat-card"><span class="stat-label">Fichier</span><span class="stat-value stat-text" data-stat="file-name" title="">—</span></div>
+            <div class="stat-card"><span class="stat-label">Taille</span><span class="stat-value" data-stat="file-size">—</span></div>
+            <div class="stat-card"><span class="stat-label">Mesures</span><span class="stat-value" data-stat="rows">—</span></div>
+            <div class="stat-card"><span class="stat-label">Paramètres</span><span class="stat-value" data-stat="params">—</span></div>
+            <div class="stat-card"><span class="stat-label">Cadence globale</span><span class="stat-value" data-stat="rate">—</span></div>
+            <div class="stat-card"><span class="stat-label">Durée</span><span class="stat-value" data-stat="duration">—</span></div>
+          </div>
+        </div>
+        <div class="dataset-block">
+          <div class="dataset-title">Audio</div>
+          <div class="dataset-grid dataset-grid-audio">
+            <div class="stat-card"><span class="stat-label">Fichier</span><span class="stat-value stat-text" data-stat="audio-name" title="">—</span></div>
+            <div class="stat-card"><span class="stat-label">Taille</span><span class="stat-value" data-stat="audio-size">—</span></div>
+            <div class="stat-card"><span class="stat-label">Durée</span><span class="stat-value" data-stat="audio">—</span></div>
+          </div>
+        </div>
       </div>
       <div class="warnings hidden" data-warnings></div>
       <section class="panel chart-panel">
@@ -258,7 +273,6 @@ export class SeriesView {
                   <div class="sync-title">Synchronisation <span class="muted">audio ↔ CSV</span></div>
                 </div>
                 <div class="time-readouts">
-                  <div class="time-line"><span class="time-label">CSV</span><span class="time-value mono" data-time-csv>00:00.000 / 00:00.000</span></div>
                   <div class="time-line"><span class="time-label">Audio</span><span class="time-value mono" data-time-audio>—</span></div>
                 </div>
               </div>
@@ -366,13 +380,15 @@ export class SeriesView {
     this.statDuration = query(container, '[data-stat="duration"]');
     this.statRate = query(container, '[data-stat="rate"]');
     this.statAudio = query(container, '[data-stat="audio"]');
-    this.statOffset = query(container, '[data-stat="offset"]');
+    this.statFileName = query(container, '[data-stat="file-name"]');
+    this.statFileSize = query(container, '[data-stat="file-size"]');
+    this.statAudioName = query(container, '[data-stat="audio-name"]');
+    this.statAudioSize = query(container, '[data-stat="audio-size"]');
     this.warningsEl = query(container, '[data-warnings]');
     this.chipsEl = query(container, '[data-param-chips]');
     this.audioSizeEl = query(container, '[data-audio-size]');
     this.changeAudioBtn = query(container, '[data-action="change-audio"]');
     this.playBtn = query(container, '[data-action="play"]');
-    this.timeCsvEl = query(container, '[data-time-csv]');
     this.timeAudioEl = query(container, '[data-time-audio]');
     this.rateSelect = query(container, '[data-rate]');
     this.volumeInput = query(container, '[data-volume]');
@@ -1420,24 +1436,21 @@ export class SeriesView {
   private updateStats(): void {
     const series = this.series;
     if (!series) return;
-    const rowsSub = query<HTMLElement>(this.container, '[data-stat="rows-sub"]');
-    const timesSub = query<HTMLElement>(this.container, '[data-stat="times"]');
-    const ecusSub = query<HTMLElement>(this.container, '[data-stat="ecus"]');
-    const audioSub = query<HTMLElement>(this.container, '[data-stat="audio-sub"]');
     const durationSec = series.durationMs / 1000;
+    this.statFileName.textContent = series.fileName;
+    this.statFileName.title = series.fileName;
+    this.statFileSize.textContent =
+      series.fileSize != null ? formatFileSize(series.fileSize) : '—';
     this.statRows.textContent = String(series.rows.length);
-    rowsSub.textContent = series.ignoredRows > 0 ? `${series.ignoredRows} ignorée(s)` : 'lignes valides';
-    this.statDuration.textContent = formatClock(durationSec);
-    timesSub.textContent = `${formatTimeLocal(series.startMs)} → ${formatTimeLocal(series.endMs)}`;
     this.statParams.textContent = String(series.parameters.length);
-    const ecus = new Set(series.rows.map((row) => row.ecu)).size;
-    ecusSub.textContent = `${ecus} ECU`;
     const rate = durationSec > 0 ? series.rows.length / durationSec : 0;
     this.statRate.textContent = `${rate.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} /s`;
+    this.statDuration.textContent = formatClock(durationSec);
     const track = this.player.track;
+    this.statAudioName.textContent = track ? track.name : 'Aucun audio';
+    this.statAudioName.title = track ? track.name : '';
+    this.statAudioSize.textContent = track ? formatFileSize(track.size) : '—';
     this.statAudio.textContent = track ? formatClock(track.duration) : '—';
-    audioSub.textContent = track ? track.name : 'Aucun audio';
-    this.statOffset.textContent = track ? formatOffsetMs(this.offsetSec) : '—';
   }
 
   private renderWarnings(warnings: string[]): void {
@@ -1490,20 +1503,14 @@ export class SeriesView {
   }
 
   private updateTimeLabels(): void {
-    const series = this.series;
-    if (!series) return;
-    const csvDuration = series.durationMs / 1000;
     const track = this.player.track;
     if (track) {
       const audioSec = this.player.currentTime;
-      const rel = audioSec - this.offsetSec;
-      this.setText(this.timeCsvEl, `${formatRelative(rel)} / ${formatClock(csvDuration)}`);
       this.setText(
         this.timeAudioEl,
         `${formatClock(audioSec)} / ${formatClock(this.player.duration || track.duration)}`,
       );
     } else {
-      this.setText(this.timeCsvEl, `T+00:00.000 / ${formatClock(csvDuration)}`);
       this.setText(this.timeAudioEl, 'Aucun audio');
     }
   }

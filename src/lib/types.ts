@@ -57,6 +57,8 @@ export interface ParameterSeries {
 export interface SeriesData {
   kind: 'series';
   fileName: string;
+  /** Taille du fichier CSV en octets, quand connue. */
+  fileSize?: number;
   rows: SeriesRow[];
   parameters: ParameterSeries[];
   startMs: number;
