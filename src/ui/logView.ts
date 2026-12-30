@@ -7,7 +7,7 @@ import { decimalToHex, formatNumber } from '../lib/format';
 import { parseHexData } from '../lib/parseSeries';
 import { formatClock, formatTimeLocal, formatTimestampLocal } from '../lib/time';
 import type { LogData, LogRow } from '../lib/types';
-import { escapeHtml, query } from './dom';
+import { ICONS, escapeHtml, query } from './dom';
 
 function formatRelative(relSec: number): string {
   return relSec < 0 ? `-${formatClock(-relSec)}` : formatClock(relSec);
@@ -17,6 +17,11 @@ const LOG_COLUMNS_KEY = 'ev-data-viewer.log-column-widths';
 const LOG_COLUMN_DEFAULTS = [
   78, 162, 120, 48, 96, 56, 140, 110, 96, 52, 64, 140, 140, 220,
 ];
+const LOG_SELECT_COLUMN_WIDTH = 34;
+
+export interface LogViewCallbacks {
+  onToast?: (message: string, kind?: 'info' | 'success' | 'error') => void;
+}
 
 function dataDisplay(rawData: string): { hex: string; decimal: string } {
   const { decimal } = parseHexData(rawData);
@@ -55,9 +60,15 @@ function eventTone(event: string): string {
 
 export class LogView {
   private readonly container: HTMLElement;
+  private readonly callbacks: LogViewCallbacks;
   private data: LogData | null = null;
   private filtered: LogRow[] = [];
   private selectedIndex: number | null = null;
+  private selectionMode = false;
+  private selectedForDelete = new Set<number>();
+  private lastRowClickIndex: number | null = null;
+  private lastRowClickTime = 0;
+  private pendingDeleteIndexes: number[] | null = null;
 
   private readonly statsEl: HTMLElement;
   private readonly warningsEl: HTMLElement;
@@ -68,12 +79,22 @@ export class LogView {
   private readonly tbody: HTMLElement;
   private readonly detailEl: HTMLElement;
   private readonly tableEl: HTMLTableElement;
+  private readonly theadEl: HTMLElement;
   private readonly headerCells: HTMLTableCellElement[];
   private readonly colElements: HTMLTableColElement[];
+  private readonly selectCol: HTMLTableColElement;
+  private readonly deleteSelectedBtn: HTMLButtonElement;
+  private readonly cancelSelectionBtn: HTMLButtonElement;
+  private readonly dialogEl: HTMLElement;
+  private readonly dialogTitleEl: HTMLElement;
+  private readonly dialogBodyEl: HTMLElement;
+  private readonly dialogConfirmBtn: HTMLButtonElement;
+  private readonly dialogCancelBtn: HTMLButtonElement;
   private logColumnWidths: number[] = [...LOG_COLUMN_DEFAULTS];
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, callbacks: LogViewCallbacks = {}) {
     this.container = container;
+    this.callbacks = callbacks;
     container.innerHTML = `
       <div class="stats-row" data-log-stats></div>
       <div class="warnings hidden" data-warnings></div>
@@ -90,15 +111,21 @@ export class LogView {
               <input type="search" data-filter-search placeholder="DID, trame, message, NRC…" />
             </label>
           </div>
-          <div class="table-count" data-count></div>
+          <div class="table-head-right">
+            <button type="button" class="btn small hidden" data-log-action="cancel-selection" title="Quitter le mode sélection">Annuler</button>
+            <button type="button" class="btn small danger hidden" data-log-action="delete-selected" title="Supprimer les entrées sélectionnées de l’affichage">Supprimer</button>
+            <div class="table-count" data-count></div>
+          </div>
         </div>
         <div class="log-table-wrap">
           <table class="log-table">
             <colgroup>
+              <col class="select-col" />
               ${LOG_COLUMN_DEFAULTS.map(() => '<col />').join('')}
             </colgroup>
             <thead>
               <tr>
+                <th class="select-cell"><input type="checkbox" class="select-all-input" title="Tout sélectionner" aria-label="Tout sélectionner les entrées affichées" /></th>
                 <th>Temps relatif</th>
                 <th>Horodatage</th>
                 <th>Événement</th>
@@ -120,6 +147,19 @@ export class LogView {
         </div>
       </section>
       <section class="panel log-detail hidden" data-detail></section>
+      <div class="modal-overlay hidden" data-log-delete-dialog>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="log-delete-dialog-title">
+          <div class="modal-head">
+            <h3 id="log-delete-dialog-title" data-log-dialog-title>Supprimer les lignes</h3>
+            <button type="button" class="btn icon-btn" data-log-dialog-close title="Fermer" aria-label="Fermer">${ICONS.close}</button>
+          </div>
+          <div class="modal-body" data-log-dialog-body></div>
+          <div class="modal-actions">
+            <button type="button" class="btn" data-log-dialog-cancel>Annuler</button>
+            <button type="button" class="btn danger" data-log-dialog-confirm>Supprimer</button>
+          </div>
+        </div>
+      </div>
     `;
 
     this.statsEl = query(container, '[data-log-stats]');
@@ -131,23 +171,105 @@ export class LogView {
     this.tbody = query(container, '[data-log-body]');
     this.detailEl = query(container, '[data-detail]');
     this.tableEl = query(container, '.log-table');
-    this.headerCells = [...container.querySelectorAll<HTMLTableCellElement>('.log-table thead th')];
-    this.colElements = [...container.querySelectorAll<HTMLTableColElement>('.log-table colgroup col')];
+    this.theadEl = query(container, '.log-table thead');
+    this.headerCells = [...container.querySelectorAll<HTMLTableCellElement>('.log-table thead th')].filter(
+      (cell) => !cell.classList.contains('select-cell'),
+    );
+    this.colElements = [
+      ...container.querySelectorAll<HTMLTableColElement>('.log-table colgroup col:not(.select-col)'),
+    ];
+    this.selectCol = query(container, '.log-table colgroup col.select-col');
+    this.deleteSelectedBtn = query(container, '[data-log-action="delete-selected"]');
+    this.cancelSelectionBtn = query(container, '[data-log-action="cancel-selection"]');
+    this.dialogEl = query(container, '[data-log-delete-dialog]');
+    this.dialogTitleEl = query(container, '[data-log-dialog-title]');
+    this.dialogBodyEl = query(container, '[data-log-dialog-body]');
+    this.dialogConfirmBtn = query(container, '[data-log-dialog-confirm]');
+    this.dialogCancelBtn = query(container, '[data-log-dialog-cancel]');
 
     this.initColumnResizing();
+    this.updateSelectionUi();
     this.eventFilter.addEventListener('change', () => this.updateFilters());
     this.ecuFilter.addEventListener('change', () => this.updateFilters());
     this.searchInput.addEventListener('input', () => this.updateFilters());
+    this.container.addEventListener('click', (event) => {
+      const action = (event.target as HTMLElement).closest<HTMLElement>('[data-log-action]');
+      if (!action) return;
+      if (action.dataset.logAction === 'delete-selected') {
+        this.openDeleteDialog();
+      } else if (action.dataset.logAction === 'cancel-selection') {
+        this.exitSelectionMode();
+      }
+    });
+    this.theadEl.addEventListener('change', (event) => {
+      const target = event.target as HTMLInputElement;
+      if (!target.classList.contains('select-all-input')) return;
+      for (const row of this.filtered) {
+        if (target.checked) this.selectedForDelete.add(row.index);
+        else this.selectedForDelete.delete(row.index);
+      }
+      this.renderTable();
+      this.updateSelectionUi();
+    });
+    this.tbody.addEventListener('change', (event) => {
+      const target = event.target as HTMLInputElement;
+      if (!target.classList.contains('row-select-input')) return;
+      const index = Number(target.dataset.rowIndex);
+      if (Number.isFinite(index)) {
+        if (target.checked) this.selectedForDelete.add(index);
+        else this.selectedForDelete.delete(index);
+      }
+      this.updateSelectionUi();
+    });
     this.tbody.addEventListener('click', (event) => {
-      const tr = (event.target as HTMLElement).closest<HTMLElement>('tr[data-row-index]');
+      const target = event.target as HTMLElement;
+      if (target.closest('.select-cell, .row-select-input')) return;
+      const tr = target.closest<HTMLElement>('tr[data-row-index]');
       if (!tr) return;
       const index = Number(tr.dataset.rowIndex);
       if (!Number.isFinite(index)) return;
+      const now = performance.now();
+      const isDoubleClick =
+        this.lastRowClickIndex === index && now - this.lastRowClickTime <= 450;
+      if (isDoubleClick) {
+        this.lastRowClickIndex = null;
+        this.enterSelectionForRow(index);
+        return;
+      }
+      this.lastRowClickIndex = index;
+      this.lastRowClickTime = now;
       this.selectedIndex = this.selectedIndex === index ? null : index;
       this.renderTable();
       this.renderDetail();
     });
+    this.dialogEl.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (
+        target === this.dialogEl ||
+        target.closest('[data-log-dialog-cancel], [data-log-dialog-close]')
+      ) {
+        this.closeDeleteDialog();
+        this.exitSelectionMode();
+        return;
+      }
+      if (target.closest('[data-log-dialog-confirm]')) this.confirmDeleteRows();
+    });
+    window.addEventListener('keydown', this.onKeyDown);
   }
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape') return;
+    if (this.pendingDeleteIndexes != null) {
+      event.preventDefault();
+      this.closeDeleteDialog();
+      this.exitSelectionMode();
+      return;
+    }
+    if (this.selectionMode) {
+      event.preventDefault();
+      this.exitSelectionMode();
+    }
+  };
 
   private initColumnResizing(): void {
     this.logColumnWidths = loadColumnWidths(LOG_COLUMNS_KEY, LOG_COLUMN_DEFAULTS);
@@ -178,7 +300,11 @@ export class LogView {
       const width = this.logColumnWidths[index] ?? LOG_COLUMN_DEFAULTS[index];
       col.style.width = `${width}px`;
     });
-    const total = this.logColumnWidths.reduce((sum, width) => sum + width, 0);
+    const selectWidth = this.selectionMode ? LOG_SELECT_COLUMN_WIDTH : 0;
+    this.selectCol.style.width = `${selectWidth}px`;
+    this.tableEl.classList.toggle('selection-mode', this.selectionMode);
+    const total =
+      this.logColumnWidths.reduce((sum, width) => sum + width, 0) + selectWidth;
     this.tableEl.style.width = `${total}px`;
     this.tableEl.style.minWidth = `${total}px`;
   }
@@ -186,6 +312,11 @@ export class LogView {
   setData(data: LogData): void {
     this.data = data;
     this.selectedIndex = null;
+    this.selectionMode = false;
+    this.selectedForDelete.clear();
+    this.pendingDeleteIndexes = null;
+    this.applyColumnWidths();
+    this.updateSelectionUi();
     this.searchInput.placeholder = 'DID, paramètre, trame, data, message, NRC…';
     this.buildFilters();
     this.renderSummary();
@@ -326,12 +457,13 @@ export class LogView {
     this.countEl.textContent = `${this.filtered.length} / ${data.rows.length} entrée(s)`;
     this.renderTable();
     this.renderDetail();
+    this.updateSelectionUi();
   }
 
   private renderTable(): void {
     if (this.filtered.length === 0) {
       this.tbody.innerHTML =
-        '<tr><td colspan="14" class="empty-cell">Aucune entrée ne correspond aux filtres.</td></tr>';
+        '<tr><td colspan="15" class="empty-cell">Aucune entrée ne correspond aux filtres.</td></tr>';
       return;
     }
     const startMs = this.data?.rows[0]?.timestampMs ?? 0;
@@ -340,8 +472,10 @@ export class LogView {
         const selected = row.index === this.selectedIndex ? ' class="selected"' : '';
         const rel = (row.timestampMs - startMs) / 1000;
         const data = dataDisplay(row.data);
+        const checked = this.selectedForDelete.has(row.index) ? ' checked' : '';
         return (
           `<tr data-row-index="${row.index}"${selected}>` +
+          `<td class="select-cell"><input type="checkbox" class="row-select-input" data-row-index="${row.index}"${checked} aria-label="Sélectionner l'entrée ${row.index + 1}" /></td>` +
           `<td class="mono nowrap">${escapeHtml(formatRelative(rel))}</td>` +
           `<td class="mono nowrap">${escapeHtml(formatTimestampLocal(row.timestampMs))}</td>` +
           `<td><span class="badge ${eventTone(row.event)}">${escapeHtml(eventLabel(row.event))}</span></td>` +
@@ -360,6 +494,129 @@ export class LogView {
         );
       })
       .join('');
+  }
+
+  private enterSelectionForRow(index: number): void {
+    this.selectionMode = true;
+    this.selectedForDelete.add(index);
+    this.applyColumnWidths();
+    this.renderTable();
+    this.updateSelectionUi();
+  }
+
+  private exitSelectionMode(): void {
+    this.selectionMode = false;
+    this.selectedForDelete.clear();
+    this.applyColumnWidths();
+    this.renderTable();
+    this.updateSelectionUi();
+  }
+
+  private updateSelectionUi(): void {
+    const count = this.selectedForDelete.size;
+    this.deleteSelectedBtn.classList.toggle('hidden', count === 0);
+    this.deleteSelectedBtn.textContent = count > 0 ? `Supprimer (${count})` : 'Supprimer';
+    this.cancelSelectionBtn.classList.toggle('hidden', !this.selectionMode);
+    const selectAll = this.theadEl.querySelector<HTMLInputElement>('.select-all-input');
+    if (selectAll) {
+      const visible = this.filtered;
+      const selectedVisible = visible.filter((row) => this.selectedForDelete.has(row.index)).length;
+      selectAll.checked = visible.length > 0 && selectedVisible === visible.length;
+      selectAll.indeterminate = selectedVisible > 0 && selectedVisible < visible.length;
+    }
+  }
+
+  private openDeleteDialog(): void {
+    const data = this.data;
+    if (!data) return;
+    const indexes = [...this.selectedForDelete]
+      .filter((index) => index >= 0 && index < data.rows.length)
+      .sort((a, b) => a - b);
+    if (indexes.length === 0) return;
+    this.pendingDeleteIndexes = indexes;
+    const onlyRow = data.rows.length <= 1 || indexes.length >= data.rows.length;
+    this.dialogTitleEl.textContent =
+      indexes.length === 1 ? 'Supprimer la ligne' : `Supprimer ${indexes.length} lignes`;
+    let fields: Array<[string, string]>;
+    if (indexes.length === 1) {
+      const row = data.rows[indexes[0]];
+      const startMs = data.rows[0]?.timestampMs ?? 0;
+      const rel = (row.timestampMs - startMs) / 1000;
+      fields = [
+        ['Ligne', `#${row.index + 1}`],
+        ['Temps relatif', formatRelative(rel)],
+        ['Horodatage', formatTimestampLocal(row.timestampMs)],
+        ['Événement', eventLabel(row.event)],
+        ['ECU', row.ecuAddress || '—'],
+        ['Nom ECU', row.ecuName || '—'],
+        ['DID', row.did || '—'],
+        ['Nom DID', row.parameterName || '—'],
+      ];
+    } else {
+      fields = [
+        ['Entrées sélectionnées', String(indexes.length)],
+        ['Première ligne', `#${indexes[0] + 1}`],
+        ['Dernière ligne', `#${indexes[indexes.length - 1] + 1}`],
+      ];
+    }
+    this.dialogBodyEl.innerHTML =
+      '<div class="dialog-grid">' +
+      fields
+        .map(
+          ([label, value]) =>
+            `<div class="detail-item"><span class="detail-label">${escapeHtml(label)}</span>` +
+            `<span class="detail-value mono">${escapeHtml(value)}</span></div>`,
+        )
+        .join('') +
+      '</div>' +
+      (onlyRow
+        ? '<div class="dialog-note">Impossible de supprimer toutes les entrées de la capture.</div>'
+        : `<div class="dialog-note">La suppression retire ${indexes.length === 1 ? 'cette entrée' : `ces ${indexes.length} entrées`} de l’affichage (le fichier importé n’est pas modifié).</div>`);
+    this.dialogConfirmBtn.disabled = onlyRow;
+    this.dialogConfirmBtn.textContent = onlyRow
+      ? 'Suppression impossible'
+      : indexes.length === 1
+        ? 'Supprimer la ligne'
+        : `Supprimer ${indexes.length} lignes`;
+    this.dialogEl.classList.remove('hidden');
+    this.dialogCancelBtn.focus();
+  }
+
+  private closeDeleteDialog(): void {
+    this.pendingDeleteIndexes = null;
+    this.dialogEl.classList.add('hidden');
+  }
+
+  private confirmDeleteRows(): void {
+    const indexes = this.pendingDeleteIndexes;
+    this.closeDeleteDialog();
+    if (indexes && indexes.length > 0) this.deleteRows(indexes);
+  }
+
+  private deleteRows(indexes: number[]): void {
+    const data = this.data;
+    if (!data) return;
+    const toRemove = new Set(indexes);
+    const remaining = data.rows.filter((row) => !toRemove.has(row.index));
+    if (remaining.length === 0 || remaining.length === data.rows.length) {
+      this.callbacks.onToast?.('Suppression impossible pour cette sélection.', 'error');
+      return;
+    }
+    const deletedCount = data.rows.length - remaining.length;
+    const rows = remaining.map((row, index) => ({ ...row, index }));
+    this.data = { ...data, rows };
+    this.selectedIndex = null;
+    this.selectionMode = false;
+    this.selectedForDelete.clear();
+    this.applyColumnWidths();
+    this.updateSelectionUi();
+    this.renderSummary();
+    this.updateFilters();
+    this.renderDetail();
+    this.callbacks.onToast?.(
+      `${deletedCount} entrée(s) supprimée(s) de l'affichage (${rows.length} restantes).`,
+      'info',
+    );
   }
 
   private renderDetail(): void {
@@ -415,8 +672,12 @@ export class LogView {
   }
 
   destroy(): void {
+    window.removeEventListener('keydown', this.onKeyDown);
     this.container.replaceChildren();
     this.selectedIndex = null;
+    this.selectionMode = false;
+    this.selectedForDelete.clear();
+    this.pendingDeleteIndexes = null;
     this.data = null;
     this.filtered = [];
   }

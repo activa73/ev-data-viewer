@@ -2199,6 +2199,24 @@ body.col-resizing {
   text-align: center;
 }
 
+.log-table .select-cell {
+  padding: 0;
+  overflow: hidden;
+}
+
+.log-table .select-cell input {
+  display: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.log-table.selection-mode .select-cell input {
+  display: inline-block;
+}
+
 .log-table th.right {
   text-align: center;
 }

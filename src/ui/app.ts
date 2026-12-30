@@ -783,7 +783,9 @@ export class App {
       this.logView.destroy();
       this.logView = null;
     }
-    this.logView = new LogView(this.logMount);
+    this.logView = new LogView(this.logMount, {
+      onToast: (message, kind) => this.toast(message, kind),
+    });
     this.logView.setData(data);
     if (!this.series) this.activeTab = 'log';
     this.updateUi();
