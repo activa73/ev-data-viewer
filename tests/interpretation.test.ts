@@ -154,4 +154,29 @@ describe('buildInterpretation', () => {
     expect(analog.text).toContain('15 °C en moyenne');
     expect(analog.text).toContain('min 0 °C, max 30 °C, 4 mesures');
   });
+
+  it('affiche la moyenne des paramètres analogiques même si la valeur est constante', () => {
+    const constantAnalog: SeriesData = {
+      ...SERIES,
+      rows: [
+        makeRow(0, 0, '1066'),
+        makeRow(1, 1000, '1066'),
+        makeRow(2, 2000, '1066'),
+      ],
+      parameters: [
+        {
+          ...SERIES.parameters[0],
+          name: 'Tension réseau 12 V (V)',
+          min: 1066,
+          max: 1066,
+        },
+      ],
+    };
+    const result = buildInterpretation(constantAnalog, [], {
+      units: { '0xDA/02D2': 'V' },
+    });
+    expect(result.text).toContain('Valeurs moyennes (paramètres analogiques)');
+    expect(result.text).toContain('1066 V en moyenne');
+    expect(result.text).toContain('min 1066 V, max 1066 V, 3 mesures');
+  });
 });

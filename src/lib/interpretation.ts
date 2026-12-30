@@ -54,6 +54,9 @@ const MAX_ACTIONS_LISTED = 40;
 const ACTION_RE =
   /\b(?:on|off|allume\w*|allum[ée]\w*|éteins?|éteint\w*|éteindre|eteins?|eteint\w*|coupe\w*|active\w*|désactive\w*|desactive\w*|ouvre\w*|ferme\w*|arrête\w*|arrete\w*|monte\w*|augmente\w*|baisse\w*|diminue\w*|stop|marche)\b/gi;
 
+const ANALOG_NAME_RE =
+  /%|°[CF]|\b(?:V|mV|A|mA|W|kW|kWh|Ah|Nm|bar|Hz|Pa|tr\/min)\b|\b(?:vitesse|tension|température|temperature|courant|puissance|autonomie|pression|régime|regime|niveau batterie|soc)\b/i;
+
 function classifyAction(token: string): ActionKind | null {
   const value = token.toLowerCase();
   if (
@@ -224,7 +227,8 @@ export function buildInterpretation(
     if (numericValues.length >= 2) {
       const distinct = new Set(numericValues.map((entry) => Math.round(entry * 1e9) / 1e9));
       const purelyBinary = [...distinct].every((entry) => entry === 0 || entry === 1);
-      if (!purelyBinary && distinct.size >= 2) {
+      const analogHint = Boolean(formula || unit || ANALOG_NAME_RE.test(label));
+      if (analogHint || (!purelyBinary && distinct.size >= 2)) {
         const total = numericValues.reduce((sum, entry) => sum + entry, 0);
         analogSummaries.push({
           label,
