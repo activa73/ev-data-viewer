@@ -1,5 +1,9 @@
 import type { AudioPlayer } from '../audio/audioPlayer';
-import { decodeAudioForTranscription, transcribeAudio } from '../audio/transcription';
+import {
+  decodeAudioForTranscription,
+  transcribeAudio,
+  type TranscriptSegment,
+} from '../audio/transcription';
 import { decodeAudioPeaks } from '../audio/waveformLoader';
 import {
   clamp,
@@ -16,6 +20,11 @@ import {
   parseOffsetMsInput,
 } from '../lib/format';
 import { evaluateFormula, formatComputedValue } from '../lib/formula';
+import {
+  attachResizeHandle,
+  loadColumnWidths,
+  saveColumnWidths,
+} from '../lib/columnSizing';
 import {
   buildSyncSidecar,
   loadStoredOffset,
@@ -102,8 +111,11 @@ function readStoredItem(key: string): string | null {
 }
 
 function formatRelative(relSec: number): string {
-  return relSec < 0 ? `T-${formatClock(-relSec)}` : `T+${formatClock(relSec)}`;
+  return relSec < 0 ? `-${formatClock(-relSec)}` : formatClock(relSec);
 }
+
+const SERIES_COLUMNS_KEY = 'ev-data-viewer.series-column-widths';
+const SERIES_COLUMN_DEFAULTS = [82, 172, 52, 104, 64, 180, 82, 90, 150, 108, 68];
 
 const TRANSCRIBE_MODEL_KEY = 'ev-data-viewer.transcribe-model';
 const TRANSCRIBE_MODELS = ['Xenova/whisper-tiny', 'Xenova/whisper-base', 'Xenova/whisper-small'];
@@ -199,7 +211,7 @@ export class SeriesView {
   private readonly transcribeBtn: HTMLButtonElement;
   private readonly transcribeModelSelect: HTMLSelectElement;
   private readonly transcriptStatusEl: HTMLElement;
-  private readonly transcriptEl: HTMLTextAreaElement;
+  private readonly transcriptEl: HTMLElement;
   private transcribing = false;
   private readonly timeAudioEl: HTMLElement;
   private readonly rateSelect: HTMLSelectElement;
@@ -215,6 +227,7 @@ export class SeriesView {
   private readonly tableSpacer: HTMLElement;
   private readonly tableRows: HTMLElement;
   private readonly tableHeader: HTMLElement;
+  private seriesColumnWidths: number[] = [...SERIES_COLUMN_DEFAULTS];
   private readonly formulaHeaderEl: HTMLElement;
   private readonly formulaTooltipEl: HTMLElement;
   private readonly filterPopoverEl: HTMLElement;
@@ -283,20 +296,9 @@ export class SeriesView {
           <aside class="param-sidebar audio-sidebar">
             <div class="param-sidebar-title">Paramètres</div>
             <div class="transport-options">
-              <label class="field-inline">Vitesse
-                <select data-rate>
-                  <option value="0.5">0,5×</option>
-                  <option value="0.75">0,75×</option>
-                  <option value="1" selected>1×</option>
-                  <option value="1.25">1,25×</option>
-                  <option value="1.5">1,5×</option>
-                  <option value="2">2×</option>
-                </select>
-              </label>
               <label class="field-inline">Volume
                 <input type="range" data-volume min="0" max="1" step="0.05" value="1" />
               </label>
-              <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
             </div>
           </aside>
         </div>
@@ -328,6 +330,18 @@ export class SeriesView {
             <button type="button" class="btn small" data-action="reset-offset" title="Remet l'offset à 0">0</button>
             <span class="sync-sep"></span>
             <button type="button" class="btn small" data-action="export-sync" disabled title="Télécharge un fichier .sync.json à conserver avec le CSV et l'audio">Exporter synchro</button>
+            <span class="sync-sep"></span>
+            <label class="field-inline sync-field">Vitesse
+              <select data-rate>
+                <option value="0.5">0,5×</option>
+                <option value="0.75">0,75×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.25">1,25×</option>
+                <option value="1.5">1,5×</option>
+                <option value="2">2×</option>
+              </select>
+            </label>
+            <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
           </div>
           <div class="sync-hint" data-sync-hint></div>
         </div>
@@ -348,7 +362,7 @@ export class SeriesView {
         </div>
         <div class="analysis-body">
           <div class="analysis-status" data-transcript-status>Chargez un fichier audio pour lancer la transcription.</div>
-          <textarea class="transcript hidden" data-transcript rows="4" spellcheck="false" aria-label="Transcript éditable"></textarea>
+          <div class="transcript hidden" data-transcript aria-label="Transcript par séquence"></div>
         </div>
       </section>
       <section class="panel table-panel">
@@ -424,7 +438,7 @@ export class SeriesView {
     this.transcribeBtn = query(container, '[data-action="transcribe"]');
     this.transcribeModelSelect = query(container, '[data-transcribe-model]');
     this.transcriptStatusEl = query(container, '[data-transcript-status]');
-    this.transcriptEl = query<HTMLTextAreaElement>(container, '[data-transcript]');
+    this.transcriptEl = query(container, '[data-transcript]');
     this.transcribeModelSelect.value = loadStoredTranscribeModel();
     this.timeAudioEl = query(container, '[data-time-audio]');
     this.rateSelect = query(container, '[data-rate]');
@@ -478,9 +492,48 @@ export class SeriesView {
 
     this.unsubscribePlayer = this.player.on(() => this.handlePlayerEvent());
     this.bindEvents();
+    this.initSeriesColumnResizing();
     this.updateAudioHeader();
     this.updateSyncUi();
     this.updateTimeLabels();
+  }
+
+  private initSeriesColumnResizing(): void {
+    this.seriesColumnWidths = loadColumnWidths(SERIES_COLUMNS_KEY, SERIES_COLUMN_DEFAULTS);
+    const cells = [...this.tableHeader.children].filter(
+      (element): element is HTMLElement => element instanceof HTMLElement,
+    );
+    cells.forEach((cell, index) => {
+      cell.classList.add('resizable-col');
+      const handle = document.createElement('span');
+      handle.className = 'col-resize-handle';
+      handle.title = 'Glisser pour ajuster · double-clic pour réinitialiser';
+      attachResizeHandle(handle, {
+        onStart: () => this.seriesColumnWidths[index] ?? SERIES_COLUMN_DEFAULTS[index],
+        onMove: (width) => {
+          this.seriesColumnWidths[index] = width;
+          this.applySeriesColumnWidths();
+        },
+        onEnd: () => saveColumnWidths(SERIES_COLUMNS_KEY, this.seriesColumnWidths),
+        onReset: () => {
+          this.seriesColumnWidths[index] = SERIES_COLUMN_DEFAULTS[index];
+          this.applySeriesColumnWidths();
+          saveColumnWidths(SERIES_COLUMNS_KEY, this.seriesColumnWidths);
+        },
+      });
+      cell.appendChild(handle);
+    });
+    this.applySeriesColumnWidths();
+  }
+
+  private applySeriesColumnWidths(): void {
+    const columns = this.seriesColumnWidths.map((width) => `${width}px`).join(' ');
+    const total =
+      this.seriesColumnWidths.reduce((sum, width) => sum + width, 0) +
+      (this.seriesColumnWidths.length - 1) * 6 +
+      20;
+    this.tableScroll.style.setProperty('--series-columns', columns);
+    this.tableScroll.style.setProperty('--series-table-width', `${total}px`);
   }
 
   private bindEvents(): void {
@@ -1530,12 +1583,39 @@ export class SeriesView {
   }
 
   private resetTranscript(): void {
-    this.transcriptEl.value = '';
+    this.transcriptEl.replaceChildren();
     this.transcriptEl.classList.add('hidden');
     this.transcriptStatusEl.classList.remove('error');
     this.transcriptStatusEl.textContent = this.player.track
       ? 'Transcription locale avec Whisper (le modèle est téléchargé une seule fois puis mis en cache).'
       : 'Chargez un fichier audio pour lancer la transcription.';
+  }
+
+  private renderTranscriptSegments(segments: TranscriptSegment[]): void {
+    const fragment = document.createDocumentFragment();
+    for (const segment of segments) {
+      const row = document.createElement('div');
+      row.className = 'transcript-segment';
+      const time = document.createElement('span');
+      time.className = 'transcript-time mono';
+      time.textContent = formatRelative(segment.startSec);
+      const text = document.createElement('textarea');
+      text.className = 'transcript-text';
+      text.rows = 1;
+      text.spellcheck = false;
+      text.value = segment.text;
+      text.setAttribute('aria-label', `Séquence à ${time.textContent}`);
+      const resize = () => {
+        text.style.height = 'auto';
+        text.style.height = `${text.scrollHeight}px`;
+      };
+      text.addEventListener('input', resize);
+      row.append(time, text);
+      fragment.appendChild(row);
+      requestAnimationFrame(resize);
+    }
+    this.transcriptEl.replaceChildren(fragment);
+    this.transcriptEl.classList.remove('hidden');
   }
 
   private async transcribeAudio(): Promise<void> {
@@ -1545,14 +1625,14 @@ export class SeriesView {
     this.transcribing = true;
     this.transcribeBtn.disabled = true;
     this.transcribeBtn.textContent = 'Transcription…';
-    this.transcriptEl.value = '';
+    this.transcriptEl.replaceChildren();
     this.transcriptEl.classList.add('hidden');
     this.transcriptStatusEl.classList.remove('error');
     this.transcriptStatusEl.textContent = 'Préparation de l’audio…';
     try {
       const audio = await decodeAudioForTranscription(track.file);
       if (token !== this.audioToken || this.destroyed) return;
-      const text = await transcribeAudio(
+      const result = await transcribeAudio(
         audio,
         'french',
         this.transcribeModelSelect.value,
@@ -1562,11 +1642,16 @@ export class SeriesView {
         },
       );
       if (token !== this.audioToken || this.destroyed) return;
-      const cleaned = text.replace(/\s+/g, ' ').trim();
-      if (cleaned) {
-        this.transcriptEl.value = cleaned;
-        this.transcriptEl.classList.remove('hidden');
-        this.transcriptStatusEl.textContent = 'Transcription terminée.';
+      const fallbackText = result.text.replace(/\s+/g, ' ').trim();
+      const segments =
+        result.segments.length > 0
+          ? result.segments
+          : fallbackText
+            ? [{ startSec: 0, endSec: null, text: fallbackText }]
+            : [];
+      if (segments.length > 0) {
+        this.renderTranscriptSegments(segments);
+        this.transcriptStatusEl.textContent = `Transcription terminée · ${segments.length} séquence(s).`;
       } else {
         this.transcriptStatusEl.textContent = 'Aucune parole détectée dans cet audio.';
       }

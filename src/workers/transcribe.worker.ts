@@ -83,23 +83,16 @@ function buildPromptDecoderIds(transcriber: Transcriber): PromptDecoder | null {
     const sot = tokenToId('<|startoftranscript|>') ?? generationConfig.decoder_start_token_id;
     const lang = langMap['<|fr|>'] ?? tokenToId('<|fr|>');
     const task = taskMap['transcribe'] ?? tokenToId('<|transcribe|>');
-    const noTs = generationConfig.no_timestamps_token_id ?? tokenToId('<|notimestamps|>');
-    if ([startOfPrev, sot, lang, task, noTs].some((value) => typeof value !== 'number')) {
+    if ([startOfPrev, sot, lang, task].some((value) => typeof value !== 'number')) {
       return null;
     }
     const textIds: number[] = tokenizer.encode(` ${TECHNICAL_PROMPT}`, {
       add_special_tokens: false,
     });
     if (!Array.isArray(textIds) || textIds.length === 0) return null;
+    // Sans <|notimestamps|> pour laisser Whisper générer les bornes temporelles.
     return {
-      ids: [
-        startOfPrev as number,
-        ...textIds,
-        sot as number,
-        lang as number,
-        task as number,
-        noTs as number,
-      ],
+      ids: [startOfPrev as number, ...textIds, sot as number, lang as number, task as number],
       textIds,
     };
   } catch {
@@ -119,24 +112,76 @@ function stripPrompt(text: string, transcriber: Transcriber, prompt: PromptDecod
   }
 }
 
+interface TranscriptSegment {
+  startSec: number;
+  endSec: number | null;
+  text: string;
+}
+
 ctx.onmessage = async (event) => {
   const { id, audio, language, model } = event.data;
   try {
     ctx.postMessage({ id, type: 'status', label: 'Chargement du modèle Whisper…' });
     const transcriber = await getTranscriber(id, model);
     ctx.postMessage({ id, type: 'status', label: 'Transcription en cours…' });
-    const promptIds = false ? buildPromptDecoderIds(transcriber) : null;
+    const promptIds = buildPromptDecoderIds(transcriber);
     const output = await transcriber(audio, {
       language,
       task: 'transcribe',
       chunk_length_s: 30,
       stride_length_s: 5,
-      return_timestamps: false,
+      return_timestamps: 'word',
       ...(promptIds ? { decoder_input_ids: promptIds.ids } : {}),
     });
-    let text = Array.isArray(output) ? output.map((item) => item.text).join(' ') : output.text;
-    if (promptIds) text = stripPrompt(text, transcriber, promptIds);
-    ctx.postMessage({ id, ok: true, text: text.trim() });
+    const item = Array.isArray(output) ? output[0] : output;
+    const clean = (value: string): string => {
+      let text = value ?? '';
+      if (promptIds) text = stripPrompt(text, transcriber, promptIds);
+      return text.replace(/\s+/g, ' ').trim();
+    };
+    const rawChunks: Array<{ timestamp?: [number, number | null]; text?: string }> =
+      item && Array.isArray(item.chunks) ? item.chunks : [];
+    const segments: TranscriptSegment[] = [];
+    let current: { startSec: number; endSec: number | null; words: string[] } | null = null;
+    let lastWordEnd: number | null = null;
+    const flush = () => {
+      if (!current) return;
+      const text = current.words
+        .join(' ')
+        .replace(/\s+([,.;:!?…])/g, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (text) {
+        segments.push({ startSec: current.startSec, endSec: current.endSec, text });
+      }
+      current = null;
+      lastWordEnd = null;
+    };
+    for (const chunk of rawChunks) {
+      const text = clean(chunk.text ?? '');
+      if (!text) continue;
+      const start = Array.isArray(chunk.timestamp) && typeof chunk.timestamp[0] === 'number'
+        ? chunk.timestamp[0]
+        : 0;
+      const end =
+        Array.isArray(chunk.timestamp) && typeof chunk.timestamp[1] === 'number'
+          ? chunk.timestamp[1]
+          : null;
+      const gap = lastWordEnd != null ? start - lastWordEnd : 0;
+      if (current && gap > 0.65) flush();
+      if (!current) current = { startSec: start, endSec: end, words: [] };
+      current.words.push(text);
+      if (end != null) current.endSec = end;
+      lastWordEnd = end ?? start;
+      if (/[.!?…]$/.test(text)) flush();
+    }
+    flush();
+    if (segments.length === 0) {
+      const text = clean(item?.text ?? '');
+      if (text) segments.push({ startSec: 0, endSec: null, text });
+    }
+    const text = segments.map((segment) => segment.text).join(' ').trim();
+    ctx.postMessage({ id, ok: true, text, segments });
   } catch (error) {
     ctx.postMessage({
       id,

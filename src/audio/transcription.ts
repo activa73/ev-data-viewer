@@ -4,6 +4,17 @@ export interface TranscribeProgress {
   progress?: number;
 }
 
+export interface TranscriptSegment {
+  startSec: number;
+  endSec: number | null;
+  text: string;
+}
+
+export interface TranscriptResult {
+  text: string;
+  segments: TranscriptSegment[];
+}
+
 interface WorkerResponse {
   id: number;
   type?: 'status' | 'progress';
@@ -12,6 +23,7 @@ interface WorkerResponse {
   progress?: number;
   ok?: boolean;
   text?: string;
+  segments?: TranscriptSegment[];
   error?: string;
 }
 
@@ -61,9 +73,9 @@ export function transcribeAudio(
   language: string,
   model: string,
   onProgress: (progress: TranscribeProgress) => void,
-): Promise<string> {
+): Promise<TranscriptResult> {
   const instance = ensureWorker();
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<TranscriptResult>((resolve, reject) => {
     const id = nextId++;
     const onMessage = (event: MessageEvent<WorkerResponse>) => {
       const data = event.data;
@@ -84,7 +96,7 @@ export function transcribeAudio(
       instance.removeEventListener('message', onMessage);
       instance.removeEventListener('error', onError);
       if (data.ok) {
-        resolve(data.text ?? '');
+        resolve({ text: data.text ?? '', segments: data.segments ?? [] });
       } else {
         reject(new Error(data.error ?? 'Échec de la transcription.'));
       }

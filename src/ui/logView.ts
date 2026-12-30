@@ -1,3 +1,8 @@
+import {
+  attachResizeHandle,
+  loadColumnWidths,
+  saveColumnWidths,
+} from '../lib/columnSizing';
 import { decimalToHex, formatNumber } from '../lib/format';
 import { parseHexData } from '../lib/parseSeries';
 import { formatClock, formatTimeLocal, formatTimestampLocal } from '../lib/time';
@@ -5,8 +10,13 @@ import type { LogData, LogRow } from '../lib/types';
 import { escapeHtml, query } from './dom';
 
 function formatRelative(relSec: number): string {
-  return relSec < 0 ? `T-${formatClock(-relSec)}` : `T+${formatClock(relSec)}`;
+  return relSec < 0 ? `-${formatClock(-relSec)}` : formatClock(relSec);
 }
+
+const LOG_COLUMNS_KEY = 'ev-data-viewer.log-column-widths';
+const LOG_COLUMN_DEFAULTS = [
+  78, 162, 120, 48, 96, 56, 140, 110, 96, 52, 64, 140, 140, 220,
+];
 
 function dataDisplay(rawData: string): { hex: string; decimal: string } {
   const { decimal } = parseHexData(rawData);
@@ -57,6 +67,10 @@ export class LogView {
   private readonly countEl: HTMLElement;
   private readonly tbody: HTMLElement;
   private readonly detailEl: HTMLElement;
+  private readonly tableEl: HTMLTableElement;
+  private readonly headerCells: HTMLTableCellElement[];
+  private readonly colElements: HTMLTableColElement[];
+  private logColumnWidths: number[] = [...LOG_COLUMN_DEFAULTS];
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -80,6 +94,9 @@ export class LogView {
         </div>
         <div class="log-table-wrap">
           <table class="log-table">
+            <colgroup>
+              ${LOG_COLUMN_DEFAULTS.map(() => '<col />').join('')}
+            </colgroup>
             <thead>
               <tr>
                 <th>Temps relatif</th>
@@ -113,7 +130,11 @@ export class LogView {
     this.countEl = query(container, '[data-count]');
     this.tbody = query(container, '[data-log-body]');
     this.detailEl = query(container, '[data-detail]');
+    this.tableEl = query(container, '.log-table');
+    this.headerCells = [...container.querySelectorAll<HTMLTableCellElement>('.log-table thead th')];
+    this.colElements = [...container.querySelectorAll<HTMLTableColElement>('.log-table colgroup col')];
 
+    this.initColumnResizing();
     this.eventFilter.addEventListener('change', () => this.updateFilters());
     this.ecuFilter.addEventListener('change', () => this.updateFilters());
     this.searchInput.addEventListener('input', () => this.updateFilters());
@@ -126,6 +147,40 @@ export class LogView {
       this.renderTable();
       this.renderDetail();
     });
+  }
+
+  private initColumnResizing(): void {
+    this.logColumnWidths = loadColumnWidths(LOG_COLUMNS_KEY, LOG_COLUMN_DEFAULTS);
+    this.headerCells.forEach((cell, index) => {
+      const handle = document.createElement('span');
+      handle.className = 'col-resize-handle';
+      handle.title = 'Glisser pour ajuster · double-clic pour réinitialiser';
+      attachResizeHandle(handle, {
+        onStart: () => this.logColumnWidths[index] ?? LOG_COLUMN_DEFAULTS[index],
+        onMove: (width) => {
+          this.logColumnWidths[index] = width;
+          this.applyColumnWidths();
+        },
+        onEnd: () => saveColumnWidths(LOG_COLUMNS_KEY, this.logColumnWidths),
+        onReset: () => {
+          this.logColumnWidths[index] = LOG_COLUMN_DEFAULTS[index];
+          this.applyColumnWidths();
+          saveColumnWidths(LOG_COLUMNS_KEY, this.logColumnWidths);
+        },
+      });
+      cell.appendChild(handle);
+    });
+    this.applyColumnWidths();
+  }
+
+  private applyColumnWidths(): void {
+    this.colElements.forEach((col, index) => {
+      const width = this.logColumnWidths[index] ?? LOG_COLUMN_DEFAULTS[index];
+      col.style.width = `${width}px`;
+    });
+    const total = this.logColumnWidths.reduce((sum, width) => sum + width, 0);
+    this.tableEl.style.width = `${total}px`;
+    this.tableEl.style.minWidth = `${total}px`;
   }
 
   setData(data: LogData): void {
