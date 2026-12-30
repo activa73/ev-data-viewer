@@ -59,6 +59,7 @@ function formatModelName(file: string): string {
 export function transcribeAudio(
   audio: Float32Array,
   language: string,
+  model: string,
   onProgress: (progress: TranscribeProgress) => void,
 ): Promise<string> {
   const instance = ensureWorker();
@@ -97,6 +98,6 @@ export function transcribeAudio(
     instance.addEventListener('error', onError);
     // Copie le tampon pour ne pas détacher l'envoyeur.
     const copy = audio.slice();
-    instance.postMessage({ id, audio: copy, language }, [copy.buffer]);
+    instance.postMessage({ id, audio: copy, language, model }, [copy.buffer]);
   });
 }

@@ -105,6 +105,27 @@ function formatRelative(relSec: number): string {
   return relSec < 0 ? `T-${formatClock(-relSec)}` : `T+${formatClock(relSec)}`;
 }
 
+const TRANSCRIBE_MODEL_KEY = 'ev-data-viewer.transcribe-model';
+const TRANSCRIBE_MODELS = ['Xenova/whisper-tiny', 'Xenova/whisper-base', 'Xenova/whisper-small'];
+
+function loadStoredTranscribeModel(): string {
+  try {
+    const stored = localStorage.getItem(TRANSCRIBE_MODEL_KEY);
+    if (stored && TRANSCRIBE_MODELS.includes(stored)) return stored;
+  } catch {
+    // stockage indisponible
+  }
+  return 'Xenova/whisper-base';
+}
+
+function saveStoredTranscribeModel(model: string): void {
+  try {
+    if (TRANSCRIBE_MODELS.includes(model)) localStorage.setItem(TRANSCRIBE_MODEL_KEY, model);
+  } catch {
+    // stockage indisponible
+  }
+}
+
 function getStorage(): OffsetStorageLike | undefined {
   try {
     return window.localStorage;
@@ -176,8 +197,9 @@ export class SeriesView {
   private readonly chipsEl: HTMLElement;
   private readonly playBtn: HTMLButtonElement;
   private readonly transcribeBtn: HTMLButtonElement;
+  private readonly transcribeModelSelect: HTMLSelectElement;
   private readonly transcriptStatusEl: HTMLElement;
-  private readonly transcriptEl: HTMLElement;
+  private readonly transcriptEl: HTMLTextAreaElement;
   private transcribing = false;
   private readonly timeAudioEl: HTMLElement;
   private readonly rateSelect: HTMLSelectElement;
@@ -313,11 +335,20 @@ export class SeriesView {
       <section class="panel analysis-panel">
         <div class="panel-head analysis-head">
           <h3>Analyse</h3>
-          <button type="button" class="btn small primary" data-action="transcribe" disabled title="Transcrire le fichier audio localement avec Whisper">Transcrire</button>
+          <div class="analysis-actions">
+            <label class="analysis-model">Qualité
+              <select data-transcribe-model aria-label="Qualité du modèle de transcription">
+                <option value="Xenova/whisper-tiny">Rapide (tiny)</option>
+                <option value="Xenova/whisper-base" selected>Équilibré (base)</option>
+                <option value="Xenova/whisper-small">Précis (small)</option>
+              </select>
+            </label>
+            <button type="button" class="btn small primary" data-action="transcribe" disabled title="Transcrire le fichier audio localement avec Whisper">Transcrire</button>
+          </div>
         </div>
         <div class="analysis-body">
           <div class="analysis-status" data-transcript-status>Chargez un fichier audio pour lancer la transcription.</div>
-          <div class="transcript hidden" data-transcript></div>
+          <textarea class="transcript hidden" data-transcript rows="4" spellcheck="false" aria-label="Transcript éditable"></textarea>
         </div>
       </section>
       <section class="panel table-panel">
@@ -391,8 +422,10 @@ export class SeriesView {
     this.chipsEl = query(container, '[data-param-chips]');
     this.playBtn = query(container, '[data-action="play"]');
     this.transcribeBtn = query(container, '[data-action="transcribe"]');
+    this.transcribeModelSelect = query(container, '[data-transcribe-model]');
     this.transcriptStatusEl = query(container, '[data-transcript-status]');
-    this.transcriptEl = query(container, '[data-transcript]');
+    this.transcriptEl = query<HTMLTextAreaElement>(container, '[data-transcript]');
+    this.transcribeModelSelect.value = loadStoredTranscribeModel();
     this.timeAudioEl = query(container, '[data-time-audio]');
     this.rateSelect = query(container, '[data-rate]');
     this.volumeInput = query(container, '[data-volume]');
@@ -540,6 +573,10 @@ export class SeriesView {
       if (!target) return;
       event.preventDefault();
       target.click();
+    });
+
+    this.transcribeModelSelect.addEventListener('change', () => {
+      saveStoredTranscribeModel(this.transcribeModelSelect.value);
     });
 
     this.rateSelect.addEventListener('change', () => {
@@ -1493,7 +1530,7 @@ export class SeriesView {
   }
 
   private resetTranscript(): void {
-    this.transcriptEl.textContent = '';
+    this.transcriptEl.value = '';
     this.transcriptEl.classList.add('hidden');
     this.transcriptStatusEl.classList.remove('error');
     this.transcriptStatusEl.textContent = this.player.track
@@ -1508,21 +1545,26 @@ export class SeriesView {
     this.transcribing = true;
     this.transcribeBtn.disabled = true;
     this.transcribeBtn.textContent = 'Transcription…';
-    this.transcriptEl.textContent = '';
+    this.transcriptEl.value = '';
     this.transcriptEl.classList.add('hidden');
     this.transcriptStatusEl.classList.remove('error');
     this.transcriptStatusEl.textContent = 'Préparation de l’audio…';
     try {
       const audio = await decodeAudioForTranscription(track.file);
       if (token !== this.audioToken || this.destroyed) return;
-      const text = await transcribeAudio(audio, 'french', (progress) => {
-        if (token !== this.audioToken || this.destroyed) return;
-        this.transcriptStatusEl.textContent = progress.label;
-      });
+      const text = await transcribeAudio(
+        audio,
+        'french',
+        this.transcribeModelSelect.value,
+        (progress) => {
+          if (token !== this.audioToken || this.destroyed) return;
+          this.transcriptStatusEl.textContent = progress.label;
+        },
+      );
       if (token !== this.audioToken || this.destroyed) return;
       const cleaned = text.replace(/\s+/g, ' ').trim();
       if (cleaned) {
-        this.transcriptEl.textContent = cleaned;
+        this.transcriptEl.value = cleaned;
         this.transcriptEl.classList.remove('hidden');
         this.transcriptStatusEl.textContent = 'Transcription terminée.';
       } else {

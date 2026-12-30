@@ -1197,6 +1197,28 @@ select {
   padding: 8px 14px;
 }
 
+.analysis-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.analysis-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.analysis-model select {
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-panel-2);
+  font-size: 12px;
+}
+
 .analysis-body {
   display: flex;
   flex-direction: column;
@@ -1215,14 +1237,24 @@ select {
 }
 
 .transcript {
+  display: block;
+  width: 100%;
+  min-height: 76px;
   padding: 10px 12px;
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: var(--bg-panel-2);
+  color: var(--text);
+  font-family: inherit;
   font-size: 12.5px;
   line-height: 1.55;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.transcript:focus {
+  outline: none;
+  border-color: var(--accent);
 }
 
 /* ---------- Table ---------- */
