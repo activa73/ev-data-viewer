@@ -19,6 +19,7 @@ import {
   formatOffsetMs,
   parseOffsetMsInput,
 } from '../lib/format';
+import { canSaveWithPicker, saveTextWithPicker } from '../lib/fileSave';
 import { evaluateFormula, formatComputedValue } from '../lib/formula';
 import {
   attachResizeHandle,
@@ -210,6 +211,7 @@ export class SeriesView {
   private readonly playBtn: HTMLButtonElement;
   private readonly transcribeBtn: HTMLButtonElement;
   private readonly exportTranscriptBtn: HTMLButtonElement;
+  private readonly exportSyncBtn: HTMLButtonElement;
   private readonly transcribeModelSelect: HTMLSelectElement;
   private readonly transcriptStatusEl: HTMLElement;
   private readonly transcriptEl: HTMLElement;
@@ -439,6 +441,12 @@ export class SeriesView {
     this.playBtn = query(container, '[data-action="play"]');
     this.transcribeBtn = query(container, '[data-action="transcribe"]');
     this.exportTranscriptBtn = query(container, '[data-action="export-transcript"]');
+    this.exportSyncBtn = query(container, '[data-action="export-sync"]');
+    if (!canSaveWithPicker()) {
+      const unavailable = 'Enregistrement direct non pris en charge par ce navigateur';
+      this.exportTranscriptBtn.title = unavailable;
+      this.exportSyncBtn.title = unavailable;
+    }
     this.transcribeModelSelect = query(container, '[data-transcribe-model]');
     this.transcriptStatusEl = query(container, '[data-transcript-status]');
     this.transcriptEl = query(container, '[data-transcript]');
@@ -608,7 +616,7 @@ export class SeriesView {
           if (this.player.track) this.setOffset(0);
           break;
         case 'export-sync':
-          this.exportSyncSidecar();
+          void this.exportSyncSidecar();
           break;
         case 'export-csv':
           this.exportCsv();
@@ -1019,7 +1027,7 @@ export class SeriesView {
     );
   }
 
-  exportSyncSidecar(): void {
+  async exportSyncSidecar(): Promise<void> {
     const series = this.series;
     const track = this.player.track;
     const fingerprint = this.csvFingerprint();
@@ -1030,21 +1038,20 @@ export class SeriesView {
       offsetSec: this.offsetSec,
     });
     const fileName = syncSidecarFileName(series.fileName);
-    const blob = new Blob([`${JSON.stringify(sidecar, null, 2)}\n`], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
-    this.callbacks.onToast(
-      `Synchro exportée : ${fileName} — conservez-le avec le CSV et l'audio.`,
-      'success',
-    );
+    const content = `${JSON.stringify(sidecar, null, 2)}\n`;
+    try {
+      const savedName = await saveTextWithPicker({
+        fileName,
+        content,
+        description: 'Synchronisation JSON',
+        accept: { 'application/json': ['.json'] },
+      });
+      if (!savedName) return;
+      this.callbacks.onToast(`Synchro enregistrée : ${savedName}`, 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Échec de l'enregistrement.";
+      this.callbacks.onToast(`Export synchro : ${message}`, 'error');
+    }
   }
 
   applySyncSidecar(sidecar: SyncSidecar): ApplySyncResult {
@@ -1623,7 +1630,7 @@ export class SeriesView {
     }
     this.transcriptEl.replaceChildren(fragment);
     this.transcriptEl.classList.remove('hidden');
-    this.exportTranscriptBtn.disabled = segments.length === 0;
+    this.exportTranscriptBtn.disabled = segments.length === 0 || !canSaveWithPicker();
   }
 
   private collectTranscriptLines(): string[] {
@@ -1647,50 +1654,19 @@ export class SeriesView {
     }
     const fileName = `${series.fileName.replace(/\.csv$/i, '')}_Transcription.txt`;
     const content = `${lines.join('\n')}\n`;
-    const picker = (
-      window as unknown as {
-        showSaveFilePicker?: (options: {
-          suggestedName: string;
-          types: Array<{ description: string; accept: Record<string, string[]> }>;
-        }) => Promise<{
-          createWritable: () => Promise<{
-            write: (data: string) => Promise<void>;
-            close: () => Promise<void>;
-          }>;
-        }>;
-      }
-    ).showSaveFilePicker;
-    if (typeof picker === 'function') {
-      try {
-        const handle = await picker({
-          suggestedName: fileName,
-          types: [{ description: 'Texte', accept: { 'text/plain': ['.txt'] } }],
-        });
-        const writable = await handle.createWritable();
-        await writable.write(content);
-        await writable.close();
-        this.callbacks.onToast(
-          `Transcription exportée : ${fileName} — à conserver avec le CSV et l'audio.`,
-          'success',
-        );
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
-      }
+    try {
+      const savedName = await saveTextWithPicker({
+        fileName,
+        content,
+        description: 'Texte',
+        accept: { 'text/plain': ['.txt'] },
+      });
+      if (!savedName) return;
+      this.callbacks.onToast(`Transcription enregistrée : ${savedName}`, 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Échec de l'enregistrement.";
+      this.callbacks.onToast(`Export transcription : ${message}`, 'error');
     }
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
-    this.callbacks.onToast(
-      `Transcription exportée : ${fileName} — à conserver avec le CSV et l'audio.`,
-      'success',
-    );
   }
 
   private async transcribeAudio(): Promise<void> {
@@ -1748,7 +1724,9 @@ export class SeriesView {
 
   private updateSyncUi(): void {
     const hasAudio = !!this.player.track;
+    const pickerAvailable = canSaveWithPicker();
     for (const control of this.syncControls) control.disabled = !hasAudio;
+    this.exportSyncBtn.disabled = !hasAudio || !pickerAvailable;
     this.anchorBtn.disabled = !(hasAudio && this.selectedRowIndex != null);
     if (document.activeElement !== this.offsetInput) {
       this.offsetInput.value = hasAudio ? String(Math.round(this.offsetSec * 1000)) : '0';
