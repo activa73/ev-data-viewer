@@ -81,13 +81,13 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
 - Clic sur une ligne du tableau = saut audio à l'horodatage de la mesure.
 - Curseur synchronisé sur le graphique et l'onde pendant la lecture.
 - **Calage manuel** : offset en millisecondes (boutons ±10 ms / ±100 ms / ±1 s ou
-  saisie directe), bouton **Centrer** et point d'ancrage **Caler ici**.
+  saisie directe) et point d'ancrage **Caler ici**.
 - Offset mémorisé dans le `localStorage` pour chaque paire CSV + audio.
 
 > **Pourquoi un calage manuel ?** À l'export, EV Data nomme le CSV et l'audio avec
 > l'heure d'export (et non l'heure de début de capture). L'heure de départ réelle de
 > l'enregistrement audio n'est donc pas dans les fichiers : l'offset démarre à 0
-> (ou se centre avec « Centrer ») puis s'ajuste manuellement.
+> puis s'ajuste manuellement.
 
 Convention : `tempsAudio = tempsCSV_relatif + offset`, où `tempsCSV_relatif` est
 écoulé depuis la première ligne du CSV et `offset` est la position audio (en secondes)

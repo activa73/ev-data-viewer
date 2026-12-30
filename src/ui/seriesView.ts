@@ -17,7 +17,6 @@ import {
 import { evaluateFormula, formatComputedValue } from '../lib/formula';
 import {
   buildSyncSidecar,
-  centeredOffset,
   loadStoredOffset,
   offsetFingerprintKey,
   offsetForAnchor,
@@ -248,7 +247,6 @@ export class SeriesView {
                     <div class="audio-sub" data-audio-sub>Chargez le fichier .m4a associé au CSV pour synchroniser la lecture.</div>
                   </div>
                 </div>
-                <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
               </div>
               <div class="audio-actions">
                 <button type="button" class="btn" data-action="change-audio">Changer l'audio</button>
@@ -257,7 +255,10 @@ export class SeriesView {
             <div class="waveform-wrap" data-waveform-wrap></div>
             <div class="sync-row">
               <div class="sync-head">
-                <div class="sync-title">Synchronisation <span class="muted">audio ↔ CSV</span></div>
+                <div class="sync-head-main">
+                  <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
+                  <div class="sync-title">Synchronisation <span class="muted">audio ↔ CSV</span></div>
+                </div>
                 <div class="time-readouts">
                   <div class="time-line"><span class="time-label">CSV</span><span class="time-value mono" data-time-csv>00:00.000 / 00:00.000</span></div>
                   <div class="time-line"><span class="time-label">Audio</span><span class="time-value mono" data-time-audio>—</span></div>
@@ -276,7 +277,6 @@ export class SeriesView {
                 <button type="button" class="btn small" data-nudge="1000">+1 s</button>
                 <span class="sync-sep"></span>
                 <button type="button" class="btn small primary" data-action="anchor" disabled title="Cale la ligne sélectionnée sur la position audio actuelle">Caler ici</button>
-                <button type="button" class="btn small" data-action="center" title="Centre l'audio sur la plage CSV">Centrer</button>
                 <button type="button" class="btn small" data-action="reset-offset" title="Remet l'offset à 0">0</button>
                 <span class="sync-sep"></span>
                 <button type="button" class="btn small" data-action="export-sync" disabled title="Télécharge un fichier .sync.json à conserver avec le CSV et l'audio">Exporter synchro</button>
@@ -409,7 +409,6 @@ export class SeriesView {
     this.syncControls = [
       ...container.querySelectorAll<HTMLButtonElement>('[data-nudge]'),
       query<HTMLInputElement>(container, '[data-offset-input]'),
-      query<HTMLButtonElement>(container, '[data-action="center"]'),
       query<HTMLButtonElement>(container, '[data-action="reset-offset"]'),
       query<HTMLButtonElement>(container, '[data-action="export-sync"]'),
     ];
@@ -495,9 +494,6 @@ export class SeriesView {
           break;
         case 'anchor':
           this.anchorSelectedRow();
-          break;
-        case 'center':
-          this.centerOffset();
           break;
         case 'reset-offset':
           if (this.player.track) this.setOffset(0);
@@ -1016,17 +1012,6 @@ export class SeriesView {
       `Ligne #${row.index + 1} calée sur ${formatClock(this.player.currentTime)} · offset ${formatOffsetMs(next)}`,
       'success',
     );
-  }
-
-  private centerOffset(): void {
-    const series = this.series;
-    const track = this.player.track;
-    if (!series || !track) return;
-    const csvDuration = series.durationMs / 1000;
-    const audioDuration = this.player.duration || track.duration;
-    const next = centeredOffset(csvDuration, audioDuration);
-    this.setOffset(next);
-    this.callbacks.onToast(`Audio centré sur la plage CSV · offset ${formatOffsetMs(next)}`, 'info');
   }
 
   private readStoredCurveSelection(parameterKey: string): { raw: boolean; calc: boolean } | null {
