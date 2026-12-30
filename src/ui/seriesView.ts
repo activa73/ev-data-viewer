@@ -364,29 +364,42 @@ export class SeriesView {
         <div class="panel-head analysis-head">
           <h3>Analyse</h3>
           <div class="analysis-actions">
-            <label class="analysis-model">Qualité
-              <select data-transcribe-model aria-label="Qualité du modèle de transcription">
-                <option value="Xenova/whisper-tiny">Rapide (tiny)</option>
-                <option value="Xenova/whisper-base" selected>Équilibré (base)</option>
-                <option value="Xenova/whisper-small">Précis (small)</option>
-              </select>
-            </label>
-            <button type="button" class="btn small primary" data-action="transcribe" disabled title="Transcrire le fichier audio localement avec Whisper">Transcrire</button>
-            <button type="button" class="btn small" data-action="interpret" disabled title="Interpréter le test à partir des données et du transcript">Interpréter</button>
             <button type="button" class="btn small" data-action="export-pdf" disabled title="Générer le rapport complet PDF (données, transcript, interprétation, graphique et onde audio)">PDF</button>
-            <button type="button" class="btn small" data-action="export-transcript" disabled title="Exporter le transcript à côté des fichiers CSV et audio">Export</button>
           </div>
         </div>
         <div class="analysis-body">
-          <div class="analysis-status" data-transcript-status>Chargez un fichier audio pour lancer la transcription.</div>
-          <div class="transcript hidden" data-transcript aria-label="Transcript par séquence"></div>
-          <div class="interpretation-wrap hidden" data-interpretation-wrap>
-            <div class="interpretation-head">
-              <span class="interpretation-title">Interprétation</span>
+          <section class="analysis-section">
+            <div class="analysis-section-head">
+              <div class="analysis-section-title-group">
+                <span class="analysis-section-title">Transcription</span>
+                <button type="button" class="btn small primary" data-action="transcribe" disabled title="Transcrire le fichier audio localement avec Whisper">Transcrire</button>
+              </div>
+              <div class="analysis-actions">
+                <label class="analysis-model">Qualité
+                  <select data-transcribe-model aria-label="Qualité du modèle de transcription">
+                    <option value="Xenova/whisper-tiny">Rapide (tiny)</option>
+                    <option value="Xenova/whisper-base" selected>Équilibré (base)</option>
+                    <option value="Xenova/whisper-small">Précis (small)</option>
+                  </select>
+                </label>
+                <button type="button" class="btn small" data-action="export-transcript" disabled title="Exporter le transcript à côté des fichiers CSV et audio">Export</button>
+              </div>
+            </div>
+            <div class="analysis-status" data-transcript-status>Chargez un fichier audio pour lancer la transcription.</div>
+            <div class="transcript hidden" data-transcript aria-label="Transcript par séquence"></div>
+          </section>
+          <section class="analysis-section">
+            <div class="analysis-section-head">
+              <div class="analysis-section-title-group">
+                <span class="analysis-section-title">Interprétation</span>
+                <button type="button" class="btn small primary" data-action="interpret" disabled title="Interpréter le test à partir des données et du transcript">Interpréter</button>
+              </div>
               <button type="button" class="btn small" data-action="export-interpretation" disabled title="Exporter le rapport d’interprétation">Export</button>
             </div>
-            <textarea class="interpretation-report" data-interpretation rows="12" spellcheck="false" aria-label="Interprétation éditable"></textarea>
-          </div>
+            <div class="interpretation-wrap hidden" data-interpretation-wrap>
+              <textarea class="interpretation-report" data-interpretation rows="12" spellcheck="false" aria-label="Interprétation éditable"></textarea>
+            </div>
+          </section>
         </div>
       </section>
       <section class="panel table-panel">

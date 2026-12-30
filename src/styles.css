@@ -1240,8 +1240,41 @@ select {
 .analysis-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   padding: 10px 14px 12px;
+}
+
+.analysis-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.analysis-section + .analysis-section {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.analysis-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.analysis-section-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.analysis-section-title {
+  font-size: 12px;
+  font-weight: 650;
 }
 
 .analysis-status {
@@ -1310,21 +1343,6 @@ select {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-soft);
-}
-
-.interpretation-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.interpretation-title {
-  font-size: 12px;
-  font-weight: 650;
 }
 
 .interpretation-report {
