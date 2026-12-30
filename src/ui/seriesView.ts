@@ -44,7 +44,7 @@ import {
   type SyncSidecar,
 } from '../lib/sync';
 import { parseTranscriptText } from '../lib/transcript';
-import { removeSeriesRow } from '../lib/seriesEdit';
+import { removeSeriesRows } from '../lib/seriesEdit';
 import { buildSeriesExportCsv, seriesExportFileName } from '../lib/seriesExport';
 import { formatClock, formatTimestampLocal } from '../lib/time';
 import type { ParameterSeries, SeriesData, SeriesRow } from '../lib/types';
@@ -121,6 +121,7 @@ function formatRelative(relSec: number): string {
 
 const SERIES_COLUMNS_KEY = 'ev-data-viewer.series-column-widths';
 const SERIES_COLUMN_DEFAULTS = [82, 172, 52, 104, 64, 180, 82, 90, 150, 108, 68];
+const SELECT_COLUMN_WIDTH = 34;
 
 const TRANSCRIBE_MODEL_KEY = 'ev-data-viewer.transcribe-model';
 const TRANSCRIBE_MODELS = ['Xenova/whisper-tiny', 'Xenova/whisper-base', 'Xenova/whisper-small'];
@@ -263,7 +264,10 @@ export class SeriesView {
   private readonly dialogBodyEl: HTMLElement;
   private readonly dialogConfirmBtn: HTMLButtonElement;
   private readonly dialogCancelBtn: HTMLButtonElement;
-  private pendingDeleteIndex: number | null = null;
+  private readonly deleteSelectedBtn: HTMLButtonElement;
+  private pendingDeleteIndexes: number[] | null = null;
+  private selectionMode = false;
+  private selectedForDelete = new Set<number>();
 
   constructor(container: HTMLElement, player: AudioPlayer, callbacks: SeriesViewCallbacks) {
     this.container = container;
@@ -418,12 +422,14 @@ export class SeriesView {
         <div class="panel-head table-head">
           <h3>Mesures</h3>
           <div class="table-head-right">
+            <button type="button" class="btn small danger hidden" data-action="delete-selected" title="Supprimer les mesures sélectionnées de l’affichage">Supprimer</button>
             <button type="button" class="btn small" data-action="export-csv" title="Exporter toutes les lignes et colonnes en CSV">Export Mesures</button>
           </div>
         </div>
         <div class="active-filters hidden" data-active-filters></div>
         <div class="table-scroll" data-table-scroll>
           <div class="table-row table-header-row" data-table-header>
+            <div class="select-cell"><input type="checkbox" class="select-all-input" title="Tout sélectionner" aria-label="Tout sélectionner les lignes affichées" /></div>
             <div>Temps relatif</div><div>Horodatage</div>
             <div><span class="table-header-label">ECU</span><button type="button" class="header-filter-btn" data-filter-button="ecu" title="Filtrer par ECU" aria-label="Filtrer par ECU">▾</button></div>
             <div>Nom ECU</div>
@@ -532,6 +538,7 @@ export class SeriesView {
     this.dialogBodyEl = query(container, '[data-dialog-body]');
     this.dialogConfirmBtn = query(container, '[data-dialog-confirm]');
     this.dialogCancelBtn = query(container, '[data-dialog-cancel]');
+    this.deleteSelectedBtn = query(container, '[data-action="delete-selected"]');
 
     this.syncControls = [
       ...container.querySelectorAll<HTMLButtonElement>('[data-nudge]'),
@@ -563,7 +570,8 @@ export class SeriesView {
   private initSeriesColumnResizing(): void {
     this.seriesColumnWidths = loadColumnWidths(SERIES_COLUMNS_KEY, SERIES_COLUMN_DEFAULTS);
     const cells = [...this.tableHeader.children].filter(
-      (element): element is HTMLElement => element instanceof HTMLElement,
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement && !element.classList.contains('select-cell'),
     );
     cells.forEach((cell, index) => {
       cell.classList.add('resizable-col');
@@ -589,11 +597,12 @@ export class SeriesView {
   }
 
   private applySeriesColumnWidths(): void {
-    const columns = this.seriesColumnWidths.map((width) => `${width}px`).join(' ');
-    const total =
-      this.seriesColumnWidths.reduce((sum, width) => sum + width, 0) +
-      (this.seriesColumnWidths.length - 1) * 6 +
-      20;
+    const widths = this.selectionMode
+      ? [SELECT_COLUMN_WIDTH, ...this.seriesColumnWidths]
+      : this.seriesColumnWidths;
+    const columns = widths.map((width) => `${width}px`).join(' ');
+    const total = widths.reduce((sum, width) => sum + width, 0) + (widths.length - 1) * 6 + 20;
+    this.tableScroll.classList.toggle('selection-mode', this.selectionMode);
     this.tableScroll.style.setProperty('--series-columns', columns);
     this.tableScroll.style.setProperty('--series-table-width', `${total}px`);
   }
@@ -672,6 +681,9 @@ export class SeriesView {
         case 'export-csv':
           void this.exportCsv();
           break;
+        case 'delete-selected':
+          this.openDeleteSelectionDialog();
+          break;
         case 'analyse':
           void this.runAnalysis();
           break;
@@ -739,6 +751,16 @@ export class SeriesView {
       if (this.filterPopoverKey === key) this.closeFilterPopover();
       else this.openFilterPopover(key, button);
     });
+    this.tableHeader.addEventListener('change', (event) => {
+      const target = event.target as HTMLInputElement;
+      if (!target.classList.contains('select-all-input')) return;
+      for (const row of this.filteredRows) {
+        if (target.checked) this.selectedForDelete.add(row.index);
+        else this.selectedForDelete.delete(row.index);
+      }
+      this.renderVirtualRows();
+      this.updateSelectionUi();
+    });
     this.filterPopoverEl.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
       if (target.closest('[data-popover-close], [data-popover-cancel]')) {
@@ -794,21 +816,40 @@ export class SeriesView {
       });
     });
     this.tableRows.addEventListener('click', (event) => {
-      if ((event.target as HTMLElement).closest('.formula-input, .unit-input')) return;
+      if (
+        (event.target as HTMLElement).closest(
+          '.formula-input, .unit-input, .select-cell, .row-select-input',
+        )
+      ) {
+        return;
+      }
       const rowEl = (event.target as HTMLElement).closest<HTMLElement>('.table-row.virtual');
       if (!rowEl) return;
       const index = Number(rowEl.dataset.rowIndex);
       if (Number.isFinite(index)) this.selectRow(index);
     });
-    this.tableRows.addEventListener('contextmenu', (event) => {
+    this.tableRows.addEventListener('dblclick', (event) => {
       const target = event.target as HTMLElement;
-      if (target.closest('input, select, label')) return;
+      if (target.closest('.formula-input, .unit-input, input')) return;
       const rowEl = target.closest<HTMLElement>('.table-row.virtual');
       if (!rowEl) return;
       const index = Number(rowEl.dataset.rowIndex);
       if (!Number.isFinite(index)) return;
-      event.preventDefault();
-      this.openDeleteDialog(index);
+      this.selectionMode = true;
+      this.selectedForDelete.add(index);
+      this.applySeriesColumnWidths();
+      this.renderVirtualRows();
+      this.updateSelectionUi();
+    });
+    this.tableRows.addEventListener('change', (event) => {
+      const target = event.target as HTMLInputElement;
+      if (!target.classList.contains('row-select-input')) return;
+      const index = Number(target.dataset.rowIndex);
+      if (Number.isFinite(index)) {
+        if (target.checked) this.selectedForDelete.add(index);
+        else this.selectedForDelete.delete(index);
+      }
+      this.updateSelectionUi();
     });
     this.dialogEl.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
@@ -819,7 +860,7 @@ export class SeriesView {
         this.closeDeleteDialog();
         return;
       }
-      if (target.closest('[data-dialog-confirm]')) this.confirmDeleteRow();
+      if (target.closest('[data-dialog-confirm]')) this.confirmDeleteRows();
     });
     this.tableRows.addEventListener('input', (event) => {
       const target = event.target as HTMLElement;
@@ -916,7 +957,7 @@ export class SeriesView {
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (!this.active || this.destroyed) return;
-    if (this.pendingDeleteIndex != null) {
+    if (this.pendingDeleteIndexes != null) {
       if (event.key === 'Escape') {
         event.preventDefault();
         this.closeDeleteDialog();
@@ -928,6 +969,11 @@ export class SeriesView {
         event.preventDefault();
         this.closeFilterPopover();
       }
+      return;
+    }
+    if (this.selectionMode && event.key === 'Escape') {
+      event.preventDefault();
+      this.exitSelectionMode();
       return;
     }
     const target = event.target as HTMLElement | null;
@@ -961,6 +1007,10 @@ export class SeriesView {
     this.series = series;
     this.masterSec = 0;
     this.timelinePlaying = false;
+    this.selectionMode = false;
+    this.selectedForDelete.clear();
+    this.applySeriesColumnWidths();
+    this.updateSelectionUi();
     this.analyseBtn.disabled = false;
     this.interpretBtn.disabled = false;
     this.exportPdfBtn.disabled = false;
@@ -2518,7 +2568,9 @@ export class SeriesView {
       const formula = this.formulas.get(row.parameterKey) ?? '';
       const computed = this.computeCell(formula, row);
       const unit = this.units.get(row.parameterKey) ?? '';
+      const checked = this.selectedForDelete.has(row.index) ? ' checked' : '';
       div.innerHTML =
+        `<div class="cell select-cell"><input type="checkbox" class="row-select-input" data-row-index="${row.index}"${checked} aria-label="Sélectionner la ligne ${row.index + 1}" /></div>` +
         `<div class="cell mono">${escapeHtml(formatRelative(rel))}</div>` +
         `<div class="cell mono">${escapeHtml(formatTimestampLocal(row.timestampMs))}</div>` +
         `<div class="cell mono">${escapeHtml(row.ecu)}</div>` +
@@ -2550,30 +2602,69 @@ export class SeriesView {
     }
   }
 
-  private openDeleteDialog(index: number): void {
+  private updateSelectionUi(): void {
+    const count = this.selectedForDelete.size;
+    this.deleteSelectedBtn.classList.toggle('hidden', count === 0);
+    this.deleteSelectedBtn.textContent = count > 0 ? `Supprimer (${count})` : 'Supprimer';
+    const selectAll = this.tableHeader.querySelector<HTMLInputElement>('.select-all-input');
+    if (selectAll) {
+      const visible = this.filteredRows;
+      const selectedVisible = visible.filter((row) => this.selectedForDelete.has(row.index)).length;
+      selectAll.checked = visible.length > 0 && selectedVisible === visible.length;
+      selectAll.indeterminate = selectedVisible > 0 && selectedVisible < visible.length;
+    }
+  }
+
+  private exitSelectionMode(): void {
+    this.selectionMode = false;
+    this.selectedForDelete.clear();
+    this.applySeriesColumnWidths();
+    this.renderVirtualRows();
+    this.updateSelectionUi();
+  }
+
+  private openDeleteSelectionDialog(): void {
     const series = this.series;
-    const row = series?.rows[index];
-    if (!series || !row) return;
-    this.pendingDeleteIndex = index;
-    const hex = decimalToHex(row.rawValue);
-    const formula = this.formulas.get(row.parameterKey) ?? '';
-    const computed = this.computeCell(formula, row);
-    const unit = (this.units.get(row.parameterKey) ?? '').trim();
-    const computedText = computed.text ? `${computed.text}${unit ? ` ${unit}` : ''}` : '—';
-    const rel = (row.timestampMs - series.startMs) / 1000;
-    const fields: Array<[string, string]> = [
-      ['Ligne', `#${row.index + 1}`],
-      ['Temps relatif', formatRelative(rel)],
-      ['Horodatage', formatTimestampLocal(row.timestampMs)],
-      ['ECU', row.ecu],
-      ['Nom ECU', row.ecuName || '—'],
-      ['DID', row.did],
-      ['Nom DID', row.parameterName || '—'],
-      ['Data brute (hex)', hex || '—'],
-      ['Data brute (d)', row.rawValue || '—'],
-      ['Data calculé', computedText],
-    ];
-    const onlyRow = series.rows.length <= 1;
+    if (!series) return;
+    const indexes = [...this.selectedForDelete]
+      .filter((index) => index >= 0 && index < series.rows.length)
+      .sort((a, b) => a - b);
+    if (indexes.length === 0) return;
+    this.pendingDeleteIndexes = indexes;
+    const onlyRow = series.rows.length <= 1 || indexes.length >= series.rows.length;
+    const dialogTitle = this.dialogEl.querySelector<HTMLElement>('#delete-dialog-title');
+    if (dialogTitle) {
+      dialogTitle.textContent =
+        indexes.length === 1 ? 'Supprimer la ligne' : `Supprimer ${indexes.length} lignes`;
+    }
+    let fields: Array<[string, string]> = [];
+    if (indexes.length === 1) {
+      const row = series.rows[indexes[0]];
+      const hex = decimalToHex(row.rawValue);
+      const formula = this.formulas.get(row.parameterKey) ?? '';
+      const computed = this.computeCell(formula, row);
+      const unit = (this.units.get(row.parameterKey) ?? '').trim();
+      const computedText = computed.text ? `${computed.text}${unit ? ` ${unit}` : ''}` : '—';
+      const rel = (row.timestampMs - series.startMs) / 1000;
+      fields = [
+        ['Ligne', `#${row.index + 1}`],
+        ['Temps relatif', formatRelative(rel)],
+        ['Horodatage', formatTimestampLocal(row.timestampMs)],
+        ['ECU', row.ecu],
+        ['Nom ECU', row.ecuName || '—'],
+        ['DID', row.did],
+        ['Nom DID', row.parameterName || '—'],
+        ['Data brute (hex)', hex || '—'],
+        ['Data brute (d)', row.rawValue || '—'],
+        ['Data calculé', computedText],
+      ];
+    } else {
+      fields = [
+        ['Mesures sélectionnées', String(indexes.length)],
+        ['Première ligne', `#${indexes[0] + 1}`],
+        ['Dernière ligne', `#${indexes[indexes.length - 1] + 1}`],
+      ];
+    }
     this.dialogBodyEl.innerHTML =
       '<div class="dialog-grid">' +
       fields
@@ -2585,41 +2676,49 @@ export class SeriesView {
         .join('') +
       '</div>' +
       (onlyRow
-        ? '<div class="dialog-note">Impossible de supprimer la dernière mesure de la capture.</div>'
-        : '<div class="dialog-note">La suppression retire cette mesure du tableau, du graphique et des calculs (les fichiers importés ne sont pas modifiés).</div>');
+        ? '<div class="dialog-note">Impossible de supprimer toutes les mesures de la capture.</div>'
+        : `<div class="dialog-note">La suppression retire ${indexes.length === 1 ? 'cette mesure' : `ces ${indexes.length} mesures`} du tableau, du graphique et des calculs (les fichiers importés ne sont pas modifiés).</div>`);
     this.dialogConfirmBtn.disabled = onlyRow;
-    this.dialogConfirmBtn.textContent = onlyRow ? 'Suppression impossible' : 'Supprimer la ligne';
+    this.dialogConfirmBtn.textContent = onlyRow
+      ? 'Suppression impossible'
+      : indexes.length === 1
+        ? 'Supprimer la ligne'
+        : `Supprimer ${indexes.length} lignes`;
     this.dialogEl.classList.remove('hidden');
     this.dialogCancelBtn.focus();
   }
 
   private closeDeleteDialog(): void {
-    this.pendingDeleteIndex = null;
+    this.pendingDeleteIndexes = null;
     this.dialogEl.classList.add('hidden');
   }
 
-  private confirmDeleteRow(): void {
-    const index = this.pendingDeleteIndex;
+  private confirmDeleteRows(): void {
+    const indexes = this.pendingDeleteIndexes;
     this.closeDeleteDialog();
-    if (index != null) this.deleteRow(index);
+    if (indexes && indexes.length > 0) this.deleteRows(indexes);
   }
 
-  private deleteRow(index: number): void {
+  private deleteRows(indexes: number[]): void {
     const series = this.series;
     if (!series) return;
     const oldDomain = this.domain;
     const wasFull =
       Math.abs(this.viewport.start - oldDomain.start) < 1e-6 &&
       Math.abs(this.viewport.end - oldDomain.end) < 1e-6;
-    const updated = removeSeriesRow(series, index);
-    if (updated === series) return;
+    const updated = removeSeriesRows(series, indexes);
+    if (updated === series) {
+      this.callbacks.onToast('Suppression impossible pour cette sélection.', 'error');
+      return;
+    }
+    const deletedCount = series.rows.length - updated.rows.length;
     this.series = updated;
     this.rowTimes = updated.rows.map((row) => row.timestampMs);
-    if (this.selectedRowIndex != null) {
-      if (this.selectedRowIndex === index) this.selectedRowIndex = null;
-      else if (this.selectedRowIndex > index) this.selectedRowIndex -= 1;
-    }
+    this.selectedRowIndex = null;
     this.currentRowIndex = null;
+    this.selectionMode = false;
+    this.selectedForDelete.clear();
+    this.applySeriesColumnWidths();
     this.buildChips();
     this.buildFilterOptions();
     this.domain = this.computeDomain();
@@ -2632,10 +2731,11 @@ export class SeriesView {
     this.applyChartData();
     this.updateStats();
     this.updateFilters();
+    this.updateSelectionUi();
     this.updateSyncUi();
     this.syncFromPlayer();
     this.callbacks.onToast(
-      `Ligne #${index + 1} supprimée de l'affichage (${updated.rows.length} mesures restantes).`,
+      `${deletedCount} mesure(s) supprimée(s) de l'affichage (${updated.rows.length} mesures restantes).`,
       'info',
     );
   }

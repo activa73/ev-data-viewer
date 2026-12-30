@@ -1831,6 +1831,26 @@ select {
   padding: 0 10px;
 }
 
+.select-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.table-scroll:not(.selection-mode) .select-cell {
+  display: none;
+}
+
+.row-select-input,
+.select-all-input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 .col-resize-handle {
   position: absolute;
   top: 0;

@@ -8,13 +8,18 @@ function median(values: number[]): number | null {
 }
 
 /**
- * Retire une mesure d'une série et recalcule index, paramètres, bornes et durées.
- * Retourne la série d'origine si l'index est invalide ou si c'est la dernière ligne.
+ * Retire une ou plusieurs mesures d'une série et recalcule index, paramètres,
+ * bornes et durées. Retourne la série d'origine si rien n'est supprimé ou si
+ * toutes les lignes seraient retirées.
  */
-export function removeSeriesRow(series: SeriesData, rowIndex: number): SeriesData {
-  if (!Number.isInteger(rowIndex) || rowIndex < 0 || rowIndex >= series.rows.length) return series;
-  if (series.rows.length <= 1) return series;
-  const remaining = series.rows.filter((row) => row.index !== rowIndex);
+export function removeSeriesRows(series: SeriesData, rowIndexes: Iterable<number>): SeriesData {
+  const toRemove = new Set<number>();
+  for (const index of rowIndexes) {
+    if (Number.isInteger(index) && index >= 0 && index < series.rows.length) toRemove.add(index);
+  }
+  if (toRemove.size === 0 || series.rows.length <= 1) return series;
+  const remaining = series.rows.filter((row) => !toRemove.has(row.index));
+  if (remaining.length === 0 || remaining.length === series.rows.length) return series;
   const rows: SeriesRow[] = remaining.map((row, index) => ({ ...row, index }));
 
   const order = new Map(series.parameters.map((parameter, index) => [parameter.key, index]));
@@ -85,4 +90,8 @@ export function removeSeriesRow(series: SeriesData, rowIndex: number): SeriesDat
     endMs,
     durationMs: endMs - startMs,
   };
+}
+
+export function removeSeriesRow(series: SeriesData, rowIndex: number): SeriesData {
+  return removeSeriesRows(series, [rowIndex]);
 }

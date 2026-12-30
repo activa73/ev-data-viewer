@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import seriesCsv from './fixtures/series.csv?raw';
 import { parseSeriesCsv } from '../src/lib/parseSeries';
-import { removeSeriesRow } from '../src/lib/seriesEdit';
+import { removeSeriesRow, removeSeriesRows } from '../src/lib/seriesEdit';
 
 const HEADER =
   'horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data\n';
@@ -62,5 +62,15 @@ describe('removeSeriesRow', () => {
     );
     expect(removeSeriesRow(two, -1)).toBe(two);
     expect(removeSeriesRow(two, 5)).toBe(two);
+  });
+
+  it('supprime plusieurs lignes en une fois et refuse de tout supprimer', () => {
+    const data = parseSeriesCsv(seriesCsv, 'series.csv');
+    const updated = removeSeriesRows(data, [1, 3, 5]);
+    expect(updated.rows).toHaveLength(100);
+    expect(updated.rows.map((row) => row.index)).toEqual(updated.rows.map((_, index) => index));
+    expect(updated.parameters[0].points).toHaveLength(100);
+    expect(removeSeriesRows(data, [])).toBe(data);
+    expect(removeSeriesRows(data, data.rows.map((row) => row.index))).toBe(data);
   });
 });
