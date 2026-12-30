@@ -229,6 +229,11 @@ export class SeriesView {
   private currentInterpretation = '';
   private audioPeaks: Float32Array | null = null;
   private transcribing = false;
+  private masterSec = 0;
+  private virtualPlaying = false;
+  private virtualLastTs = 0;
+  private transcriptTimeEls: HTMLElement[] = [];
+  private readonly timeMasterEl: HTMLElement;
   private readonly timeAudioEl: HTMLElement;
   private readonly rateSelect: HTMLSelectElement;
   private readonly volumeInput: HTMLInputElement;
@@ -326,6 +331,9 @@ export class SeriesView {
             <div class="sync-head-main">
               <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
               <div class="sync-title">Synchronisation <span class="muted">audio ↔ CSV</span></div>
+            </div>
+            <div class="time-readouts">
+              <div class="time-line"><span class="time-label">Temps relatif</span><span class="time-value mono" data-time-master>00:00.000 / 00:00.000</span></div>
             </div>
           </div>
           <div class="sync-controls">
@@ -488,6 +496,7 @@ export class SeriesView {
       this.resizeInterpretation();
     });
     this.transcribeModelSelect.value = loadStoredTranscribeModel();
+    this.timeMasterEl = query(container, '[data-time-master]');
     this.timeAudioEl = query(container, '[data-time-audio]');
     this.rateSelect = query(container, '[data-rate]');
     this.volumeInput = query(container, '[data-volume]');
@@ -638,7 +647,7 @@ export class SeriesView {
           this.resetViewport();
           break;
         case 'play':
-          this.player.toggle();
+          this.togglePlayback();
           break;
         case 'change-data':
           this.callbacks.onRequestData();
@@ -827,6 +836,52 @@ export class SeriesView {
     window.addEventListener('keydown', this.onKeyDown);
   }
 
+  private isPlaying(): boolean {
+    return this.player.track ? !this.player.paused : this.virtualPlaying;
+  }
+
+  private togglePlayback(): void {
+    if (this.player.track) {
+      this.player.toggle();
+      return;
+    }
+    const durationSec = (this.series?.durationMs ?? 0) / 1000;
+    if (this.virtualPlaying) {
+      this.virtualPlaying = false;
+      if (this.rafId != null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.syncFromPlayer();
+      return;
+    }
+    if (durationSec <= 0) return;
+    if (this.masterSec >= durationSec - 0.001) this.masterSec = 0;
+    this.virtualPlaying = true;
+    this.virtualLastTs = performance.now();
+    this.syncFromPlayer();
+    this.ensureLoop();
+  }
+
+  private transcriptTimeLabel(audioSec: number): string {
+    const displaySec = this.player.track ? audioSec - this.offsetSec : audioSec;
+    return formatRelative(displaySec);
+  }
+
+  private updateTranscriptTimes(): void {
+    this.currentTranscript.forEach((segment, index) => {
+      const element = this.transcriptTimeEls[index];
+      if (element) element.textContent = this.transcriptTimeLabel(segment.startSec);
+    });
+  }
+
+  private transcriptForAnalysis(): TranscriptSegment[] {
+    return this.currentTranscript.map((segment) => ({
+      ...segment,
+      startSec: this.player.track ? segment.startSec - this.offsetSec : segment.startSec,
+    }));
+  }
+
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (!this.active || this.destroyed) return;
     if (this.pendingDeleteIndex != null) {
@@ -852,16 +907,20 @@ export class SeriesView {
     }
     if (event.code === 'Space') {
       if (target?.tagName === 'BUTTON') return;
-      if (!this.player.track) return;
       event.preventDefault();
-      this.player.toggle();
+      this.togglePlayback();
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      if (!this.player.track) return;
       event.preventDefault();
       const direction = event.key === 'ArrowLeft' ? -1 : 1;
       const step = event.shiftKey ? 5 : event.altKey ? 0.05 : 1;
-      this.player.seekBy(direction * step);
-      this.syncFromPlayer();
+      if (this.player.track) {
+        this.player.seekBy(direction * step);
+        this.syncFromPlayer();
+      } else {
+        const durationSec = (this.series?.durationMs ?? 0) / 1000;
+        this.masterSec = clamp(this.masterSec + direction * step, 0, durationSec);
+        this.syncFromPlayer();
+      }
     } else if (event.key === ',' || event.key === '.') {
       if (!this.player.track) return;
       event.preventDefault();
@@ -875,6 +934,8 @@ export class SeriesView {
 
   setData(series: SeriesData): void {
     this.series = series;
+    this.masterSec = 0;
+    this.virtualPlaying = false;
     this.interpretBtn.disabled = false;
     this.exportPdfBtn.disabled = false;
     this.currentTranscript = [];
@@ -957,6 +1018,7 @@ export class SeriesView {
     if (this.destroyed) return;
     const token = ++this.audioToken;
     this.audioPeaks = null;
+    this.virtualPlaying = false;
     this.resetTranscript();
     this.player.pause();
     this.waveform.setTrack(null);
@@ -1184,6 +1246,7 @@ export class SeriesView {
     const next = roundOffsetSec(valueSec);
     this.offsetSec = next;
     this.waveform.setOffset(next);
+    this.updateTranscriptTimes();
     this.updateSyncUi();
     this.updateStats();
     this.syncFromPlayer();
@@ -1657,7 +1720,7 @@ export class SeriesView {
 
   private updateAudioHeader(): void {
     const hasAudio = !!this.player.track;
-    this.playBtn.disabled = !hasAudio;
+    this.playBtn.disabled = false;
     this.transcribeBtn.disabled = !hasAudio || this.transcribing;
     this.audioPanel.classList.toggle('hidden', !hasAudio);
   }
@@ -1679,6 +1742,7 @@ export class SeriesView {
   private resetTranscript(): void {
     const hadTranscript = this.currentTranscript.length > 0;
     this.currentTranscript = [];
+    this.transcriptTimeEls = [];
     this.transcriptEl.replaceChildren();
     this.transcriptEl.classList.add('hidden');
     this.exportTranscriptBtn.disabled = true;
@@ -1713,13 +1777,15 @@ export class SeriesView {
   private renderTranscriptSegments(segments: TranscriptSegment[]): void {
     this.resetInterpretation();
     this.currentTranscript = segments.map((segment) => ({ ...segment }));
+    this.transcriptTimeEls = [];
     const fragment = document.createDocumentFragment();
     segments.forEach((segment, index) => {
       const row = document.createElement('div');
       row.className = 'transcript-segment';
       const time = document.createElement('span');
       time.className = 'transcript-time mono';
-      time.textContent = formatRelative(segment.startSec);
+      time.textContent = this.transcriptTimeLabel(segment.startSec);
+      this.transcriptTimeEls.push(time);
       const text = document.createElement('textarea');
       text.className = 'transcript-text';
       text.rows = 1;
@@ -1765,7 +1831,7 @@ export class SeriesView {
     const ecus = vehicle.ecuFileContent ? parseEcus(vehicle.ecuFileContent) : [];
     const formulas = Object.fromEntries(this.formulas);
     const units = Object.fromEntries(this.units);
-    const result = buildInterpretation(series, this.currentTranscript, {
+    const result = buildInterpretation(series, this.transcriptForAnalysis(), {
       vehicle,
       ecus,
       formulas,
@@ -1791,7 +1857,7 @@ export class SeriesView {
       const ecus = vehicle.ecuFileContent ? parseEcus(vehicle.ecuFileContent) : [];
       const formulas = Object.fromEntries(this.formulas);
       const units = Object.fromEntries(this.units);
-      const interpretation = buildInterpretation(series, this.currentTranscript, {
+      const interpretation = buildInterpretation(series, this.transcriptForAnalysis(), {
         vehicle,
         ecus,
         formulas,
@@ -1801,7 +1867,7 @@ export class SeriesView {
         ? this.currentInterpretation
         : interpretation.text;
       const transcript = this.currentTranscript.map((segment) => ({
-        time: formatRelative(segment.startSec),
+        time: this.transcriptTimeLabel(segment.startSec),
         text: segment.text,
       }));
       const track = this.player.track;
@@ -1982,7 +2048,7 @@ export class SeriesView {
     }
     if (!hasAudio) {
       this.syncHintEl.textContent =
-        "Chargez un fichier audio (.m4a) pour synchroniser la lecture avec les mesures.";
+        'Lecture sur le temps relatif des mesures. Chargez un fichier audio pour le synchroniser.';
     } else if (this.selectedRowIndex == null) {
       this.syncHintEl.textContent =
         'Sélectionnez une ligne du tableau, positionnez l’audio sur l’onde, puis « Caler ici » pour caler cette ligne. ' +
@@ -1998,6 +2064,13 @@ export class SeriesView {
   }
 
   private updateTimeLabels(): void {
+    const series = this.series;
+    const durationSec = (series?.durationMs ?? 0) / 1000;
+    const masterDisplay = clamp(this.masterSec, 0, durationSec);
+    this.setText(
+      this.timeMasterEl,
+      `${formatClock(masterDisplay)} / ${formatClock(durationSec)}`,
+    );
     const track = this.player.track;
     if (track) {
       const audioSec = this.player.currentTime;
@@ -2006,12 +2079,12 @@ export class SeriesView {
         `${formatClock(audioSec)} / ${formatClock(this.player.duration || track.duration)}`,
       );
     } else {
-      this.setText(this.timeAudioEl, 'Aucun audio');
+      this.setText(this.timeAudioEl, '—');
     }
   }
 
   private updatePlayButton(): void {
-    const playing = !!this.player.track && !this.player.paused;
+    const playing = this.isPlaying();
     // Ne pas réécrire le contenu du bouton à chaque frame : remplacer le SVG
     // entre pointerdown et pointerup ferait perdre le clic sur l'icône.
     if (playing === this.lastPlayingState) return;
@@ -2023,24 +2096,21 @@ export class SeriesView {
 
   private syncFromPlayer(): void {
     if (this.destroyed) return;
+    const series = this.series;
+    if (!series) return;
     const track = this.player.track;
-    if (!track) {
-      const series = this.series;
-      if (series) {
-        this.chart.setPlayhead(0);
-        this.waveform.setPlayhead(null);
-        this.updateCurrentRow(0);
-      }
-      this.updateTimeLabels();
-      this.updatePlayButton();
-      return;
+    if (track) {
+      const audioSec = this.player.currentTime;
+      this.masterSec = audioSec - this.offsetSec;
+      this.waveform.setPlayhead(audioSec);
+    } else {
+      const durationSec = series.durationMs / 1000;
+      this.masterSec = clamp(this.masterSec, 0, durationSec);
+      this.waveform.setPlayhead(null);
     }
-    const audioSec = this.player.currentTime;
-    const rel = audioSec - this.offsetSec;
-    this.chart.setPlayhead(rel);
-    this.waveform.setPlayhead(audioSec);
+    this.chart.setPlayhead(this.masterSec);
     this.updateTimeLabels();
-    this.updateCurrentRow(rel);
+    this.updateCurrentRow(this.masterSec);
     this.updatePlayButton();
   }
 
@@ -2056,7 +2126,7 @@ export class SeriesView {
     if (nextIndex === this.currentRowIndex) return;
     this.currentRowIndex = nextIndex;
     this.renderVirtualRows();
-    if (nextIndex != null && this.followInput.checked && this.active && !this.player.paused) {
+    if (nextIndex != null && this.followInput.checked && this.active && this.isPlaying()) {
       const position = this.filteredPosition.get(nextIndex);
       if (position != null) this.scrollToRowPosition(position);
     }
@@ -2066,7 +2136,11 @@ export class SeriesView {
     if (this.destroyed) return;
     const track = this.player.track;
     if (!track) {
-      this.syncFromPlayer();
+      if (this.virtualPlaying && this.active) {
+        this.ensureLoop();
+      } else {
+        this.syncFromPlayer();
+      }
       return;
     }
     if (!this.player.paused && this.active) {
@@ -2082,12 +2156,38 @@ export class SeriesView {
 
   private ensureLoop(): void {
     if (this.rafId != null) return;
+    this.virtualLastTs = performance.now();
     const tick = () => {
       this.rafId = null;
       if (this.destroyed) return;
-      if (!this.player.track) return;
+      if (this.player.track) {
+        if (!this.player.paused && this.active) {
+          this.syncFromPlayer();
+          this.rafId = requestAnimationFrame(tick);
+        } else {
+          this.syncFromPlayer();
+        }
+        return;
+      }
+      if (!this.virtualPlaying || !this.active) {
+        this.syncFromPlayer();
+        return;
+      }
+      const now = performance.now();
+      const deltaSec = Math.max(0, (now - this.virtualLastTs) / 1000);
+      this.virtualLastTs = now;
+      const durationSec = (this.series?.durationMs ?? 0) / 1000;
+      this.masterSec = Math.min(
+        durationSec,
+        this.masterSec + deltaSec * (Number(this.rateSelect.value) || 1),
+      );
+      if (this.masterSec >= durationSec) {
+        this.virtualPlaying = false;
+        this.syncFromPlayer();
+        return;
+      }
       this.syncFromPlayer();
-      if (!this.player.paused && this.active) {
+      if (this.virtualPlaying && this.active) {
         this.rafId = requestAnimationFrame(tick);
       }
     };
@@ -2103,16 +2203,8 @@ export class SeriesView {
       this.player.seek(audioSec);
       this.syncFromPlayer();
     } else {
-      // Sans audio : sélectionne la mesure la plus proche.
-      const targetMs = series.startMs + relSec * 1000;
-      let index = lastIndexAtOrBefore(this.rowTimes, targetMs);
-      if (index < 0) index = 0;
-      else if (index < series.rows.length - 1) {
-        const before = series.rows[index].timestampMs;
-        const after = series.rows[index + 1].timestampMs;
-        if (after - targetMs < targetMs - before) index++;
-      }
-      this.selectRow(index, false);
+      this.masterSec = clamp(relSec, 0, series.durationMs / 1000);
+      this.syncFromPlayer();
     }
   }
 
@@ -2124,13 +2216,14 @@ export class SeriesView {
     this.selectedRowIndex = index;
     const rel = (row.timestampMs - series.startMs) / 1000;
     const track = this.player.track;
-    if (track && seek) {
-      const audioSec = clamp(rel + this.offsetSec, 0, this.player.duration || track.duration);
-      this.player.seek(audioSec);
+    if (seek) {
+      if (track) {
+        const audioSec = clamp(rel + this.offsetSec, 0, this.player.duration || track.duration);
+        this.player.seek(audioSec);
+      } else {
+        this.masterSec = rel;
+      }
       this.syncFromPlayer();
-    } else if (!track) {
-      this.chart.setPlayhead(rel);
-      this.updateTimeLabels();
     }
     this.renderVirtualRows();
     this.updateSyncUi();
@@ -2536,11 +2629,12 @@ export class SeriesView {
     this.waveform.resize();
     this.renderVirtualRows();
     this.syncFromPlayer();
-    if (this.player.track && !this.player.paused) this.ensureLoop();
+    if (this.isPlaying()) this.ensureLoop();
   }
 
   onDeactivate(): void {
     this.active = false;
+    this.virtualPlaying = false;
     if (!this.player.paused) this.player.pause();
     if (this.rafId != null) {
       cancelAnimationFrame(this.rafId);

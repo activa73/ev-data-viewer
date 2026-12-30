@@ -1141,6 +1141,11 @@ select {
   text-transform: none;
 }
 
+.sync-head .time-label {
+  width: auto;
+  white-space: nowrap;
+}
+
 .sync-controls {
   display: flex;
   flex-wrap: wrap;
