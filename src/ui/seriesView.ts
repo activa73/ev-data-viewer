@@ -1758,7 +1758,8 @@ export class SeriesView {
       this.callbacks.onToast('Aucun transcript à exporter.', 'error');
       return;
     }
-    const fileName = `${series.fileName.replace(/\.csv$/i, '')}_Transcription.txt`;
+    const sourceName = this.player.track?.name || series.fileName;
+    const fileName = `${sourceName.replace(/\.[^.]+$/, '')}_Transcription.txt`;
     const content = `${lines.join('\n')}\n`;
     try {
       const result = await saveTextWithPicker({
