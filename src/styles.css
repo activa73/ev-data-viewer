@@ -853,8 +853,13 @@ select {
   display: block;
   width: 100%;
   height: 100%;
-  cursor: grab;
+  cursor: pointer;
   touch-action: none;
+}
+
+.chart-canvas.near-playhead,
+.chart-canvas.seeking {
+  cursor: ew-resize;
 }
 
 .chart-canvas.dragging {
@@ -983,6 +988,11 @@ select {
   height: 100%;
   cursor: pointer;
   touch-action: none;
+}
+
+.waveform-canvas.near-cursor,
+.waveform-canvas.seeking {
+  cursor: ew-resize;
 }
 
 .waveform-status {

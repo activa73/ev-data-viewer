@@ -183,6 +183,7 @@ export class TimeSeriesChart {
           if (rel != null) this.callbacks.onSeek?.(rel);
           return;
         }
+        this.canvas.classList.remove('near-playhead');
         const dx = event.clientX - this.drag.startX;
         if (Math.abs(dx) > 3) {
           this.drag.moved = true;
@@ -202,7 +203,7 @@ export class TimeSeriesChart {
         }
         return;
       }
-      this.canvas.style.cursor = this.isNearPlayhead(event.clientX) ? 'ew-resize' : '';
+      this.canvas.classList.toggle('near-playhead', this.isNearPlayhead(event.clientX));
       this.updateHover(event.clientX, event.clientY);
     });
     const endDrag = (event: PointerEvent) => {
@@ -210,6 +211,7 @@ export class TimeSeriesChart {
       const drag = this.drag;
       this.drag = null;
       this.canvas.classList.remove('dragging', 'seeking');
+      this.canvas.classList.toggle('near-playhead', this.isNearPlayhead(event.clientX));
       if (this.canvas.hasPointerCapture(drag.pointerId)) {
         this.canvas.releasePointerCapture(drag.pointerId);
       }
@@ -231,7 +233,7 @@ export class TimeSeriesChart {
     });
     this.canvas.addEventListener('pointerleave', () => {
       if (this.drag) return;
-      this.canvas.style.cursor = '';
+      this.canvas.classList.remove('near-playhead');
       this.hoverRel = null;
       this.hideTooltip();
       this.render();

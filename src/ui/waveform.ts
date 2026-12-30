@@ -59,6 +59,18 @@ export class WaveformView {
     this.resize();
   }
 
+  private isNearCursor(clientX: number): boolean {
+    if (!this.track || this.playheadAudio == null) return false;
+    const rect = this.canvas.getBoundingClientRect();
+    const plotWidth = rect.width - PLOT_PADDING.left - PLOT_PADDING.right;
+    if (plotWidth <= 0) return false;
+    const span = this.viewportState.end - this.viewportState.start;
+    if (span <= 0) return false;
+    const rel = this.playheadAudio - this.offset;
+    const x = rect.left + PLOT_PADDING.left + ((rel - this.viewportState.start) / span) * plotWidth;
+    return Math.abs(clientX - x) <= 9;
+  }
+
   private bindEvents(): void {
     const seekAt = (clientX: number): void => {
       if (!this.track || this.duration <= 0) return;
@@ -74,22 +86,32 @@ export class WaveformView {
     this.canvas.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !this.track) return;
       this.seeking = true;
+      this.canvas.classList.add('seeking');
+      this.canvas.classList.remove('near-cursor');
       this.canvas.setPointerCapture(event.pointerId);
       seekAt(event.clientX);
     });
     this.canvas.addEventListener('pointermove', (event) => {
-      if (!this.seeking) return;
-      seekAt(event.clientX);
+      if (this.seeking) {
+        seekAt(event.clientX);
+        return;
+      }
+      this.canvas.classList.toggle('near-cursor', this.isNearCursor(event.clientX));
     });
     const stop = (event: PointerEvent) => {
       if (!this.seeking) return;
       this.seeking = false;
+      this.canvas.classList.remove('seeking');
+      this.canvas.classList.toggle('near-cursor', this.isNearCursor(event.clientX));
       if (this.canvas.hasPointerCapture(event.pointerId)) {
         this.canvas.releasePointerCapture(event.pointerId);
       }
     };
     this.canvas.addEventListener('pointerup', stop);
     this.canvas.addEventListener('pointercancel', stop);
+    this.canvas.addEventListener('pointerleave', () => {
+      if (!this.seeking) this.canvas.classList.remove('near-cursor');
+    });
   }
 
   private readTheme(): void {
