@@ -169,8 +169,7 @@ export class SeriesView {
   private readonly statOffset: HTMLElement;
   private readonly warningsEl: HTMLElement;
   private readonly chipsEl: HTMLElement;
-  private readonly audioNameEl: HTMLElement;
-  private readonly audioSubEl: HTMLElement;
+  private readonly audioSizeEl: HTMLElement;
   private readonly changeAudioBtn: HTMLButtonElement;
   private readonly playBtn: HTMLButtonElement;
   private readonly timeCsvEl: HTMLElement;
@@ -243,8 +242,7 @@ export class SeriesView {
                 <div class="audio-title">
                   <span class="audio-icon">${ICONS.audio}</span>
                   <div class="audio-meta">
-                    <div class="audio-name" data-audio-name>Aucun fichier audio</div>
-                    <div class="audio-sub" data-audio-sub>Chargez le fichier .m4a associé au CSV pour synchroniser la lecture.</div>
+                    <span class="audio-size mono" data-audio-size>Aucun fichier audio</span>
                   </div>
                 </div>
               </div>
@@ -371,8 +369,7 @@ export class SeriesView {
     this.statOffset = query(container, '[data-stat="offset"]');
     this.warningsEl = query(container, '[data-warnings]');
     this.chipsEl = query(container, '[data-param-chips]');
-    this.audioNameEl = query(container, '[data-audio-name]');
-    this.audioSubEl = query(container, '[data-audio-sub]');
+    this.audioSizeEl = query(container, '[data-audio-size]');
     this.changeAudioBtn = query(container, '[data-action="change-audio"]');
     this.playBtn = query(container, '[data-action="play"]');
     this.timeCsvEl = query(container, '[data-time-csv]');
@@ -1456,14 +1453,13 @@ export class SeriesView {
   private updateAudioHeader(): void {
     const track = this.player.track;
     if (track) {
-      this.audioNameEl.textContent = track.name;
-      this.audioSubEl.textContent = `${formatFileSize(track.size)} · durée ${formatClock(track.duration)}`;
+      this.audioSizeEl.textContent = formatFileSize(track.size);
+      this.audioSizeEl.title = track.name;
       this.changeAudioBtn.textContent = "Changer l'audio";
       this.playBtn.disabled = false;
     } else {
-      this.audioNameEl.textContent = 'Aucun fichier audio';
-      this.audioSubEl.textContent =
-        'Chargez le fichier .m4a associé au CSV pour synchroniser la lecture.';
+      this.audioSizeEl.textContent = 'Aucun fichier audio';
+      this.audioSizeEl.removeAttribute('title');
       this.changeAudioBtn.textContent = "Charger l'audio";
       this.playBtn.disabled = true;
     }
