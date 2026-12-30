@@ -888,6 +888,12 @@ select {
 
 /* ---------- Audio & transport ---------- */
 
+.audio-panel {
+  /* Même largeur que la zone graphique : tout le bloc audio (en-tête,
+     onde, transport, synchronisation) reste aligné sur le graphique. */
+  width: calc(100% - 320px);
+}
+
 .audio-head {
   border-bottom: none;
 }
@@ -933,9 +939,7 @@ select {
 
 .waveform-wrap {
   position: relative;
-  /* Même largeur que la zone graphique : le panneau des paramètres (320 px)
-     occupe la même colonne à droite, pour aligner les deux axes temporels. */
-  width: calc(100% - 320px);
+  width: 100%;
   height: 108px;
   border-top: 1px solid var(--border-soft);
   border-bottom: 1px solid var(--border-soft);
@@ -1908,7 +1912,7 @@ select {
     border-top: 1px solid var(--border-soft);
   }
 
-  .waveform-wrap {
+  .audio-panel {
     width: 100%;
   }
 }
