@@ -100,10 +100,7 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
       const picker = options.picker ?? getSavePicker();
       if (picker) {
         busy = true;
-        void picker({
-          suggestedName: name,
-          types: [{ description: options.description, accept: options.accept }],
-        })
+        void picker({ suggestedName: name })
           .then(async (handle) => {
             const writable = await handle.createWritable();
             await writable.write(options.content);
