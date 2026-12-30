@@ -22,6 +22,7 @@ import {
 import { saveTextWithPicker } from '../lib/fileSave';
 import { evaluateFormula, formatComputedValue } from '../lib/formula';
 import { buildInterpretation } from '../lib/interpretation';
+import { loadVehicleSettings, parseEcus } from '../lib/vehicleSettings';
 import {
   attachResizeHandle,
   loadColumnWidths,
@@ -1632,11 +1633,12 @@ export class SeriesView {
   }
 
   private resetTranscript(): void {
+    const hadTranscript = this.currentTranscript.length > 0;
     this.currentTranscript = [];
     this.transcriptEl.replaceChildren();
     this.transcriptEl.classList.add('hidden');
     this.exportTranscriptBtn.disabled = true;
-    this.resetInterpretation();
+    if (hadTranscript) this.resetInterpretation();
     this.transcriptStatusEl.classList.remove('error');
     this.transcriptStatusEl.textContent = this.player.track
       ? 'Transcription locale avec Whisper (le modèle est téléchargé une seule fois puis mis en cache).'
@@ -1703,7 +1705,9 @@ export class SeriesView {
       this.callbacks.onToast('Aucune donnée à interpréter.', 'error');
       return;
     }
-    const result = buildInterpretation(series, this.currentTranscript);
+    const vehicle = loadVehicleSettings();
+    const ecus = vehicle.ecuFileContent ? parseEcus(vehicle.ecuFileContent) : [];
+    const result = buildInterpretation(series, this.currentTranscript, { vehicle, ecus });
     this.currentInterpretation = result.text;
     this.interpretationEl.textContent = result.text;
     this.interpretationWrap.classList.remove('hidden');

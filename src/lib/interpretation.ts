@@ -1,6 +1,12 @@
 import { formatClock } from './time';
 import type { TranscriptSegment } from './transcript';
 import type { SeriesData } from './types';
+import type { EcuEntry, VehicleSettings } from './vehicleSettings';
+
+export interface InterpretationContext {
+  vehicle?: VehicleSettings;
+  ecus?: EcuEntry[];
+}
 
 export type TransitionKind = 'on' | 'off' | 'up' | 'down' | 'change';
 export type ActionKind = 'on' | 'off' | 'up' | 'down';
@@ -118,9 +124,27 @@ function formatRate(value: number): string {
   return value.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 }
 
+function normalizeEcuAddress(value: string): string {
+  return value.trim().replace(/^0x/i, '').toUpperCase();
+}
+
+function formatEcuLine(address: string, ecu: EcuEntry | undefined): string {
+  if (!ecu) {
+    return `- ECU ${address} — informations calculateur indisponibles (chargez le fichier des calculateurs dans Paramètres).`;
+  }
+  const details: string[] = [];
+  if (ecu.bus) details.push(ecu.bus);
+  if (ecu.supplier) details.push(`fournisseur ${ecu.supplier}`);
+  if (ecu.softwareVersion) details.push(`version logicielle ${ecu.softwareVersion}`);
+  if (ecu.partNumber) details.push(`réf. pièce / étalonnage ${ecu.partNumber}`);
+  const suffix = details.length > 0 ? ` (${details.join(' · ')})` : '';
+  return `- ECU ${address} — ${ecu.name}${suffix}`;
+}
+
 export function buildInterpretation(
   series: SeriesData,
   segments: TranscriptSegment[],
+  context: InterpretationContext = {},
 ): InterpretationResult {
   const durationSec = series.durationMs / 1000;
   const rate = durationSec > 0 ? series.rows.length / durationSec : 0;
@@ -200,6 +224,59 @@ export function buildInterpretation(
   const lines: string[] = [];
   lines.push(`Interprétation du test — ${series.fileName}`);
   lines.push('');
+
+  const vehicle = context.vehicle;
+  const vehicleLines: string[] = [];
+  if (vehicle) {
+    const entries: Array<[string, string]> = [
+      ['Année', vehicle.year],
+      ['Modèle', vehicle.model],
+      ['Finition', vehicle.trim],
+      ['Batterie', vehicle.battery],
+      ['Pays', vehicle.country],
+      ['Dongle OBD2', vehicle.dongle],
+    ];
+    for (const [label, value] of entries) {
+      if (value.trim()) vehicleLines.push(`- ${label} : ${value.trim()}`);
+    }
+  }
+  lines.push('Véhicule');
+  if (vehicleLines.length > 0) {
+    lines.push(...vehicleLines);
+  } else {
+    lines.push('- Informations véhicule non renseignées (menu Paramètres).');
+  }
+  lines.push('');
+
+  const involvedAddresses: string[] = [];
+  const seenAddresses = new Set<string>();
+  for (const row of series.rows) {
+    const address = normalizeEcuAddress(row.ecu);
+    if (!address || seenAddresses.has(address)) continue;
+    seenAddresses.add(address);
+    involvedAddresses.push(address);
+  }
+  const ecus = context.ecus ?? [];
+  lines.push('Calculateurs concernés');
+  if (involvedAddresses.length === 0) {
+    lines.push('- Aucun ECU identifié dans les données.');
+  } else {
+    for (const address of involvedAddresses) {
+      const matchingRow = series.rows.find(
+        (row) => normalizeEcuAddress(row.ecu) === address,
+      );
+      const ecu =
+        ecus.find((entry) => normalizeEcuAddress(entry.address) === address) ??
+        ecus.find(
+          (entry) =>
+            !!matchingRow?.ecuName &&
+            entry.name.toUpperCase() === matchingRow.ecuName.trim().toUpperCase(),
+        );
+      lines.push(formatEcuLine(address, ecu));
+    }
+  }
+  lines.push('');
+
   lines.push('Données analysées');
   lines.push(`- Durée : ${formatClock(durationSec)}`);
   lines.push(

@@ -77,4 +77,39 @@ describe('buildInterpretation', () => {
     expect(result.text).toContain('Aucun transcript disponible');
     expect(result.text).toContain("4 changement(s) d'état");
   });
+
+  it("ajoute les informations véhicule et le calculateur concerné à l'en-tête", () => {
+    const result = buildInterpretation(SERIES, SEGMENTS, {
+      vehicle: {
+        year: '2025',
+        model: 'Renault 5 E-Tech',
+        trim: 'Techno',
+        battery: '52 kWh',
+        country: 'France',
+        dongle: 'Vgate vLinker MC',
+        ecuFileName: 'Calculateurs disponibles.txt',
+        ecuFileContent: '',
+      },
+      ecus: [
+        {
+          name: 'CM -PowertrainCtrl',
+          address: 'DA',
+          bus: '29 bit',
+          supplier: '',
+          softwareVersion: '37D32290R',
+          partNumber: 'CFB94A54',
+        },
+      ],
+    });
+    expect(result.text).toContain('Véhicule');
+    expect(result.text).toContain('- Modèle : Renault 5 E-Tech');
+    expect(result.text).toContain('- Finition : Techno');
+    expect(result.text).toContain('- Année : 2025');
+    expect(result.text).toContain('- Batterie : 52 kWh');
+    expect(result.text).toContain('- Pays : France');
+    expect(result.text).toContain('Calculateurs concernés');
+    expect(result.text).toContain(
+      '- ECU DA — CM -PowertrainCtrl (29 bit · version logicielle 37D32290R · réf. pièce / étalonnage CFB94A54)',
+    );
+  });
 });
