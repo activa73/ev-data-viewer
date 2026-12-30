@@ -22,9 +22,7 @@ function getSavePicker(): ShowSaveFilePicker | null {
   return typeof picker === 'function' ? picker.bind(window) : null;
 }
 
-export function canSaveWithPicker(): boolean {
-  return getSavePicker() !== null;
-}
+
 
 /**
  * Demande le chemin via le dialogue « Enregistrer sous » puis écrit le texte.
@@ -39,7 +37,9 @@ export async function saveTextWithPicker(options: {
 }): Promise<string | null> {
   const picker = getSavePicker();
   if (!picker) {
-    throw new Error('Enregistrement direct non pris en charge par ce navigateur.');
+    throw new Error(
+      'Enregistrement direct non pris en charge par ce navigateur (utilisez Chrome ou Edge en HTTPS/localhost).',
+    );
   }
   try {
     const handle = await picker({

@@ -19,7 +19,7 @@ import {
   formatOffsetMs,
   parseOffsetMsInput,
 } from '../lib/format';
-import { canSaveWithPicker, saveTextWithPicker } from '../lib/fileSave';
+import { saveTextWithPicker } from '../lib/fileSave';
 import { evaluateFormula, formatComputedValue } from '../lib/formula';
 import {
   attachResizeHandle,
@@ -442,11 +442,6 @@ export class SeriesView {
     this.transcribeBtn = query(container, '[data-action="transcribe"]');
     this.exportTranscriptBtn = query(container, '[data-action="export-transcript"]');
     this.exportSyncBtn = query(container, '[data-action="export-sync"]');
-    if (!canSaveWithPicker()) {
-      const unavailable = 'Enregistrement direct non pris en charge par ce navigateur';
-      this.exportTranscriptBtn.title = unavailable;
-      this.exportSyncBtn.title = unavailable;
-    }
     this.transcribeModelSelect = query(container, '[data-transcribe-model]');
     this.transcriptStatusEl = query(container, '[data-transcript-status]');
     this.transcriptEl = query(container, '[data-transcript]');
@@ -1630,7 +1625,7 @@ export class SeriesView {
     }
     this.transcriptEl.replaceChildren(fragment);
     this.transcriptEl.classList.remove('hidden');
-    this.exportTranscriptBtn.disabled = segments.length === 0 || !canSaveWithPicker();
+    this.exportTranscriptBtn.disabled = segments.length === 0;
   }
 
   private collectTranscriptLines(): string[] {
@@ -1724,9 +1719,8 @@ export class SeriesView {
 
   private updateSyncUi(): void {
     const hasAudio = !!this.player.track;
-    const pickerAvailable = canSaveWithPicker();
     for (const control of this.syncControls) control.disabled = !hasAudio;
-    this.exportSyncBtn.disabled = !hasAudio || !pickerAvailable;
+    this.exportSyncBtn.disabled = !hasAudio;
     this.anchorBtn.disabled = !(hasAudio && this.selectedRowIndex != null);
     if (document.activeElement !== this.offsetInput) {
       this.offsetInput.value = hasAudio ? String(Math.round(this.offsetSec * 1000)) : '0';
