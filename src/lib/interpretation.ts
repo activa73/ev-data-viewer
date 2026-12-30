@@ -1,3 +1,4 @@
+import { formatNumber } from './format';
 import { evaluateFormula, formatComputedValue } from './formula';
 import { formatClock } from './time';
 import type { TranscriptSegment } from './transcript';
@@ -164,6 +165,14 @@ export function buildInterpretation(
 
   const transitions: DetectedTransition[] = [];
   const parameterLabels: string[] = [];
+  const analogSummaries: Array<{
+    label: string;
+    mean: number;
+    min: number;
+    max: number;
+    count: number;
+    unit: string;
+  }> = [];
   let calculatedParameters = 0;
   for (const [key, rows] of rowsByParameter) {
     const first = rows[0];
@@ -176,11 +185,16 @@ export function buildInterpretation(
       formula ? `${label} — calculé (${formula}${unit ? `, unité ${unit}` : ''})` : label,
     );
     let previous: { value: string; numeric: number | null } | null = null;
+    const numericValues: number[] = [];
     for (const row of rows) {
       const raw = row.rawValue.trim();
       if (!raw || raw === '—') continue;
       let value = raw;
       let numeric: number | null = row.value;
+      if (numeric == null) {
+        const parsed = Number(raw.replace(',', '.'));
+        numeric = Number.isFinite(parsed) ? parsed : null;
+      }
       if (formula) {
         const evaluated = evaluateFormula(formula, { raw: row.value, hex: row.value });
         if (evaluated.ok && evaluated.value != null) {
@@ -188,6 +202,7 @@ export function buildInterpretation(
           numeric = evaluated.value;
         }
       }
+      if (numeric != null && Number.isFinite(numeric)) numericValues.push(numeric);
       if (previous && (previous.numeric !== numeric || previous.value !== value)) {
         const changed =
           previous.numeric != null && numeric != null
@@ -205,6 +220,21 @@ export function buildInterpretation(
         }
       }
       previous = { value, numeric };
+    }
+    if (numericValues.length >= 2) {
+      const distinct = new Set(numericValues.map((entry) => Math.round(entry * 1e9) / 1e9));
+      const purelyBinary = [...distinct].every((entry) => entry === 0 || entry === 1);
+      if (!purelyBinary && distinct.size >= 2) {
+        const total = numericValues.reduce((sum, entry) => sum + entry, 0);
+        analogSummaries.push({
+          label,
+          mean: total / numericValues.length,
+          min: Math.min(...numericValues),
+          max: Math.max(...numericValues),
+          count: numericValues.length,
+          unit,
+        });
+      }
     }
   }
   transitions.sort((a, b) => a.timeSec - b.timeSec);
@@ -317,6 +347,20 @@ export function buildInterpretation(
   }
   if (parameterLabels.length > 8) {
     lines.push(`  · … et ${parameterLabels.length - 8} autre(s)`);
+  }
+  if (analogSummaries.length > 0) {
+    lines.push('');
+    lines.push('Valeurs moyennes (paramètres analogiques)');
+    for (const summary of analogSummaries.slice(0, 12)) {
+      const suffix = summary.unit ? ` ${summary.unit}` : '';
+      lines.push(
+        `- ${summary.label} : ${formatNumber(summary.mean)}${suffix} en moyenne ` +
+          `(min ${formatNumber(summary.min)}${suffix}, max ${formatNumber(summary.max)}${suffix}, ${summary.count} mesures)`,
+      );
+    }
+    if (analogSummaries.length > 12) {
+      lines.push(`- … et ${analogSummaries.length - 12} autre(s) paramètre(s) analogique(s).`);
+    }
   }
   lines.push('');
   lines.push('Chronologie des changements');

@@ -122,5 +122,36 @@ describe('buildInterpretation', () => {
     expect(result.text).toContain('calculé (raw * 10, unité %)');
     expect(result.text).toContain('0 % → 10 %');
     expect(result.matches).toHaveLength(4);
+    expect(result.text).toContain('Valeurs moyennes (paramètres analogiques)');
+    expect(result.text).toContain('4 % en moyenne (min 0 %, max 10 %, 5 mesures)');
+  });
+
+  it('affiche la moyenne des paramètres analogiques mais pas des booléens 0/1', () => {
+    const binary = buildInterpretation(SERIES, []);
+    expect(binary.text).not.toContain('Valeurs moyennes (paramètres analogiques)');
+
+    const analogSeries: SeriesData = {
+      ...SERIES,
+      rows: [
+        makeRow(0, 0, '0'),
+        makeRow(1, 1000, '10'),
+        makeRow(2, 2000, '20'),
+        makeRow(3, 3000, '30'),
+      ],
+      parameters: [
+        {
+          ...SERIES.parameters[0],
+          name: 'Température batterie',
+          min: 0,
+          max: 30,
+        },
+      ],
+    };
+    const analog = buildInterpretation(analogSeries, [], {
+      units: { '0xDA/02D2': '°C' },
+    });
+    expect(analog.text).toContain('Valeurs moyennes (paramètres analogiques)');
+    expect(analog.text).toContain('15 °C en moyenne');
+    expect(analog.text).toContain('min 0 °C, max 30 °C, 4 mesures');
   });
 });
