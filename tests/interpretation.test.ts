@@ -112,4 +112,15 @@ describe('buildInterpretation', () => {
       '- ECU DA — CM -PowertrainCtrl (29 bit · version logicielle 37D32290R · réf. pièce / étalonnage CFB94A54)',
     );
   });
+
+  it('utilise les valeurs calculées et les unités quand une formule est définie', () => {
+    const result = buildInterpretation(SERIES, SEGMENTS, {
+      formulas: { '0xDA/02D2': 'raw * 10' },
+      units: { '0xDA/02D2': '%' },
+    });
+    expect(result.text).toContain('Valeurs calculées utilisées : 1 paramètre(s) avec formule');
+    expect(result.text).toContain('calculé (raw * 10, unité %)');
+    expect(result.text).toContain('0 % → 10 %');
+    expect(result.matches).toHaveLength(4);
+  });
 });

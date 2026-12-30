@@ -1,3 +1,4 @@
+import { evaluateFormula, formatComputedValue } from './formula';
 import { formatClock } from './time';
 import type { TranscriptSegment } from './transcript';
 import type { SeriesData } from './types';
@@ -6,6 +7,10 @@ import type { EcuEntry, VehicleSettings } from './vehicleSettings';
 export interface InterpretationContext {
   vehicle?: VehicleSettings;
   ecus?: EcuEntry[];
+  /** Formules par clé de paramètre (ECU/DID). */
+  formulas?: Record<string, string>;
+  /** Unités par clé de paramètre (ECU/DID). */
+  units?: Record<string, string>;
 }
 
 export type TransitionKind = 'on' | 'off' | 'up' | 'down' | 'change';
@@ -159,26 +164,47 @@ export function buildInterpretation(
 
   const transitions: DetectedTransition[] = [];
   const parameterLabels: string[] = [];
+  let calculatedParameters = 0;
   for (const [key, rows] of rowsByParameter) {
     const first = rows[0];
     const explicit = series.parameters.find((parameter) => parameter.key === key)?.name;
     const label = `${first.ecu}/${first.did} ${first.parameterName || explicit || key}`;
-    parameterLabels.push(label);
+    const formula = (context.formulas?.[key] ?? '').trim();
+    const unit = (context.units?.[key] ?? '').trim();
+    if (formula) calculatedParameters++;
+    parameterLabels.push(
+      formula ? `${label} — calculé (${formula}${unit ? `, unité ${unit}` : ''})` : label,
+    );
     let previous: { value: string; numeric: number | null } | null = null;
     for (const row of rows) {
-      const value = row.rawValue.trim();
-      if (!value || value === '—') continue;
-      if (previous && value !== previous.value) {
-        transitions.push({
-          timeSec: (row.timestampMs - series.startMs) / 1000,
-          parameterKey: key,
-          parameterLabel: label,
-          from: previous.value,
-          to: value,
-          kind: classifyTransition(previous.value, value, previous.numeric, row.value),
-        });
+      const raw = row.rawValue.trim();
+      if (!raw || raw === '—') continue;
+      let value = raw;
+      let numeric: number | null = row.value;
+      if (formula) {
+        const evaluated = evaluateFormula(formula, { raw: row.value, hex: row.value });
+        if (evaluated.ok && evaluated.value != null) {
+          value = `${formatComputedValue(evaluated.value)}${unit ? ` ${unit}` : ''}`;
+          numeric = evaluated.value;
+        }
       }
-      previous = { value, numeric: row.value };
+      if (previous && (previous.numeric !== numeric || previous.value !== value)) {
+        const changed =
+          previous.numeric != null && numeric != null
+            ? previous.numeric !== numeric
+            : previous.value !== value;
+        if (changed) {
+          transitions.push({
+            timeSec: (row.timestampMs - series.startMs) / 1000,
+            parameterKey: key,
+            parameterLabel: label,
+            from: previous.value,
+            to: value,
+            kind: classifyTransition(previous.value, value, previous.numeric, numeric),
+          });
+        }
+      }
+      previous = { value, numeric };
     }
   }
   transitions.sort((a, b) => a.timeSec - b.timeSec);
@@ -283,6 +309,9 @@ export function buildInterpretation(
     `- Mesures : ${series.rows.length} (${formatRate(rate)} mesures/s)`,
   );
   lines.push(`- Paramètres suivis : ${series.parameters.length}`);
+  if (calculatedParameters > 0) {
+    lines.push(`- Valeurs calculées utilisées : ${calculatedParameters} paramètre(s) avec formule`);
+  }
   for (const label of parameterLabels.slice(0, 8)) {
     lines.push(`  · ${label}`);
   }
@@ -359,7 +388,7 @@ export function buildInterpretation(
     lines.push("- Aucun changement d'état n'a été détecté pendant la période analysée.");
   }
   lines.push(
-    `- Limites : analyse locale par règles (mots-clés et fenêtre de corrélation de ${CORRELATION_WINDOW_SEC} s), cadence de ${formatRate(rate)} mesures/s.`,
+    `- Limites : analyse locale par règles (mots-clés et fenêtre de corrélation de ${CORRELATION_WINDOW_SEC} s), cadence de ${formatRate(rate)} mesures/s${calculatedParameters > 0 ? ', valeurs calculées via les formules saisies' : ''}.`,
   );
 
   return { text: lines.join('\n'), transitions, actions, matches };

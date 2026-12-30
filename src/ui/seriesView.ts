@@ -1707,7 +1707,14 @@ export class SeriesView {
     }
     const vehicle = loadVehicleSettings();
     const ecus = vehicle.ecuFileContent ? parseEcus(vehicle.ecuFileContent) : [];
-    const result = buildInterpretation(series, this.currentTranscript, { vehicle, ecus });
+    const formulas = Object.fromEntries(this.formulas);
+    const units = Object.fromEntries(this.units);
+    const result = buildInterpretation(series, this.currentTranscript, {
+      vehicle,
+      ecus,
+      formulas,
+      units,
+    });
     this.currentInterpretation = result.text;
     this.interpretationEl.textContent = result.text;
     this.interpretationWrap.classList.remove('hidden');
