@@ -10,11 +10,20 @@ export interface SeriesRow {
   index: number;
   timestampMs: number;
   ecu: string;
+  ecuName: string;
   did: string;
   parameterKey: string;
   parameterName: string;
+  /** Valeur brute décimale issue de `data`. */
   rawValue: string;
+  /** Trame reçue complète (`trame_recue`). */
   rawFrame: string;
+  /** Contenu brut de `data` (hexadécimal). */
+  dataHex: string;
+  nrc: string;
+  durationMs: number | null;
+  sentFrame: string;
+  message: string;
   /** Valeur numérique (approximation double au-delà de 2^53) pour les graphiques. */
   value: number | null;
 }
@@ -69,12 +78,13 @@ export interface LogRow {
   ecuAddress: string;
   ecuName: string;
   did: string;
-  request: string;
-  result: string;
+  parameterName: string;
   nrc: string;
   durationMs: number | null;
   sentFrame: string;
   receivedFrame: string;
+  /** Colonne `data` (hexadécimal). */
+  data: string;
   message: string;
 }
 

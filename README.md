@@ -9,21 +9,28 @@ Application web locale pour lire et analyser les fichiers générés par **EV Da
 Traitement **100 % local dans le navigateur** : aucun fichier n'est envoyé sur Internet,
 aucune dépendance réseau à l'exécution.
 
-## Formats reconnus
+## Format reconnu
 
-### Capture continue — `…_OBDCaptureSeries.csv`
+### Format unifié EV Data
 
-Séparateur `;`, BOM UTF-8, colonnes :
+Séparateur `;`, BOM UTF-8, 12 colonnes :
 
-`horodatage;ecu;did;nom_parametre;valeur_brute;trame_brute`
+`horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data`
 
-- horodatage ISO 8601 avec fuseau et fraction de seconde variable (`.45` = 450 ms) ;
-- valeurs brutes affichées en décimal et en hexadécimal (sans décodage métier) ;
-- une ligne par lecture, plusieurs paramètres possibles (`ecu` + `did`).
-
-### Capture simple — `…_OBDCapture.csv`
-
-`horodatage;evenement;adresse_ecu;nom_calculateur;did;requete;resultat;nrc;duree_ms;trame_envoyee;trame_recue;message`
+- Fichier contenant des lignes `evenement = lecture_continue` → **capture continue**
+  (les autres évènements sont ignorés avec un avertissement). La courbe et la valeur
+  brute sont calculées **uniquement depuis `data`** (hexadécimal, un ou plusieurs
+  octets), sans reconstruction depuis `trame_recue`. Les lignes sans `data`
+  (ex. `NO DATA`, réponse négative) restent présentes dans le tableau avec la valeur
+  `—` et forment un trou sur la courbe.
+- Fichier sans `lecture_continue` (connexion, requêtes UDS, erreurs…) → **capture
+  simple** : le tableau affiche les colonnes `Paramètre` et `Data` du format unifié.
+- Horodatage ISO 8601 avec fuseau et fraction de seconde variable (`.45` = 450 ms) ;
+  plusieurs paramètres possibles (`adresse_ecu` + `did`).
+- Le format d'export CSV (`…_export.csv`) reprend ces 12 colonnes et ajoute
+  `formule`, `valeur_calculee` et `unite` ; il est directement réimportable.
+- Les anciens formats (6 colonnes `valeur_brute/trame_brute` et 12 colonnes avec
+  `requete/resultat`) ne sont plus supportés.
 
 ### Audio — `…_OBDCaptureAudio.m4a` (ou MP3 / WAV / OGG / FLAC…)
 
@@ -117,14 +124,17 @@ restent fixes.
 
 - Cartes de synthèse : entrées, requêtes UDS `0x22`, réponses positives, anomalies,
   durée moyenne, période.
-- Tableau filtrable par évènement, résultat, ECU et recherche texte.
-- Détail complet d'une entrée au clic (trames envoyée/reçue, NRC, message…).
+- Tableau filtrable par évènement, ECU et recherche texte ; colonnes `Paramètre` et
+  `Data`.
+- Détail complet d'une entrée au clic (trames envoyée/reçue, NRC, data, message…).
 
 ### Interface
 
 - Import par glisser-déposer ou sélection de fichiers ; détection du type par
   l'en-tête CSV, pas seulement par l'extension.
-- Un exemple complet est inclus (bouton **Exemple**).
+- Un exemple complet est inclus (bouton **Exemple**, format unifié avec audio) ;
+  un autre fichier d'exemple (`20261230-101600_OBDCaptureSeries.csv`) est aussi
+  disponible dans `public/examples/`.
 - Thème clair/sombre, interface française.
 
 ## Démarrage
@@ -167,9 +177,10 @@ tests/          tests unitaires Vitest + fixtures CSV réelles EV Data
 public/examples/ exemple chargeable depuis l'application (CSV simple, CSV série, audio)
 ```
 
-Les fixtures de `tests/fixtures/` (deux CSV réels) servent à valider les parseurs ;
-`public/examples/` contient l'exemple complet (capture simple, capture continue et
-audio) chargé par le bouton **Exemple**.
+Les fixtures de `tests/fixtures/` (CSV réels au format unifié) servent à valider
+les parseurs ; `public/examples/` contient l'exemple complet (capture simple, capture
+continue et audio) chargé par le bouton **Exemple**, ainsi qu'un autre fichier
+d'exemple du format unifié.
 
 ## Dépannage du glisser-déposer
 

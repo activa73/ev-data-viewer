@@ -1,0 +1,872 @@
+﻿horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data
+2026-12-30T10:14:45.426+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;417;22 01E6;NO DATA;NO DATA;
+2026-12-30T10:14:45.508+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CB;;CB
+2026-12-30T10:14:45.584+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:45.637+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;52;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:45.714+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:45.793+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:45.875+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:46.032+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;156;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:46.115+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:46.212+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;96;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:46.334+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;121;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:46.392+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:46.453+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;59;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:46.51+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:46.572+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;61;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:46.633+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;60;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:46.693+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;60;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:46.752+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;59;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:46.832+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:46.906+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:46.961+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;55;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:47.02+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:47.08+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;60;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:47.141+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;61;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:47.312+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;170;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:47.371+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CA;;CA
+2026-12-30T10:14:47.452+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:47.543+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;91;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:47.711+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;166;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:47.794+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;82;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:47.849+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;55;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:47.922+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 D1;;D1
+2026-12-30T10:14:48.003+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:48.084+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:48.184+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;99;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:48.26+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:48.344+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;83;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:48.4+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;55;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:48.596+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;196;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:48.674+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:48.753+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:48.827+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:48.903+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:49.012+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;107;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:49.172+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;160;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:49.254+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:49.333+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:49.415+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;82;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:49.476+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;60;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:49.528+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;50;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:49.579+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;50;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:49.633+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;53;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:49.71+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:49.878+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;167;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:49.954+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:50.007+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;52;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:50.108+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;100;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:50.186+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:50.261+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:50.32+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:50.38+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;59;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:50.508+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;127;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:50.561+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;52;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:50.642+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:50.748+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;106;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:50.822+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:50.88+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;57;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:50.953+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:51.008+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;54;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:51.153+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;145;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:51.23+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:51.314+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;84;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:51.383+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;67;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:51.462+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:51.542+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:51.621+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:51.704+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:51.811+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;107;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:51.972+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;161;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:52.03+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:52.09+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;59;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:52.141+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;49;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:52.192+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;51;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:52.262+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;68;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:52.432+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;169;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:52.49+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:52.573+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:52.663+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;90;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:52.743+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:52.798+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;55;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:52.852+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;53;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:52.91+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:52.969+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;59;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:53.031+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;61;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:53.104+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;72;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:53.212+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;108;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:53.363+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;149;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:53.457+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;93;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:53.533+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:53.714+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;181;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:53.794+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:53.87+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:53.92+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;49;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:53.99+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;70;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:54.064+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;73;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:54.14+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:54.215+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:54.292+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:54.35+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;57;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:54.416+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;66;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:54.491+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:54.601+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;109;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:54.75+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;149;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:54.824+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:54.992+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;167;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:55.049+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:55.12+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;71;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:55.219+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;98;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:55.28+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;59;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:55.328+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;48;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:55.377+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;49;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:55.43+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;52;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:55.495+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;64;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:55.549+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;54;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:55.599+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;49;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:55.671+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:55.717+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;46;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:55.797+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;80;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:55.85+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;53;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:55.931+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:56.082+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;149;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:56.274+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;191;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:56.355+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:56.41+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;54;22 01EB;62 01 EB 02 D0;;D0
+2026-12-30T10:14:56.507+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;96;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:56.562+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;54;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:56.64+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:56.698+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:56.773+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:56.851+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:56.91+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;57;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:56.988+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:57.038+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;49;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:57.09+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;51;22 01EB;62 01 EB 02 CB;;CB
+2026-12-30T10:14:57.153+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;62;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:57.209+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:57.285+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:57.34+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;54;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:57.635+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;294;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:57.708+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:57.783+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:57.861+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:57.932+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;69;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:58.015+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;83;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:58.089+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;73;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:58.162+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:58.241+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:58.312+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;71;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:58.394+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:58.471+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:58.538+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;66;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:58.611+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:58.693+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:58.971+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;278;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:59.032+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;61;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:59.088+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:59.162+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:59.24+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:59.297+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:59.372+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:59.438+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;66;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:59.514+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:59.572+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;57;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:59.636+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;62;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:14:59.704+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;68;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:59.785+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:14:59.87+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;85;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:14:59.941+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;71;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:00.114+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;172;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:00.21+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;94;22 01EB;62 01 EB 02 CF;;CF
+2026-12-30T10:15:00.35+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;140;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:00.43+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:00.503+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;73;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:00.585+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;80;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:00.637+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;52;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:00.709+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:00.792+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:00.874+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:00.951+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:01.019+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;67;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:01.09+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;71;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:01.17+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:01.239+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;69;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:01.398+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;158;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:01.446+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;48;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:01.52+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:01.617+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;96;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:01.785+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;168;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:01.86+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:01.932+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;71;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:01.99+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;57;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:02.059+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;68;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:02.127+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;68;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:02.212+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;84;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:02.271+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;58;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:02.318+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;47;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:02.369+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;50;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:02.439+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;68;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:02.52+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:02.669+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;148;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:02.74+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;70;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:02.813+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:02.868+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;53;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:02.918+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;49;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:03.01+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;92;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:03.173+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;162;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:03.25+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:03.307+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:03.385+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:03.451+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;65;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:03.545+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;93;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:03.608+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;63;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:03.686+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:03.759+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:03.956+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;197;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:04.03+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:04.101+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;70;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:04.184+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;83;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:04.261+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:04.329+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;68;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:04.412+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:04.534+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;121;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:04.613+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:04.69+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:04.735+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;45;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:04.789+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;54;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:04.895+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;105;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:04.973+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:05.055+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:05.231+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;175;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:05.277+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;46;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:05.354+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:05.408+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;54;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:05.465+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;55;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:05.539+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:05.614+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:05.695+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:05.809+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;113;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:05.963+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;152;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:06.039+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:06.104+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;64;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:06.183+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:06.236+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;52;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:06.312+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:06.513+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;200;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:06.593+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:06.67+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:06.739+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;68;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:06.82+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:06.891+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;71;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:06.949+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;58;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:07.024+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:07.098+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:07.212+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;114;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:07.398+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;185;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:07.473+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:07.554+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:07.628+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:07.791+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;161;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:07.863+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;71;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:07.941+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:08.029+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;88;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:08.101+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;71;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:08.162+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;60;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:08.24+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:08.311+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;71;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:08.395+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;83;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:08.447+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;51;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:08.524+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:08.61+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;84;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:08.784+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;173;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:08.863+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:09.074+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;211;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:09.151+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:09.23+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:09.305+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:09.386+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:09.464+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:09.544+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:09.622+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:09.7+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:09.782+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:09.859+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:09.945+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;85;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:10.108+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;162;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:10.182+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:10.35+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;166;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:10.407+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:10.486+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:10.585+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;98;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:10.665+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:10.717+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;51;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:10.796+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:10.87+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:10.952+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:11.031+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:11.114+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:11.193+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:11.294+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;101;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:11.413+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;118;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:11.699+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;285;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:11.769+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;69;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:11.867+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;96;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:11.944+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:12.019+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:12.069+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;50;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:12.138+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;69;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:12.21+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;71;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:12.285+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:12.364+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:12.442+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:12.499+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:12.598+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;98;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:12.653+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;55;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:12.732+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:12.92+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;187;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:13.048+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;127;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:13.118+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;70;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:13.212+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;93;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:13.293+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:13.369+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:13.416+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;47;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:13.496+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:13.57+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:13.652+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:13.728+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:13.796+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;68;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:13.872+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:13.928+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:14.001+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:14.192+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;190;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:14.351+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;159;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:14.398+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;47;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:14.489+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;91;22 01EB;62 01 EB 02 CF;;CF
+2026-12-30T10:15:14.565+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:14.616+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;50;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:14.694+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:14.771+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:14.853+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:14.907+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;52;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:14.962+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;54;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:15.066+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;104;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:15.142+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:15.218+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:15.297+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:15.471+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;173;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:15.592+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;120;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:15.752+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;160;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:15.827+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:15.901+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:15.983+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:16.037+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;54;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:16.114+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:16.196+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;82;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:16.272+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:16.347+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:16.403+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:16.461+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:16.538+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:16.754+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;214;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:16.832+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:16.907+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:17.013+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;105;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:17.132+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;118;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:17.216+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;83;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:17.292+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:17.371+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:17.453+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;82;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:17.533+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:17.622+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;89;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:17.7+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:17.784+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;82;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:17.837+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;52;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:18.033+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;195;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:18.113+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:18.192+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:18.253+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;61;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:18.306+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;52;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:18.411+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;104;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:18.55+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;138;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:18.607+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:18.674+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;66;22 01EB;62 01 EB 02 CA;;CA
+2026-12-30T10:15:18.728+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;54;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:18.791+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;61;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:18.847+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:18.918+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;70;22 01EB;62 01 EB 02 D0;;D0
+2026-12-30T10:15:18.99+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;72;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:19.067+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:19.141+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;73;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:19.312+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;170;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:19.368+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;55;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:19.419+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;50;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:19.501+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:19.561+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;60;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:19.618+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:19.69+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:19.744+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;52;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:19.909+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;164;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:19.993+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;84;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:20.048+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;54;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:20.123+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:20.183+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;60;22 01EB;62 01 EB 02 CA;;CA
+2026-12-30T10:15:20.26+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:20.331+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;71;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:20.413+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:20.592+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;177;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:20.673+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:20.752+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:20.824+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;72;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:20.874+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;50;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:20.929+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;53;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:21.002+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:21.059+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:21.116+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:21.208+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;92;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:21.351+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;143;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:21.43+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:21.536+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;106;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:21.613+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:21.67+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:21.719+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;47;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:21.875+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;156;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:21.931+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;55;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:21.99+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:22.053+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;62;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:22.109+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:22.163+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;53;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:22.242+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:22.298+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;54;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:22.371+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:22.429+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;57;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:22.489+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:22.612+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;123;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:22.748+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;136;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:22.795+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;46;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:22.851+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;55;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:22.907+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;55;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:22.96+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;52;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:23.01+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;50;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:23.19+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;179;22 01EB;62 01 EB 02 CF;;CF
+2026-12-30T10:15:23.239+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;49;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:23.311+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;71;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:23.383+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;72;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:23.462+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CF;;CF
+2026-12-30T10:15:23.515+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;53;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:23.571+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:23.627+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:23.677+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;50;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:23.756+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:23.832+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:23.89+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;58;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:24.016+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;126;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:24.162+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;144;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:24.218+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:24.281+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;61;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:24.434+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;153;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:24.487+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;52;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:24.538+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;51;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:24.59+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;52;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:24.667+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:24.742+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:24.821+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:24.901+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:24.958+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:25.031+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;72;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:25.091+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;59;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:25.146+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;55;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:25.21+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;63;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:25.31+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;100;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:25.411+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;99;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:25.573+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;162;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:25.777+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;202;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:25.836+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;58;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:25.913+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:26.007+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;94;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:26.083+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:26.14+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;57;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:26.195+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;54;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:26.269+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;73;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:26.341+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:26.419+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:26.478+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;59;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:26.583+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;105;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:26.661+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:26.74+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:27.036+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;295;22 01EB;62 01 EB 02 CF;;CF
+2026-12-30T10:15:27.111+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:27.191+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;80;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:27.271+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:27.33+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:27.414+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:27.493+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:27.547+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;54;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:27.607+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;59;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:27.687+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:27.765+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:27.867+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;101;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:27.917+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;49;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:27.978+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;61;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:28.055+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:28.128+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;72;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:28.309+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;181;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:28.438+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;128;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:28.505+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;67;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:28.615+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;109;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:28.727+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;112;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:28.815+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;88;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:28.891+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:28.947+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:29.021+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:29.076+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;54;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:29.144+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;68;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:29.22+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:29.302+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:29.383+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:29.442+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:29.519+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:29.591+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:29.672+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:29.749+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CF;;CF
+2026-12-30T10:15:29.944+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;194;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:30.076+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;131;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:30.152+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:30.206+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;54;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:30.259+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;52;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:30.338+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:30.428+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;88;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:30.501+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:30.581+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:30.661+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;80;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:30.739+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:30.787+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;48;22 01EB;62 01 EB 02 CF;;CF
+2026-12-30T10:15:30.837+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;50;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:30.911+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:30.967+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:31.192+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;224;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:31.369+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;176;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:31.417+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;48;22 01EB;62 01 EB 02 CA;;CA
+2026-12-30T10:15:31.487+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;69;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:31.538+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;49;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:31.612+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:31.703+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;90;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:31.783+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:31.857+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:31.931+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;73;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:32.009+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:32.092+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:32.148+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:32.197+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;47;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:32.273+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:32.465+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;190;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:32.543+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:32.644+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;101;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:32.793+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;149;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:32.85+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:32.922+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;71;22 01EB;62 01 EB 02 CA;;CA
+2026-12-30T10:15:32.986+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;63;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:33.06+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CF;;CF
+2026-12-30T10:15:33.14+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:33.218+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:33.3+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:33.387+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;85;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:33.459+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;72;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:33.545+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;84;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:33.742+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;197;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:33.837+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;95;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:33.913+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:34.032+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;117;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:34.198+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;166;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:34.265+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;67;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:34.341+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:34.399+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:34.484+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;84;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:34.564+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;80;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:34.637+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;73;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:34.71+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:34.789+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:34.873+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;83;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:35.072+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;198;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:35.153+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:35.207+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;53;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:35.286+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:35.337+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;51;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:35.442+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;105;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:35.59+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;147;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:35.65+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;60;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:35.728+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:35.8+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;71;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:35.882+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:35.941+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:36.024+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:36.098+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:36.311+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;212;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:36.401+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;89;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:36.484+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;83;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:36.539+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;54;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:36.62+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:36.669+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;49;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:36.719+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;50;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:36.768+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;49;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:36.944+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;176;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:37.022+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:37.098+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:37.17+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:37.254+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;83;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:37.328+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:37.411+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;83;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:37.584+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;172;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:37.66+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:37.742+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;82;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:37.794+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;51;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:37.87+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:37.938+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;68;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:38.018+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;80;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:38.075+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:38.225+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;150;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:38.393+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;167;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:38.446+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;53;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:38.496+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;50;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:38.574+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:38.627+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;53;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:38.698+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;69;22 01EB;62 01 EB 02 CB;;CB
+2026-12-30T10:15:38.868+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;170;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:38.975+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;106;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:39.053+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:39.131+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:39.214+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:39.293+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:39.385+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;91;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:39.441+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;55;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:39.522+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:39.639+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;116;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:39.763+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;123;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:39.815+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;52;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:39.868+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;53;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:39.938+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;69;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:40.146+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;207;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:40.231+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;84;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:40.318+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;86;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:40.391+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:40.47+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:40.542+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:40.619+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:40.675+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:40.73+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;55;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:40.813+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;82;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:40.868+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;55;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:40.936+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;67;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:41.042+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;105;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:41.199+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;157;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:41.261+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;60;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:41.426+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;164;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:41.514+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;87;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:41.569+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;54;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:41.651+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:41.726+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:41.802+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:41.86+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:41.947+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;87;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:42.021+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:42.099+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:42.184+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;85;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:42.266+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:42.321+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;55;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:42.442+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;121;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:42.706+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;263;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:42.793+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;86;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:42.875+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:42.929+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;53;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:43.002+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:43.084+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:43.136+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;52;22 01EB;62 01 EB 02 D0;;D0
+2026-12-30T10:15:43.224+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;88;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:43.296+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:43.351+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;54;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:43.428+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:43.477+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;49;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:43.552+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:43.628+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:43.696+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;67;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:43.748+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;51;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:43.843+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;94;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:44.089+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;246;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:44.17+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;80;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:44.227+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;55;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:44.276+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;48;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:44.351+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:44.429+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:44.476+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;47;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:44.573+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;96;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:44.65+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:44.729+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:44.809+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:44.882+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:44.96+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:45.039+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:45.101+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;60;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:45.264+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;162;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:45.437+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;172;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:45.511+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:45.57+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;59;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:45.652+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:45.707+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;54;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:45.786+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:45.861+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;73;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:45.94+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:45.995+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;55;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:46.067+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:46.136+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;68;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:46.189+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;52;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:46.271+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:46.351+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:46.555+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;203;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:46.655+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;100;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:46.77+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;114;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:46.829+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;59;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:46.89+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;61;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:46.947+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:46.996+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;48;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:47.055+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:47.119+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;62;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:47.175+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:47.251+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:47.33+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:47.41+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:47.488+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:47.562+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:47.64+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:47.829+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;189;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:47.897+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;67;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:47.973+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:48.139+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;165;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:48.216+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:48.29+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:48.352+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;62;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:48.429+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:48.51+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:48.591+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:48.67+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:48.754+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;84;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:48.806+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;50;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:48.881+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:48.94+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;59;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:49.107+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;167;22 01EB;62 01 EB 02 CF;;CF
+2026-12-30T10:15:49.193+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;85;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:49.271+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:49.33+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;58;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:49.443+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;112;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:49.626+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;183;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:49.675+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;49;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:49.753+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:49.826+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:49.899+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;73;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:49.985+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;85;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:50.035+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;50;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:50.109+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:50.183+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:50.235+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;52;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:50.469+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;233;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:50.55+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:50.631+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:50.714+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;81;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:50.767+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;53;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:50.967+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;199;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:51.038+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;70;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:51.11+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:51.188+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:51.238+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;50;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:51.295+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:51.372+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:51.444+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;71;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:51.521+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:51.739+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;218;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:51.811+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;72;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:51.889+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:51.971+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;82;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:52.051+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:52.106+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;54;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:52.219+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;112;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:52.371+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;152;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:52.453+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:52.531+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:52.608+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:52.692+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;82;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:52.749+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:52.948+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;199;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:53.006+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;57;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:53.082+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:53.161+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;77;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:53.238+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:53.32+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;82;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:53.399+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:53.479+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:53.538+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:53.643+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;104;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:53.798+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;154;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:53.862+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;63;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:53.942+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;80;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:54.017+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;74;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:54.068+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;50;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:54.232+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;164;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:54.289+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:54.358+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;69;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:54.44+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;80;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:54.521+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:54.601+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;80;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:54.66+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;58;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:54.705+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;44;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:54.762+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;56;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:54.815+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;53;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:54.887+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;72;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:54.968+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;80;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:55.139+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;171;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:55.197+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;57;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:55.245+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;48;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:55.319+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:55.505+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;186;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:55.59+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;83;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:55.67+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:55.729+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;58;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:55.791+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;60;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:55.847+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:55.904+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;57;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:55.98+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;76;22 01EB;62 01 EB 02 CF;;CF
+2026-12-30T10:15:56.035+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;55;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:56.112+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:56.191+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:56.267+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;74;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:56.338+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;71;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:56.441+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;103;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:56.598+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;155;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:56.785+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;186;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:56.866+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:56.915+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;48;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:56.995+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;79;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:57.066+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;71;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:57.142+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:57.217+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;75;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:57.305+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;86;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:57.384+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;78;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:57.46+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;76;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:57.544+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;83;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:57.619+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;75;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:57.699+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:57.822+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;122;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:58.11+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;287;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:58.17+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;59;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:58.248+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;77;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:58.319+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;71;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:58.398+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;79;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:58.479+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:58.576+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;97;22 01EB;62 01 EB 02 CB;;CB
+2026-12-30T10:15:58.658+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;81;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:58.726+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;68;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:58.801+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;73;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:58.858+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;56;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:58.937+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;78;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:59.01+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;73;22 01EB;62 01 EB 02 CE;;CE
+2026-12-30T10:15:59.091+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;80;22 01E6;62 01 E6 80 14 B5 00;;00
+2026-12-30T10:15:59.147+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01EB;Pédale d'accélérateur, piste 1 (brut, unité non établie);;55;22 01EB;62 01 EB 02 CD;;CD
+2026-12-30T10:15:59.343+01:00;lecture_continue;EVC-HCM-VCM;0xDA;01E6;Distance parcourue, total (km);;194;22 01E6;62 01 E6 80 14 B5 00;;00

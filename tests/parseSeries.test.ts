@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import seriesCsv from './fixtures/series.csv?raw';
+import unifiedSeriesCsv from './fixtures/series-unified.csv?raw';
 import { decimalToHex, formatOffsetMs, parseOffsetMsInput } from '../src/lib/format';
-import { parseSeriesCsv } from '../src/lib/parseSeries';
+import { parseHexData, parseSeriesCsv } from '../src/lib/parseSeries';
 import { CsvParseError } from '../src/lib/types';
 
 describe('parseSeriesCsv — fixture réelle EV Data', () => {
@@ -39,17 +40,86 @@ describe('parseSeriesCsv — fixture réelle EV Data', () => {
   });
 });
 
-const HEADER =
-  'horodatage;ecu;did;nom_parametre;valeur_brute;trame_brute\n';
+const UNIFIED_HEADER =
+  'horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data\n';
+
+describe('parseSeriesCsv — nouveau format unifié EV Data', () => {
+  const data = parseSeriesCsv(unifiedSeriesCsv, '20261230-101600_OBDCaptureSeries.csv');
+
+  it('lit les 871 lignes lecture_continue et les deux paramètres', () => {
+    expect(data.rows).toHaveLength(871);
+    expect(data.ignoredRows).toBe(0);
+    expect(data.warnings).toEqual([]);
+    expect(data.parameters.map((parameter) => parameter.key)).toEqual(['DA-01E6', 'DA-01EB']);
+    expect(data.parameters.map((parameter) => parameter.points.length)).toEqual([436, 435]);
+  });
+
+  it('construit la valeur uniquement depuis data (hexadécimal)', () => {
+    const pedale = data.parameters[1];
+    expect(pedale.name).toBe("Pédale d'accélérateur, piste 1 (brut, unité non établie)");
+    expect(pedale.points[0].rawValue).toBe('203');
+    expect(pedale.points[0].value).toBe(203);
+    expect(pedale.points[0].rawFrame).toBe('62 01 EB 02 CB');
+    expect(pedale.min).toBe(202);
+    expect(pedale.max).toBe(209);
+    const distance = data.parameters[0];
+    expect(distance.name).toBe('Distance parcourue, total (km)');
+    expect(distance.points[1].rawValue).toBe('0');
+    expect(distance.points[1].value).toBe(0);
+    expect(distance.min).toBe(0);
+    expect(distance.max).toBe(0);
+  });
+
+  it('conserve les lignes sans data comme valeurs nulles (trous sur la courbe)', () => {
+    const distance = data.parameters[0];
+    expect(distance.points[0].rawValue).toBe('');
+    expect(distance.points[0].value).toBeNull();
+    expect(distance.points[0].rawFrame).toBe('NO DATA');
+    expect(distance.points[0].value).not.toBe(0);
+    expect(distance.hasNumeric).toBe(true);
+    expect(data.rows[0].parameterKey).toBe('DA-01E6');
+    expect(data.rows[0].value).toBeNull();
+  });
+
+  it('borne la plage temporelle du fichier unifié', () => {
+    expect(data.rows[0].timestampMs).toBe(Date.UTC(2026, 11, 30, 9, 14, 45, 426));
+    expect(data.rows[870].timestampMs).toBe(Date.UTC(2026, 11, 30, 9, 15, 59, 343));
+    expect(data.durationMs).toBe(73_917);
+  });
+
+  it('ignore les évènements hors lecture_continue avec avertissement', () => {
+    const csv =
+      UNIFIED_HEADER +
+      '2026-01-01T10:00:00.000Z;connexion;;;;;;; ;;;;\n' +
+      '2026-01-01T10:00:01.000Z;lecture_continue;EVC;0xDA;01EB;Pédale;;10;22 01EB;62 01 EB 02 FF;;0A\n' +
+      '2026-01-01T10:00:02.000Z;lecture_continue;EVC;0xDA;01EB;Pédale;;11;22 01EB;NO DATA;NO DATA;\n';
+    const parsed = parseSeriesCsv(csv, 'test.csv');
+    expect(parsed.rows).toHaveLength(2);
+    expect(parsed.ignoredRows).toBe(1);
+    expect(parsed.warnings.some((warning) => warning.includes('lecture_continue'))).toBe(true);
+    expect(parsed.rows[0].rawValue).toBe('10');
+    expect(parsed.rows[0].value).toBe(10);
+    expect(parsed.rows[0].rawFrame).toBe('62 01 EB 02 FF');
+    expect(parsed.rows[1].value).toBeNull();
+  });
+
+  it('convertit data hexadécimal multi-octets et gère les valeurs invalides', () => {
+    expect(parseHexData('CB')).toEqual({ decimal: '203', value: 203 });
+    expect(parseHexData('00')).toEqual({ decimal: '0', value: 0 });
+    expect(parseHexData('01 00')).toEqual({ decimal: '256', value: 256 });
+    expect(parseHexData('')).toEqual({ decimal: '', value: null });
+    expect(parseHexData('N/A')).toEqual({ decimal: '', value: null });
+  });
+});
 
 describe('parseSeriesCsv — cas synthétiques', () => {
   it('gère plusieurs paramètres, DID minuscules, valeurs nulles et guillemets', () => {
     const csv =
-      `\uFEFF${HEADER}` +
-      '2026-01-01T10:00:00.000+01:00;DA;02d2;Feux;0;62 02 D2 00\n' +
-      '2026-01-01T10:00:00.100+01:00;DB;0100;Tension;"12345";62 01 00 30 39\n' +
-      '2026-01-01T10:00:00.200+01:00;DA;02D2;Feux;255;62 02 D2 FF\n' +
-      '2026-01-01T10:00:00.300+01:00;DB;0100;Tension;;\n';
+      `\uFEFF${UNIFIED_HEADER}` +
+      '2026-01-01T10:00:00.000+01:00;lecture_continue;EVC;0xDA;02d2;Feux;;;22 02D2;62 02 D2 00;;00\n' +
+      '2026-01-01T10:00:00.100+01:00;lecture_continue;EVC;0xDB;0100;Tension;;;22 0100;62 01 00 30 39;;3039\n' +
+      '2026-01-01T10:00:00.200+01:00;lecture_continue;EVC;0xDA;02D2;Feux;;;22 02D2;62 02 D2 FF;;FF\n' +
+      '2026-01-01T10:00:00.300+01:00;lecture_continue;EVC;0xDB;0100;Tension;;;22 0100;NO DATA;NO DATA;\n';
     const data = parseSeriesCsv(csv, 'test.csv');
     expect(data.parameters).toHaveLength(2);
     const feux = data.parameters.find((parameter) => parameter.key === 'DA-02D2');
@@ -66,9 +136,9 @@ describe('parseSeriesCsv — cas synthétiques', () => {
 
   it('signale et trie les horodatages désordonnés', () => {
     const csv =
-      HEADER +
-      '2026-01-01T10:00:01.000Z;DA;0001;A;2;x\n' +
-      '2026-01-01T10:00:00.000Z;DA;0001;A;1;x\n';
+      UNIFIED_HEADER +
+      '2026-01-01T10:00:01.000Z;lecture_continue;EVC;0xDA;0001;A;;;22 0001;x;;02\n' +
+      '2026-01-01T10:00:00.000Z;lecture_continue;EVC;0xDA;0001;A;;;22 0001;x;;01\n';
     const data = parseSeriesCsv(csv);
     expect(data.outOfOrder).toBe(true);
     expect(data.warnings.some((warning) => warning.includes('désordonnés'))).toBe(true);
@@ -78,9 +148,9 @@ describe('parseSeriesCsv — cas synthétiques', () => {
 
   it('ignore les lignes à horodatage invalide', () => {
     const csv =
-      HEADER +
-      'nope;DA;0001;A;1;x\n' +
-      '2026-01-01T10:00:00.000Z;DA;0001;A;7;x\n';
+      UNIFIED_HEADER +
+      'nope;lecture_continue;EVC;0xDA;0001;A;;;22 0001;x;;01\n' +
+      '2026-01-01T10:00:00.000Z;lecture_continue;EVC;0xDA;0001;A;;;22 0001;x;;07\n';
     const data = parseSeriesCsv(csv);
     expect(data.rows).toHaveLength(1);
     expect(data.ignoredRows).toBe(1);
@@ -90,9 +160,11 @@ describe('parseSeriesCsv — cas synthétiques', () => {
   it('rejette les en-têtes invalides et les fichiers vides', () => {
     expect(() => parseSeriesCsv('a;b\n1;2\n')).toThrow(CsvParseError);
     expect(() => parseSeriesCsv('')).toThrow('Fichier CSV vide.');
-    expect(() => parseSeriesCsv('horodatage;ecu;did;nom_parametre;valeur_brute;trame_brute\n')).toThrow(
-      'Aucune mesure',
-    );
+    expect(() => parseSeriesCsv(UNIFIED_HEADER)).toThrow('Aucune mesure');
+    // Ancien format sans colonne `data` : plus supporté.
+    expect(() =>
+      parseSeriesCsv('horodatage;ecu;did;nom_parametre;valeur_brute;trame_brute\n'),
+    ).toThrow('data');
   });
 });
 

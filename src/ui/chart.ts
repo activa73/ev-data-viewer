@@ -549,6 +549,7 @@ export class TimeSeriesChart {
         const columnCount = Math.max(1, Math.floor(plotWidth));
         const minCol = new Float32Array(columnCount).fill(Number.POSITIVE_INFINITY);
         const maxCol = new Float32Array(columnCount).fill(Number.NEGATIVE_INFINITY);
+        const hasCol = new Uint8Array(columnCount);
         for (let i = i0; i < i1; i++) {
           const point = points[i];
           if (point.value == null) continue;
@@ -556,27 +557,36 @@ export class TimeSeriesChart {
           const x = xOf(rel);
           const y = yOf(point.value);
           const col = clamp(Math.floor(x - left), 0, columnCount - 1);
+          hasCol[col] = 1;
           if (y < minCol[col]) minCol[col] = y;
           if (y > maxCol[col]) maxCol[col] = y;
         }
-        const columns: Array<{ x: number; min: number; max: number }> = [];
-        for (let col = 0; col < columnCount; col++) {
-          if (maxCol[col] >= minCol[col]) {
-            columns.push({ x: left + col + 0.5, min: minCol[col], max: maxCol[col] });
+        // Trace une enveloppe par segment continu : les colonnes sans mesure
+        // (valeurs nulles) laissent un trou au lieu de relier les points.
+        let colIndex = 0;
+        while (colIndex < columnCount) {
+          if (!hasCol[colIndex]) {
+            colIndex++;
+            continue;
           }
-        }
-        if (columns.length > 0) {
+          const run: Array<{ x: number; min: number; max: number }> = [];
+          while (colIndex < columnCount && hasCol[colIndex]) {
+            run.push({
+              x: left + colIndex + 0.5,
+              min: minCol[colIndex],
+              max: maxCol[colIndex],
+            });
+            colIndex++;
+          }
           ctx.beginPath();
-          ctx.moveTo(columns[0].x, columns[0].max);
-          for (let i = 1; i < columns.length; i++) ctx.lineTo(columns[i].x, columns[i].max);
-          for (let i = columns.length - 1; i >= 0; i--) {
-            ctx.lineTo(columns[i].x, columns[i].min);
-          }
+          ctx.moveTo(run[0].x, run[0].max);
+          for (let i = 1; i < run.length; i++) ctx.lineTo(run[i].x, run[i].max);
+          for (let i = run.length - 1; i >= 0; i--) ctx.lineTo(run[i].x, run[i].min);
           ctx.closePath();
           ctx.fillStyle = hexToRgba(color, dashed ? 0.08 : 0.22);
           ctx.fill();
           ctx.beginPath();
-          columns.forEach((column, index) => {
+          run.forEach((column, index) => {
             const mid = (column.min + column.max) / 2;
             if (index === 0) ctx.moveTo(column.x, mid);
             else ctx.lineTo(column.x, mid);

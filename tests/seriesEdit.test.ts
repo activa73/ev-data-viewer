@@ -3,7 +3,8 @@ import seriesCsv from './fixtures/series.csv?raw';
 import { parseSeriesCsv } from '../src/lib/parseSeries';
 import { removeSeriesRow } from '../src/lib/seriesEdit';
 
-const HEADER = 'horodatage;ecu;did;nom_parametre;valeur_brute;trame_brute\n';
+const HEADER =
+  'horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data\n';
 
 describe('removeSeriesRow', () => {
   it('retire une ligne de la fixture et recalcule la série', () => {
@@ -34,9 +35,9 @@ describe('removeSeriesRow', () => {
   it('recalcule min/max et supprime un paramètre devenu vide', () => {
     const csv =
       HEADER +
-      '2026-01-01T10:00:00.000Z;DA;0001;A;10;x\n' +
-      '2026-01-01T10:00:01.000Z;DB;0002;B;20;y\n' +
-      '2026-01-01T10:00:02.000Z;DA;0001;A;30;x\n';
+      '2026-01-01T10:00:00.000Z;lecture_continue;EVC;0xDA;0001;A;;;22 0001;x;;0A\n' +
+      '2026-01-01T10:00:01.000Z;lecture_continue;EVC;0xDB;0002;B;;;22 0002;y;;14\n' +
+      '2026-01-01T10:00:02.000Z;lecture_continue;EVC;0xDA;0001;A;;;22 0001;x;;1E\n';
     const data = parseSeriesCsv(csv);
     const updated = removeSeriesRow(data, 1);
     expect(updated.rows).toHaveLength(2);
@@ -51,13 +52,13 @@ describe('removeSeriesRow', () => {
   });
 
   it('refuse la suppression de la dernière ligne ou d’un index invalide', () => {
-    const csv = HEADER + '2026-01-01T10:00:00.000Z;DA;0001;A;10;x\n';
+    const csv = HEADER + '2026-01-01T10:00:00.000Z;lecture_continue;EVC;0xDA;0001;A;;;22 0001;x;;0A\n';
     const data = parseSeriesCsv(csv);
     expect(removeSeriesRow(data, 0)).toBe(data);
     const two = parseSeriesCsv(
       HEADER +
-        '2026-01-01T10:00:00.000Z;DA;0001;A;10;x\n' +
-        '2026-01-01T10:00:01.000Z;DA;0001;A;20;x\n',
+        '2026-01-01T10:00:00.000Z;lecture_continue;EVC;0xDA;0001;A;;;22 0001;x;;0A\n' +
+        '2026-01-01T10:00:01.000Z;lecture_continue;EVC;0xDA;0001;A;;;22 0001;x;;14\n',
     );
     expect(removeSeriesRow(two, -1)).toBe(two);
     expect(removeSeriesRow(two, 5)).toBe(two);

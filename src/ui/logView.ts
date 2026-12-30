@@ -7,25 +7,21 @@ const EVENT_LABELS: Record<string, string> = {
   connexion: 'Connexion',
   requete_uds22: 'Requête UDS 0x22',
   erreur: 'Erreur',
+  lecture_continue: 'Lecture continue',
 };
 
-const RESULT_LABELS: Record<string, string> = {
-  reponse_positive: 'Réponse positive',
-  reponse_negative: 'Réponse négative',
-  aucune_reponse: 'Aucune réponse',
-  timeout: 'Timeout',
-  erreur: 'Erreur',
-  connecte: 'Connecté',
-  deconnecte: 'Déconnecté',
-  bloque: 'Bloqué',
-};
+function isPositiveResponse(row: LogRow): boolean {
+  const frame = row.receivedFrame.trim();
+  return (
+    row.nrc === '' &&
+    frame !== '' &&
+    !/^NO DATA$/i.test(frame) &&
+    !/^7F/i.test(frame)
+  );
+}
 
 function eventLabel(event: string): string {
   return EVENT_LABELS[event] ?? (event || '—');
-}
-
-function resultLabel(result: string): string {
-  return RESULT_LABELS[result] ?? (result || '—');
 }
 
 function eventTone(event: string): string {
@@ -33,21 +29,6 @@ function eventTone(event: string): string {
   if (event === 'connexion') return 'neutral';
   return 'info';
 }
-
-function resultTone(result: string): string {
-  if (result === 'reponse_positive' || result === 'connecte') return 'ok';
-  if (result === 'reponse_negative' || result === 'erreur') return 'error';
-  if (result === 'aucune_reponse' || result === 'timeout' || result === 'bloque') return 'warn';
-  return 'neutral';
-}
-
-const ANOMALY_RESULTS = new Set([
-  'reponse_negative',
-  'aucune_reponse',
-  'timeout',
-  'erreur',
-  'bloque',
-]);
 
 export class LogView {
   private readonly container: HTMLElement;
@@ -58,7 +39,6 @@ export class LogView {
   private readonly statsEl: HTMLElement;
   private readonly warningsEl: HTMLElement;
   private readonly eventFilter: HTMLSelectElement;
-  private readonly resultFilter: HTMLSelectElement;
   private readonly ecuFilter: HTMLSelectElement;
   private readonly searchInput: HTMLInputElement;
   private readonly countEl: HTMLElement;
@@ -75,9 +55,6 @@ export class LogView {
           <div class="filters">
             <label class="filter-field">Événement
               <select data-filter-event><option value="">Tous</option></select>
-            </label>
-            <label class="filter-field">Résultat
-              <select data-filter-result><option value="">Tous</option></select>
             </label>
             <label class="filter-field">ECU
               <select data-filter-ecu><option value="">Tous</option></select>
@@ -97,12 +74,12 @@ export class LogView {
                 <th>ECU</th>
                 <th>Calculateur</th>
                 <th>DID</th>
-                <th>Requête</th>
-                <th>Résultat</th>
+                <th>Paramètre</th>
                 <th>NRC</th>
                 <th class="right">Durée</th>
                 <th>Trame envoyée</th>
                 <th>Trame reçue</th>
+                <th>Data</th>
                 <th>Message</th>
               </tr>
             </thead>
@@ -116,7 +93,6 @@ export class LogView {
     this.statsEl = query(container, '[data-log-stats]');
     this.warningsEl = query(container, '[data-warnings]');
     this.eventFilter = query(container, '[data-filter-event]');
-    this.resultFilter = query(container, '[data-filter-result]');
     this.ecuFilter = query(container, '[data-filter-ecu]');
     this.searchInput = query(container, '[data-filter-search]');
     this.countEl = query(container, '[data-count]');
@@ -124,7 +100,6 @@ export class LogView {
     this.detailEl = query(container, '[data-detail]');
 
     this.eventFilter.addEventListener('change', () => this.updateFilters());
-    this.resultFilter.addEventListener('change', () => this.updateFilters());
     this.ecuFilter.addEventListener('change', () => this.updateFilters());
     this.searchInput.addEventListener('input', () => this.updateFilters());
     this.tbody.addEventListener('click', (event) => {
@@ -141,6 +116,7 @@ export class LogView {
   setData(data: LogData): void {
     this.data = data;
     this.selectedIndex = null;
+    this.searchInput.placeholder = 'DID, paramètre, trame, data, message, NRC…';
     this.buildFilters();
     this.renderSummary();
     this.renderWarnings(data.warnings);
@@ -162,10 +138,8 @@ export class LogView {
       select.value = '';
     };
     const events = [...new Set(data.rows.map((row) => row.event))].sort();
-    const results = [...new Set(data.rows.map((row) => row.result))].sort();
     const ecus = [...new Set(data.rows.map((row) => row.ecuAddress))].sort();
     fill(this.eventFilter, events, eventLabel);
-    fill(this.resultFilter, results, resultLabel);
     fill(this.ecuFilter, ecus, (value) => {
       if (!value) return '— (sans ECU)';
       const name = data.rows.find((row) => row.ecuAddress === value)?.ecuName;
@@ -178,8 +152,8 @@ export class LogView {
     if (!data) return;
     const rows = data.rows;
     const requests = rows.filter((row) => row.event === 'requete_uds22');
-    const positives = requests.filter((row) => row.result === 'reponse_positive').length;
-    const anomalies = requests.filter((row) => ANOMALY_RESULTS.has(row.result));
+    const positives = requests.filter((row) => isPositiveResponse(row)).length;
+    const anomalies = requests.filter((row) => !isPositiveResponse(row));
     const durations = rows
       .map((row) => row.durationMs)
       .filter((value): value is number => value != null);
@@ -189,18 +163,8 @@ export class LogView {
     const maxDuration = durations.length > 0 ? Math.max(...durations) : null;
     const periodMs = rows[rows.length - 1].timestampMs - rows[0].timestampMs;
     const positiveRate = requests.length > 0 ? Math.round((positives / requests.length) * 100) : 0;
-    const anomalyParts = [
-      ['négative', 'reponse_negative'],
-      ['sans réponse', 'aucune_reponse'],
-      ['timeout/erreur', 'timeout'],
-      ['erreur', 'erreur'],
-      ['bloqué', 'bloque'],
-    ]
-      .map(([label, key]) => {
-        const count = anomalies.filter((row) => row.result === key).length;
-        return count > 0 ? `${count} ${label}` : null;
-      })
-      .filter((part): part is string => part != null);
+    const anomalyParts =
+      anomalies.length > 0 ? [`${anomalies.length} sans réponse positive`] : [];
 
     const card = (label: string, value: string, sub: string): string =>
       `<div class="stat-card"><span class="stat-label">${escapeHtml(label)}</span>` +
@@ -259,23 +223,21 @@ export class LogView {
     const data = this.data;
     if (!data) return;
     const event = this.eventFilter.value;
-    const result = this.resultFilter.value;
     const ecu = this.ecuFilter.value;
     const needle = this.searchInput.value.trim().toLowerCase();
     this.filtered = data.rows.filter((row) => {
       if (event && row.event !== event) return false;
-      if (result && row.result !== result) return false;
       if (ecu && row.ecuAddress !== ecu) return false;
       if (needle) {
         const haystack = [
           row.ecuAddress,
           row.ecuName,
           row.did,
-          row.request,
-          row.result,
+          row.parameterName,
           row.nrc,
           row.sentFrame,
           row.receivedFrame,
+          row.data,
           row.message,
           row.event,
         ]
@@ -312,12 +274,12 @@ export class LogView {
           `<td class="mono">${escapeHtml(row.ecuAddress || '—')}</td>` +
           `<td>${escapeHtml(row.ecuName || '—')}</td>` +
           `<td class="mono">${escapeHtml(row.did || '—')}</td>` +
-          `<td class="mono">${escapeHtml(row.request || '—')}</td>` +
-          `<td><span class="badge ${resultTone(row.result)}">${escapeHtml(resultLabel(row.result))}</span></td>` +
+          `<td>${escapeHtml(row.parameterName || '—')}</td>` +
           `<td class="mono">${escapeHtml(row.nrc || '—')}</td>` +
           `<td class="mono right nowrap">${row.durationMs != null ? `${escapeHtml(formatNumber(row.durationMs))} ms` : '—'}</td>` +
           `<td class="mono">${escapeHtml(row.sentFrame || '—')}</td>` +
           `<td class="mono">${escapeHtml(row.receivedFrame || '—')}</td>` +
+          `<td class="mono">${escapeHtml(row.data || '—')}</td>` +
           `<td>${escapeHtml(row.message || '')}</td>` +
           `</tr>`
         );
@@ -343,12 +305,12 @@ export class LogView {
       ['ECU', row.ecuAddress || '—'],
       ['Calculateur', row.ecuName || '—'],
       ['DID', row.did || '—'],
-      ['Requête', row.request || '—'],
-      ['Résultat', resultLabel(row.result)],
+      ['Paramètre', row.parameterName || '—'],
       ['NRC', row.nrc || '—'],
       ['Durée', row.durationMs != null ? `${formatNumber(row.durationMs)} ms` : '—'],
       ['Trame envoyée', row.sentFrame || '—'],
       ['Trame reçue', row.receivedFrame || '—'],
+      ['Data', row.data || '—'],
       ['Message', row.message || '—'],
     ];
     this.detailEl.classList.remove('hidden');

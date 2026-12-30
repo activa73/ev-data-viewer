@@ -1,4 +1,4 @@
-﻿horodatage;evenement;adresse_ecu;nom_calculateur;did;requete;resultat;nrc;duree_ms;trame_envoyee;trame_recue;message
-2026-12-29T17:49:20.214+01:00;connexion;;;;;connecte;;;;;Dongle OBD connecté
-2026-12-29T17:49:45.16+01:00;requete_uds22;0xDA;EVC-HCM-VCM;02D2;22 02D2;reponse_positive;;230;22 02D2;62 02 D2 00;
-2026-12-29T17:49:52.541+01:00;requete_uds22;0xDA;EVC-HCM-VCM;02D2;22 02D2;reponse_positive;;593;22 02D2;62 02 D2 01;
+﻿horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data
+2026-12-29T17:49:20.214+01:00;connexion;;;;;;;;;Dongle OBD connecté;
+2026-12-29T17:49:45.16+01:00;requete_uds22;EVC-HCM-VCM;0xDA;02D2;Feux de détresse allumés;;230;22 02D2;62 02 D2 00;;00
+2026-12-29T17:49:52.541+01:00;requete_uds22;EVC-HCM-VCM;0xDA;02D2;Feux de détresse allumés;;593;22 02D2;62 02 D2 01;;01

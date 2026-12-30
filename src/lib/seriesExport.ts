@@ -4,7 +4,7 @@ import { formatIsoTimestamp } from './time';
 import type { SeriesData, SeriesRow } from './types';
 
 export const SERIES_EXPORT_HEADER =
-  'n;temps_relatif_s;horodatage;ecu;did;nom_parametre;valeur_brute;hex;trame_brute;formule;valeur_calculee;unite';
+  'horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data;formule;valeur_calculee;unite';
 
 export interface SeriesExportOptions {
   formulas?: ReadonlyMap<string, string>;
@@ -38,17 +38,21 @@ export function buildSeriesExportCsv(series: SeriesData, options: SeriesExportOp
   for (const row of series.rows) {
     const formula = options.formulas?.get(row.parameterKey) ?? '';
     const unit = options.units?.get(row.parameterKey) ?? '';
-    const relativeSeconds = ((row.timestampMs - series.startMs) / 1000).toFixed(3);
+    const dataHex =
+      row.dataHex || decimalToHex(row.rawValue).replace(/^0x/i, '');
     const cells = [
-      String(row.index + 1),
-      relativeSeconds,
       formatIsoTimestamp(row.timestampMs),
-      row.ecu,
+      'lecture_continue',
+      row.ecuName,
+      row.ecu ? `0x${row.ecu}` : '',
       row.did,
       row.parameterName,
-      row.rawValue,
-      decimalToHex(row.rawValue),
+      row.nrc,
+      row.durationMs != null ? String(row.durationMs) : '',
+      row.sentFrame,
       row.rawFrame,
+      row.message,
+      dataHex,
       formula,
       computedText(formula, row),
       unit,

@@ -3,7 +3,7 @@ import { parseIsoTimestamp } from './time';
 import { CsvParseError, type LogData, type LogRow } from './types';
 import { normalizeDid } from './parseSeries';
 
-const REQUIRED = ['horodatage', 'evenement'] as const;
+const REQUIRED = ['horodatage', 'evenement', 'data'] as const;
 
 export function parseLogCsv(text: string, fileName = 'log.csv'): LogData {
   const table = parseCsv(text, ';');
@@ -24,13 +24,13 @@ export function parseLogCsv(text: string, fileName = 'log.csv'): LogData {
     ecuAddress: col('adresse_ecu'),
     ecuName: col('nom_calculateur'),
     did: col('did'),
-    request: col('requete'),
-    result: col('resultat'),
+    parameterName: col('nom_parametre'),
     nrc: col('nrc'),
     duration: col('duree_ms'),
     sentFrame: col('trame_envoyee'),
     receivedFrame: col('trame_recue'),
     message: col('message'),
+    data: col('data'),
   };
 
   const warnings: string[] = [];
@@ -67,12 +67,12 @@ export function parseLogCsv(text: string, fileName = 'log.csv'): LogData {
       ecuAddress,
       ecuName: cell(cells, idx.ecuName),
       did: rawDid === '' ? '' : normalizeDid(rawDid),
-      request: cell(cells, idx.request),
-      result: cell(cells, idx.result).toLowerCase(),
+      parameterName: cell(cells, idx.parameterName),
       nrc: cell(cells, idx.nrc).toUpperCase(),
       durationMs: Number.isFinite(durationNumber) && durationNumber >= 0 ? durationNumber : null,
       sentFrame: cell(cells, idx.sentFrame),
       receivedFrame: cell(cells, idx.receivedFrame),
+      data: cell(cells, idx.data).toUpperCase(),
       message: cell(cells, idx.message),
     });
   }

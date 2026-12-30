@@ -3,10 +3,10 @@ import type { CsvKind } from './types';
 export function detectCsvKind(text: string): CsvKind {
   const firstLine = text.replace(/^\uFEFF/, '').split(/\r?\n|\r/, 1)[0] ?? '';
   const header = firstLine.toLowerCase();
-  if (header.includes('evenement') && header.includes('resultat')) return 'log';
-  if (header.includes('valeur_brute') && header.includes('nom_parametre')) return 'series';
-  if (header.includes('ecu') && header.includes('did') && header.includes('horodatage')) {
-    return 'series';
+  if (header.includes('evenement') && header.includes('data')) {
+    // Format unifié EV Data : série si au moins une ligne `lecture_continue`,
+    // sinon journal (connexion / requêtes UDS / erreurs).
+    return /(?:^|[\r\n])[^;\r\n]*;lecture_continue;/i.test(text) ? 'series' : 'log';
   }
   return 'unknown';
 }
