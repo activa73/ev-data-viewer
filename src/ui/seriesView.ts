@@ -57,16 +57,14 @@ type ColumnFilterKey =
   | 'parameterKey'
   | 'rawValue'
   | 'hex'
-  | 'rawFrame'
   | 'computed';
 const FILTER_TITLES: Record<ColumnFilterKey, string> = {
   ecu: 'ECU',
   did: 'DID',
-  parameterKey: 'Paramètre',
-  rawValue: 'Valeur brute',
-  hex: 'Hex',
-  rawFrame: 'Trame brute',
-  computed: 'Valeur calculée',
+  parameterKey: 'Nom DID',
+  rawValue: 'Data brute (d)',
+  hex: 'Data brute (hex)',
+  computed: 'Data calculé',
 };
 const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
 const CURVES_KEY_PREFIX = 'ev-data-viewer.curves.v1.';
@@ -147,7 +145,6 @@ export class SeriesView {
     parameterKey: new Set<string>(),
     rawValue: new Set<string>(),
     hex: new Set<string>(),
-    rawFrame: new Set<string>(),
     computed: new Set<string>(),
   };
   private readonly filterOptions: Record<ColumnFilterKey, Array<[string, string]>> = {
@@ -156,7 +153,6 @@ export class SeriesView {
     parameterKey: [],
     rawValue: [],
     hex: [],
-    rawFrame: [],
     computed: [],
   };
   private readonly filterButtons = new Map<ColumnFilterKey, HTMLButtonElement>();
@@ -311,15 +307,15 @@ export class SeriesView {
         <div class="active-filters hidden" data-active-filters></div>
         <div class="table-scroll" data-table-scroll>
           <div class="table-row table-header-row" data-table-header>
-            <div>#</div><div>Temps rel.</div><div>Horodatage</div>
+            <div>Temps réel</div><div>Horodatage</div>
             <div><span class="table-header-label">ECU</span><button type="button" class="header-filter-btn" data-filter-button="ecu" title="Filtrer par ECU" aria-label="Filtrer par ECU">▾</button></div>
+            <div>Nom ECU</div>
             <div><span class="table-header-label">DID</span><button type="button" class="header-filter-btn" data-filter-button="did" title="Filtrer par DID" aria-label="Filtrer par DID">▾</button></div>
-            <div><span class="table-header-label">Paramètre</span><button type="button" class="header-filter-btn" data-filter-button="parameterKey" title="Filtrer par paramètre" aria-label="Filtrer par paramètre">▾</button></div>
-            <div><span class="table-header-label">Valeur brute</span><button type="button" class="header-filter-btn" data-filter-button="rawValue" title="Filtrer par valeur brute" aria-label="Filtrer par valeur brute">▾</button></div>
-            <div><span class="table-header-label">Hex</span><button type="button" class="header-filter-btn" data-filter-button="hex" title="Filtrer par hexadécimal" aria-label="Filtrer par hexadécimal">▾</button></div>
-            <div><span class="table-header-label">Trame brute</span><button type="button" class="header-filter-btn" data-filter-button="rawFrame" title="Filtrer par trame brute" aria-label="Filtrer par trame brute">▾</button></div>
+            <div><span class="table-header-label">Nom DID</span><button type="button" class="header-filter-btn" data-filter-button="parameterKey" title="Filtrer par nom DID" aria-label="Filtrer par nom DID">▾</button></div>
+            <div><span class="table-header-label">Data brute (hex)</span><button type="button" class="header-filter-btn" data-filter-button="hex" title="Filtrer par data brute (hex)" aria-label="Filtrer par data brute (hex)">▾</button></div>
+            <div><span class="table-header-label">Data brute (d)</span><button type="button" class="header-filter-btn" data-filter-button="rawValue" title="Filtrer par data brute (d)" aria-label="Filtrer par data brute (d)">▾</button></div>
             <div class="formula-header" data-formula-help>Formule</div>
-            <div><span class="table-header-label">Valeur calculée</span><button type="button" class="header-filter-btn" data-filter-button="computed" title="Filtrer par valeur calculée" aria-label="Filtrer par valeur calculée">▾</button></div>
+            <div><span class="table-header-label">Data calculé</span><button type="button" class="header-filter-btn" data-filter-button="computed" title="Filtrer par data calculé" aria-label="Filtrer par data calculé">▾</button></div>
             <div>Unité</div>
           </div>
           <div class="table-spacer" data-table-spacer>
@@ -1400,12 +1396,6 @@ export class SeriesView {
       hexValues.map((value) => [value === '' ? EMPTY_FILTER : value, value === '' ? '—' : value]),
     );
 
-    const frames = sortedUnique(rows.map((row) => row.rawFrame));
-    this.fillFilterOptions(
-      'rawFrame',
-      frames.map((value) => [value === '' ? EMPTY_FILTER : value, value === '' ? '—' : value]),
-    );
-
     this.rebuildComputedFilterOptions();
   }
 
@@ -1671,10 +1661,6 @@ export class SeriesView {
         const value = hex === '' ? EMPTY_FILTER : hex;
         if (!filters.hex.has(value)) return false;
       }
-      if (filters.rawFrame.size > 0) {
-        const value = row.rawFrame === '' ? EMPTY_FILTER : row.rawFrame;
-        if (!filters.rawFrame.has(value)) return false;
-      }
       if (filters.computed.size > 0) {
         const text = this.computeCell(this.formulas.get(row.parameterKey) ?? '', row).text;
         const value = text === '' ? EMPTY_FILTER : text;
@@ -1919,15 +1905,14 @@ export class SeriesView {
       const computed = this.computeCell(formula, row);
       const unit = this.units.get(row.parameterKey) ?? '';
       div.innerHTML =
-        `<div class="cell mono muted">${row.index + 1}</div>` +
         `<div class="cell mono">${escapeHtml(formatRelative(rel))}</div>` +
         `<div class="cell mono">${escapeHtml(formatTimestampLocal(row.timestampMs))}</div>` +
         `<div class="cell mono">${escapeHtml(row.ecu)}</div>` +
+        `<div class="cell ellipsis" title="${escapeHtml(row.ecuName)}">${escapeHtml(row.ecuName || '—')}</div>` +
         `<div class="cell mono">${escapeHtml(row.did)}</div>` +
-        `<div class="cell ellipsis" title="${escapeHtml(row.parameterName)}">${escapeHtml(row.parameterName)}</div>` +
-        `<div class="cell mono right" title="${escapeHtml(row.rawValue)}">${escapeHtml(row.rawValue || '—')}</div>` +
+        `<div class="cell ellipsis" title="${escapeHtml(row.parameterName)}">${escapeHtml(row.parameterName || '—')}</div>` +
         `<div class="cell mono" title="${escapeHtml(hex)}">${escapeHtml(hex || '—')}</div>` +
-        `<div class="cell mono ellipsis" title="${escapeHtml(row.rawFrame)}">${escapeHtml(row.rawFrame || '—')}</div>` +
+        `<div class="cell mono right" title="${escapeHtml(row.rawValue)}">${escapeHtml(row.rawValue || '—')}</div>` +
         `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" data-formula-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : ''}" aria-label="Formule pour ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>` +
         `<div class="cell mono right computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</div>` +
         `<div class="cell unit-cell"><input type="text" class="unit-input" value="${escapeHtml(unit)}" placeholder="ex. %" data-unit-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="Unité associée à ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>`;
@@ -1961,15 +1946,18 @@ export class SeriesView {
     const computed = this.computeCell(formula, row);
     const unit = (this.units.get(row.parameterKey) ?? '').trim();
     const computedText = computed.text ? `${computed.text}${unit ? ` ${unit}` : ''}` : '—';
+    const rel = (row.timestampMs - series.startMs) / 1000;
     const fields: Array<[string, string]> = [
       ['Ligne', `#${row.index + 1}`],
+      ['Temps réel', formatRelative(rel)],
       ['Horodatage', formatTimestampLocal(row.timestampMs)],
-      ['ECU / DID', `${row.ecu} / ${row.did}`],
-      ['Paramètre', row.parameterName],
-      ['Valeur brute', row.rawValue || '—'],
-      ['Hex', hex || '—'],
-      ['Trame brute', row.rawFrame || '—'],
-      ['Valeur calculée', computedText],
+      ['ECU', row.ecu],
+      ['Nom ECU', row.ecuName || '—'],
+      ['DID', row.did],
+      ['Nom DID', row.parameterName || '—'],
+      ['Data brute (hex)', hex || '—'],
+      ['Data brute (d)', row.rawValue || '—'],
+      ['Data calculé', computedText],
     ];
     const onlyRow = series.rows.length <= 1;
     this.dialogBodyEl.innerHTML =

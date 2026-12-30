@@ -1361,11 +1361,11 @@ select {
 .table-row {
   display: grid;
   grid-template-columns:
-    36px 82px 172px 52px 64px minmax(120px, 1.4fr) 90px 82px minmax(120px, 1.4fr)
+    82px 172px 52px 104px 64px minmax(140px, 1.4fr) 82px 90px
     minmax(112px, 1.2fr) 108px 68px;
   align-items: center;
   column-gap: 6px;
-  min-width: 1200px;
+  min-width: 1150px;
   padding: 0 10px;
 }
 
