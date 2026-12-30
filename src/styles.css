@@ -1860,6 +1860,35 @@ select {
   margin-top: 8px;
 }
 
+.save-dialog-card {
+  width: min(440px, 100%);
+}
+
+.save-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.save-dialog-field input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel-2);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.save-dialog-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
 .help-card {
   width: min(680px, 100%);
 }
