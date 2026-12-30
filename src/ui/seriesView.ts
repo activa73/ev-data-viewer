@@ -2089,17 +2089,23 @@ export class SeriesView {
     button.textContent = 'Analyse…';
     try {
       if (this.player.track) {
-        await this.transcribeAudio();
+        try {
+          await this.transcribeAudio();
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'échec de la transcription.';
+          this.callbacks.onToast(`Transcription : ${message}`, 'error');
+        }
       }
       if (this.destroyed) return;
-      this.interpretTest();
+      this.interpretTest(false, true);
+      this.callbacks.onToast('Analyse terminée : transcription et interprétation.', 'success');
     } finally {
       button.textContent = previousLabel;
       button.disabled = !this.series;
     }
   }
 
-  private interpretTest(): void {
+  private interpretTest(notify = true, scroll = false): void {
     const series = this.series;
     if (!series) {
       this.callbacks.onToast('Aucune donnée à interpréter.', 'error');
@@ -2120,7 +2126,12 @@ export class SeriesView {
     this.interpretationWrap.classList.remove('hidden');
     this.exportInterpretationBtn.disabled = false;
     this.resizeInterpretation();
-    this.callbacks.onToast('Interprétation générée.', 'success');
+    if (notify) this.callbacks.onToast('Interprétation générée.', 'success');
+    if (scroll) {
+      requestAnimationFrame(() => {
+        this.interpretationWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
   }
 
   private async exportPdfReport(): Promise<void> {
