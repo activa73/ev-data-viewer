@@ -956,50 +956,6 @@ select {
   min-width: 0;
 }
 
-.audio-head {
-  padding: 8px 14px;
-  border-bottom: none;
-  flex-wrap: nowrap;
-  gap: 8px;
-}
-
-.audio-title-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.audio-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.audio-icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  flex: 0 0 auto;
-}
-
-.audio-meta {
-  min-width: 0;
-  overflow: hidden;
-}
-
-.audio-size {
-  color: var(--muted);
-  font-size: 11.5px;
-  white-space: nowrap;
-}
-
 .sync-head .play-btn {
   width: 30px;
   height: 30px;
@@ -1009,7 +965,6 @@ select {
   position: relative;
   width: 100%;
   height: 108px;
-  border-top: 1px solid var(--border-soft);
   border-bottom: 1px solid var(--border-soft);
   background: var(--bg-panel-2);
 }

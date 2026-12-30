@@ -173,7 +173,6 @@ export class SeriesView {
   private readonly statAudioSize: HTMLElement;
   private readonly warningsEl: HTMLElement;
   private readonly chipsEl: HTMLElement;
-  private readonly audioSizeEl: HTMLElement;
   private readonly playBtn: HTMLButtonElement;
   private readonly timeAudioEl: HTMLElement;
   private readonly rateSelect: HTMLSelectElement;
@@ -252,16 +251,6 @@ export class SeriesView {
       <section class="panel audio-panel">
         <div class="audio-layout">
           <div class="audio-main">
-            <div class="panel-head audio-head">
-              <div class="audio-title-group">
-                <div class="audio-title">
-                  <span class="audio-icon">${ICONS.audio}</span>
-                  <div class="audio-meta">
-                    <span class="audio-size mono" data-audio-size>Aucun fichier audio</span>
-                  </div>
-                </div>
-              </div>
-            </div>
             <div class="waveform-wrap" data-waveform-wrap></div>
             <div class="sync-row">
               <div class="sync-head">
@@ -383,7 +372,6 @@ export class SeriesView {
     this.statAudioSize = query(container, '[data-stat="audio-size"]');
     this.warningsEl = query(container, '[data-warnings]');
     this.chipsEl = query(container, '[data-param-chips]');
-    this.audioSizeEl = query(container, '[data-audio-size]');
     this.playBtn = query(container, '[data-action="play"]');
     this.timeAudioEl = query(container, '[data-time-audio]');
     this.rateSelect = query(container, '[data-rate]');
@@ -1473,16 +1461,7 @@ export class SeriesView {
   }
 
   private updateAudioHeader(): void {
-    const track = this.player.track;
-    if (track) {
-      this.audioSizeEl.textContent = formatFileSize(track.size);
-      this.audioSizeEl.title = track.name;
-      this.playBtn.disabled = false;
-    } else {
-      this.audioSizeEl.textContent = 'Aucun fichier audio';
-      this.audioSizeEl.removeAttribute('title');
-      this.playBtn.disabled = true;
-    }
+    this.playBtn.disabled = !this.player.track;
   }
 
   private updateSyncUi(): void {
