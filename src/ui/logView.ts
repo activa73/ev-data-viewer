@@ -4,6 +4,7 @@ import {
   saveColumnWidths,
 } from '../lib/columnSizing';
 import { decimalToHex, formatNumber } from '../lib/format';
+import { evaluateFormula, formatComputedValue } from '../lib/formula';
 import { parseHexData } from '../lib/parseSeries';
 import { formatClock, formatTimeLocal, formatTimestampLocal } from '../lib/time';
 import type { LogData, LogRow } from '../lib/types';
@@ -13,12 +14,14 @@ function formatRelative(relSec: number): string {
   return relSec < 0 ? `-${formatClock(-relSec)}` : formatClock(relSec);
 }
 
-const LOG_COLUMNS_KEY = 'ev-data-viewer.log-column-widths.v2';
+const LOG_COLUMNS_KEY = 'ev-data-viewer.log-column-widths.v3';
 const LOG_COLUMN_DEFAULTS = [
-  78, 162, 120, 48, 96, 56, 140, 52, 64, 140, 140, 110, 96, 220,
+  78, 162, 120, 48, 96, 56, 140, 52, 64, 140, 140, 110, 96, 140, 110, 70, 220,
 ];
 const LOG_SELECT_COLUMN_WIDTH = 34;
 const EMPTY_FILTER = '__empty__';
+const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
+const UNIT_KEY_PREFIX = 'ev-data-viewer.unit.v1.';
 type LogFilterKey =
   | 'event'
   | 'ecuAddress'
@@ -27,6 +30,7 @@ type LogFilterKey =
   | 'parameterName'
   | 'hex'
   | 'decimal'
+  | 'computed'
   | 'nrc'
   | 'duration'
   | 'sentFrame'
@@ -40,6 +44,7 @@ const LOG_FILTER_TITLES: Record<LogFilterKey, string> = {
   parameterName: 'Nom DID',
   hex: 'Data brute (0x)',
   decimal: 'Data brute (0d)',
+  computed: 'Data calculé',
   nrc: 'NRC',
   duration: 'Durée',
   sentFrame: 'Trame envoyée (0x)',
@@ -98,6 +103,8 @@ export class LogView {
   private lastRowClickIndex: number | null = null;
   private lastRowClickTime = 0;
   private pendingDeleteIndexes: number[] | null = null;
+  private readonly formulas = new Map<string, string>();
+  private readonly units = new Map<string, string>();
   private readonly columnFilters: Record<LogFilterKey, Set<string>> = {
     event: new Set(),
     ecuAddress: new Set(),
@@ -106,6 +113,7 @@ export class LogView {
     parameterName: new Set(),
     hex: new Set(),
     decimal: new Set(),
+    computed: new Set(),
     nrc: new Set(),
     duration: new Set(),
     sentFrame: new Set(),
@@ -120,6 +128,7 @@ export class LogView {
     parameterName: [],
     hex: [],
     decimal: [],
+    computed: [],
     nrc: [],
     duration: [],
     sentFrame: [],
@@ -193,6 +202,9 @@ export class LogView {
                 <th><span class="table-header-label">Trame reçue <span class="label-lower">(0x)</span></span><button type="button" class="header-filter-btn" data-log-filter-button="receivedFrame" title="Filtrer par trame reçue (0x)" aria-label="Filtrer par trame reçue (0x)">▾</button></th>
                 <th><span class="table-header-label">Data brute <span class="label-lower">(0x)</span></span><button type="button" class="header-filter-btn" data-log-filter-button="hex" title="Filtrer par data brute (0x)" aria-label="Filtrer par data brute (0x)">▾</button></th>
                 <th><span class="table-header-label">Data brute <span class="label-lower">(0d)</span></span><button type="button" class="header-filter-btn" data-log-filter-button="decimal" title="Filtrer par data brute (0d)" aria-label="Filtrer par data brute (0d)">▾</button></th>
+                <th><span class="table-header-label">Formule</span></th>
+                <th><span class="table-header-label">Data calculé</span><button type="button" class="header-filter-btn" data-log-filter-button="computed" title="Filtrer par data calculé" aria-label="Filtrer par data calculé">▾</button></th>
+                <th><span class="table-header-label">Unité</span></th>
                 <th><span class="table-header-label">Message</span><button type="button" class="header-filter-btn" data-log-filter-button="message" title="Filtrer par message" aria-label="Filtrer par message">▾</button></th>
               </tr>
             </thead>
@@ -200,6 +212,20 @@ export class LogView {
           </table>
         </div>
       </section>
+      <datalist id="log-formula-presets">
+        <option value="raw * 0.01"></option>
+        <option value="raw * 0.1"></option>
+        <option value="raw / 10"></option>
+        <option value="raw / 100"></option>
+        <option value="raw / 1000"></option>
+        <option value="raw / 2.55"></option>
+        <option value="raw / 255 * 100"></option>
+        <option value="raw * 100 / 255"></option>
+        <option value="(raw - 40)"></option>
+        <option value="(raw - 300) * 0.01"></option>
+        <option value="raw / 10 - 40"></option>
+        <option value="(hex >> 8) & 0xFF"></option>
+      </datalist>
       <div class="filter-popover hidden" data-log-filter-popover>
         <div class="filter-popover-head">
           <span class="filter-popover-title" data-log-popover-title></span>
@@ -350,6 +376,11 @@ export class LogView {
       }
       this.updateSelectionUi();
     });
+    this.tbody.addEventListener('input', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.matches('.formula-input')) this.handleFormulaInput(target as HTMLInputElement);
+      else if (target.matches('.unit-input')) this.handleUnitInput(target as HTMLInputElement);
+    });
     this.tbody.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
       if (target.closest('.select-cell, .row-select-input')) return;
@@ -459,6 +490,7 @@ export class LogView {
     this.pendingDeleteIndexes = null;
     this.closeFilterPopover();
     for (const key of LOG_FILTER_KEYS) this.columnFilters[key].clear();
+    this.loadStoredFormulas();
     this.applyColumnWidths();
     this.updateSelectionUi();
     this.buildFilterOptions();
@@ -466,6 +498,140 @@ export class LogView {
     this.renderWarnings(data.warnings);
     this.updateFilters();
     this.renderDetail();
+  }
+
+  private rowFormulaKey(row: LogRow): string {
+    return row.ecuAddress && row.did ? `${row.ecuAddress}-${row.did}` : '';
+  }
+
+  private computeRowFormula(row: LogRow): { text: string; error: boolean; title: string } {
+    const key = this.rowFormulaKey(row);
+    const formula = key ? (this.formulas.get(key) ?? '') : '';
+    if (formula.trim() === '') return { text: '', error: false, title: '' };
+    const parsed = parseHexData(row.data);
+    const result = evaluateFormula(formula, { raw: parsed.value, hex: parsed.value });
+    if (!result.ok) return { text: 'Erreur', error: true, title: result.error };
+    if (result.value == null) {
+      return { text: '—', error: false, title: 'Valeur brute absente pour cette ligne' };
+    }
+    return { text: formatComputedValue(result.value), error: false, title: '' };
+  }
+
+  private loadStoredFormulas(): void {
+    this.formulas.clear();
+    this.units.clear();
+    const data = this.data;
+    if (!data) return;
+    const keys = new Set(
+      data.rows.map((row) => this.rowFormulaKey(row)).filter((key) => key !== ''),
+    );
+    for (const key of keys) {
+      try {
+        const formula = localStorage.getItem(FORMULA_KEY_PREFIX + key);
+        if (formula && formula.trim() !== '') this.formulas.set(key, formula);
+        const unit = localStorage.getItem(UNIT_KEY_PREFIX + key);
+        if (unit && unit.trim() !== '') this.units.set(key, unit);
+      } catch {
+        // stockage indisponible
+      }
+    }
+  }
+
+  private persistFormula(key: string, value: string): void {
+    if (!key) return;
+    try {
+      if (value === '') localStorage.removeItem(FORMULA_KEY_PREFIX + key);
+      else localStorage.setItem(FORMULA_KEY_PREFIX + key, value);
+    } catch {
+      // stockage indisponible
+    }
+  }
+
+  private persistUnit(key: string, value: string): void {
+    if (!key) return;
+    try {
+      if (value === '') localStorage.removeItem(UNIT_KEY_PREFIX + key);
+      else localStorage.setItem(UNIT_KEY_PREFIX + key, value);
+    } catch {
+      // stockage indisponible
+    }
+  }
+
+  reloadFormulaLibrary(): void {
+    if (!this.data) return;
+    this.loadStoredFormulas();
+    this.buildFilterOptions();
+    this.updateFilters();
+  }
+
+  private refreshComputedFilterOptions(): void {
+    const data = this.data;
+    if (!data) return;
+    const map = new Map<string, string>();
+    for (const row of data.rows) {
+      const text = this.computeRowFormula(row).text;
+      const value = text === '' ? EMPTY_FILTER : text;
+      if (!map.has(value)) map.set(value, text === '' ? '—' : text);
+    }
+    const entries = [...map.entries()].sort((a, b) => {
+      if (a[0] === EMPTY_FILTER) return 1;
+      if (b[0] === EMPTY_FILTER) return -1;
+      const na = Number(a[0].replace(',', '.'));
+      const nb = Number(b[0].replace(',', '.'));
+      if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+      return a[1].localeCompare(b[1], 'fr', { numeric: true });
+    });
+    const previous = this.columnFilters.computed;
+    const allowed = new Set(entries.map(([value]) => value));
+    for (const value of [...previous]) if (!allowed.has(value)) previous.delete(value);
+    this.filterOptions.computed = entries;
+    const button = this.filterButtons.get('computed');
+    if (button) button.disabled = entries.length === 0;
+    if (this.filterPopoverKey === 'computed') this.closeFilterPopover();
+    this.refreshFilterButton('computed');
+  }
+
+  private handleFormulaInput(input: HTMLInputElement): void {
+    const data = this.data;
+    const key = input.dataset.formulaKey ?? '';
+    if (!data || !key) return;
+    const formula = input.value;
+    if (formula.trim() === '') this.formulas.delete(key);
+    else this.formulas.set(key, formula);
+    this.persistFormula(key, formula);
+    const rows = this.tbody.querySelectorAll<HTMLElement>('tr[data-formula-key]');
+    for (const tr of rows) {
+      if (tr.dataset.formulaKey !== key) continue;
+      const rowIndex = Number(tr.dataset.rowIndex);
+      const row = data.rows[rowIndex];
+      if (!row) continue;
+      const other = tr.querySelector<HTMLInputElement>('.formula-input');
+      if (other && other !== input) other.value = formula;
+      const computed = this.computeRowFormula(row);
+      if (other) other.classList.toggle('invalid', computed.error);
+      const cell = tr.querySelector<HTMLElement>('.computed-cell');
+      if (cell) {
+        cell.textContent = computed.text;
+        cell.classList.toggle('error', computed.error);
+        cell.title = computed.title;
+      }
+    }
+    this.refreshComputedFilterOptions();
+    if (this.columnFilters.computed.size > 0) this.updateFilters();
+  }
+
+  private handleUnitInput(input: HTMLInputElement): void {
+    const key = input.dataset.unitKey ?? '';
+    if (!key) return;
+    const value = input.value;
+    if (value.trim() === '') this.units.delete(key);
+    else this.units.set(key, value);
+    this.persistUnit(key, value);
+    for (const tr of this.tbody.querySelectorAll<HTMLElement>('tr[data-formula-key]')) {
+      if (tr.dataset.formulaKey !== key) continue;
+      const other = tr.querySelector<HTMLInputElement>('.unit-input');
+      if (other && other !== input) other.value = value;
+    }
   }
 
   private filterValue(key: LogFilterKey, row: LogRow): string {
@@ -484,6 +650,10 @@ export class LogView {
         return dataDisplay(row.data).hex || EMPTY_FILTER;
       case 'decimal':
         return dataDisplay(row.data).decimal || EMPTY_FILTER;
+      case 'computed': {
+        const text = this.computeRowFormula(row).text;
+        return text === '' ? EMPTY_FILTER : text;
+      }
       case 'nrc':
         return row.nrc || EMPTY_FILTER;
       case 'duration':
@@ -513,6 +683,10 @@ export class LogView {
         return dataDisplay(row.data).hex || '—';
       case 'decimal':
         return dataDisplay(row.data).decimal || '—';
+      case 'computed': {
+        const text = this.computeRowFormula(row).text;
+        return text === '' ? '—' : text;
+      }
       case 'nrc':
         return row.nrc || '—';
       case 'duration':
@@ -792,7 +966,7 @@ export class LogView {
   private renderTable(): void {
     if (this.filtered.length === 0) {
       this.tbody.innerHTML =
-        '<tr><td colspan="15" class="empty-cell">Aucune entrée ne correspond aux filtres.</td></tr>';
+        '<tr><td colspan="18" class="empty-cell">Aucune entrée ne correspond aux filtres.</td></tr>';
       return;
     }
     const startMs = this.data?.rows[0]?.timestampMs ?? 0;
@@ -802,8 +976,13 @@ export class LogView {
         const rel = (row.timestampMs - startMs) / 1000;
         const data = dataDisplay(row.data);
         const checked = this.selectedForDelete.has(row.index) ? ' checked' : '';
+        const formulaKey = this.rowFormulaKey(row);
+        const formula = formulaKey ? (this.formulas.get(formulaKey) ?? '') : '';
+        const unit = formulaKey ? (this.units.get(formulaKey) ?? '') : '';
+        const computed = this.computeRowFormula(row);
+        const disabled = formulaKey ? '' : ' disabled';
         return (
-          `<tr data-row-index="${row.index}"${selected}>` +
+          `<tr data-row-index="${row.index}" data-formula-key="${escapeHtml(formulaKey)}"${selected}>` +
           `<td class="select-cell"><input type="checkbox" class="row-select-input" data-row-index="${row.index}"${checked} aria-label="Sélectionner l'entrée ${row.index + 1}" /></td>` +
           `<td class="mono nowrap">${escapeHtml(formatRelative(rel))}</td>` +
           `<td class="mono nowrap">${escapeHtml(formatTimestampLocal(row.timestampMs))}</td>` +
@@ -818,6 +997,9 @@ export class LogView {
           `<td class="mono">${escapeHtml(row.receivedFrame || '—')}</td>` +
           `<td class="mono">${escapeHtml(data.hex || '—')}</td>` +
           `<td class="mono right">${escapeHtml(data.decimal || '—')}</td>` +
+          `<td class="formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" list="log-formula-presets" data-formula-key="${escapeHtml(formulaKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : ''}" aria-label="Formule pour ce couple ECU/DID" spellcheck="false" autocomplete="off"${disabled} /></td>` +
+          `<td class="computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</td>` +
+          `<td class="unit-cell"><input type="text" class="unit-input" value="${escapeHtml(unit)}" placeholder="ex. %" data-unit-key="${escapeHtml(formulaKey)}" data-row-index="${row.index}" title="Unité associée à ce couple ECU/DID" spellcheck="false" autocomplete="off"${disabled} /></td>` +
           `<td>${escapeHtml(row.message || '')}</td>` +
           `</tr>`
         );
@@ -964,6 +1146,10 @@ export class LogView {
     const startMs = data.rows[0]?.timestampMs ?? 0;
     const rel = (row.timestampMs - startMs) / 1000;
     const dataCell = dataDisplay(row.data);
+    const formulaKey = this.rowFormulaKey(row);
+    const computed = this.computeRowFormula(row);
+    const unit = formulaKey ? (this.units.get(formulaKey) ?? '').trim() : '';
+    const computedText = computed.text ? `${computed.text}${unit ? ` ${unit}` : ''}` : '—';
     const fields: Array<[string, string]> = [
       ['Temps relatif', formatRelative(rel)],
       ['Horodatage', formatTimestampLocal(row.timestampMs)],
@@ -978,6 +1164,9 @@ export class LogView {
       ['Trame reçue (0x)', row.receivedFrame || '—'],
       ['Data brute (0x)', dataCell.hex || '—'],
       ['Data brute (0d)', dataCell.decimal || '—'],
+      ['Formule', formulaKey ? (this.formulas.get(formulaKey) ?? '—') || '—' : '—'],
+      ['Data calculé', computedText],
+      ['Unité', unit || '—'],
       ['Message', row.message || '—'],
     ];
     this.detailEl.classList.remove('hidden');

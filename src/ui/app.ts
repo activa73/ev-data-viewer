@@ -615,6 +615,7 @@ export class App {
       apply(parsed.units, UNIT_KEY_PREFIX);
       if (count === 0) throw new Error('aucune formule ou unité trouvée.');
       this.seriesView?.reloadFormulaLibrary();
+      this.logView?.reloadFormulaLibrary();
       this.toast(`Bibliothèque importée : ${count} entrée(s).`, 'success');
     } catch (error) {
       this.toast(
