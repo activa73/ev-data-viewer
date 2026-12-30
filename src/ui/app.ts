@@ -17,11 +17,15 @@ const DEMO_FILES: Array<{ name: string; type: string }> = [
 ];
 
 function isCsvCandidate(file: File): boolean {
-  return /\.(csv|txt)$/i.test(file.name) || file.type.includes('csv') || file.type.startsWith('text/');
+  return /\.csv$/i.test(file.name) || file.type.includes('csv');
 }
 
 function isJsonCandidate(file: File): boolean {
   return /\.json$/i.test(file.name) || file.type === 'application/json' || file.type.endsWith('+json');
+}
+
+function isTranscriptCandidate(file: File): boolean {
+  return /\.txt$/i.test(file.name) && !/\.csv\.txt$/i.test(file.name);
 }
 
 function describeReadError(error: unknown): string {
@@ -65,6 +69,7 @@ export class App {
   private activeTab: Tab | null = null;
   private lastAppliedTab: Tab | null = null;
   private pendingSync: SyncSidecar | null = null;
+  private pendingTranscript: { fileName: string; content: string } | null = null;
   private busyDepth = 0;
   private dragDepth = 0;
 
@@ -128,8 +133,8 @@ export class App {
           <div class="view hidden" data-view="log"></div>
         </div>
       </main>
-      <input type="file" hidden multiple data-file-input accept=".csv,.json,.m4a,.mp3,.wav,.ogg,.aac,.flac,.opus,text/csv,application/json,audio/*" />
-      <div class="drop-overlay hidden" data-drop-overlay><div class="drop-card">Déposez vos fichiers CSV, audio et synchro (.sync.json)<small>Si le dépôt échoue (Brave Flatpak), utilisez le bouton Importer</small></div></div>
+      <input type="file" hidden multiple data-file-input accept=".csv,.json,.txt,.m4a,.mp3,.wav,.ogg,.aac,.flac,.opus,text/csv,text/plain,application/json,audio/*" />
+      <div class="drop-overlay hidden" data-drop-overlay><div class="drop-card">Déposez vos fichiers CSV, audio, synchro (.sync.json) et transcript (.txt)<small>Si le dépôt échoue (Brave Flatpak), utilisez le bouton Importer</small></div></div>
       <div class="toasts" data-toasts></div>
       <div class="busy-overlay hidden" data-busy><div class="busy-card"><div class="spinner"></div><span data-busy-text>Analyse des fichiers…</span></div></div>
     `;
@@ -304,6 +309,9 @@ export class App {
       if (isJsonCandidate(file)) {
         return { file, kind: 'sync' as const, text: file.text() };
       }
+      if (isTranscriptCandidate(file)) {
+        return { file, kind: 'transcript' as const, text: file.text() };
+      }
       if (!isCsvCandidate(file)) {
         return { file, kind: 'unsupported' as const };
       }
@@ -315,6 +323,7 @@ export class App {
     let pendingSeries: SeriesData | null = null;
     let pendingLog: LogData | null = null;
     let pendingSync: SyncSidecar | null = null;
+    let pendingTranscript: { fileName: string; content: string } | null = null;
     try {
       for (const entry of entries) {
         const { file } = entry;
@@ -332,6 +341,11 @@ export class App {
             const sidecar = parseSyncSidecar(await entry.text);
             if (!sidecar) throw new Error('Fichier de synchronisation invalide.');
             pendingSync = sidecar;
+            added++;
+            continue;
+          }
+          if (entry.kind === 'transcript') {
+            pendingTranscript = { fileName: file.name, content: await entry.text };
             added++;
             continue;
           }
@@ -369,6 +383,9 @@ export class App {
         this.applySync(pendingSync, true);
       } else if (this.pendingSync) {
         this.tryApplyPendingSync();
+      }
+      if (pendingTranscript) {
+        this.applyTranscript(pendingTranscript.fileName, pendingTranscript.content, true);
       }
       if (pendingAudio && !pendingSeries && !this.series) {
         this.updateUi();
@@ -430,6 +447,28 @@ export class App {
     }
   }
 
+  private applyTranscript(fileName: string, content: string, notify: boolean): boolean {
+    if (!this.series || !this.seriesView) {
+      this.pendingTranscript = { fileName, content };
+      if (notify) {
+        this.toast(
+          'Transcript chargé — ajoutez le CSV continu correspondant pour l’afficher.',
+          'info',
+          6000,
+        );
+      }
+      return true;
+    }
+    const ok = this.seriesView.setTranscriptFile(fileName, content);
+    if (!ok) {
+      this.toast(`${fileName} : transcript vide ou invalide.`, 'error', 6500);
+      return false;
+    }
+    this.pendingTranscript = null;
+    if (notify) this.toast(`Transcript importé : ${fileName}`, 'success');
+    return true;
+  }
+
   private async setSeries(data: SeriesData, activate = true): Promise<void> {
     this.series = data;
     if (this.seriesView) {
@@ -454,6 +493,13 @@ export class App {
     if (this.audioFile) {
       await this.seriesView.setAudio(this.audioFile);
       this.tryApplyPendingSync();
+    }
+    if (this.pendingTranscript) {
+      const pending = this.pendingTranscript;
+      this.pendingTranscript = null;
+      if (!this.seriesView.setTranscriptFile(pending.fileName, pending.content)) {
+        this.toast(`${pending.fileName} : transcript vide ou invalide.`, 'error', 6500);
+      }
     }
   }
 

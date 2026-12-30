@@ -4,11 +4,9 @@ export interface TranscribeProgress {
   progress?: number;
 }
 
-export interface TranscriptSegment {
-  startSec: number;
-  endSec: number | null;
-  text: string;
-}
+import type { TranscriptSegment } from '../lib/transcript';
+
+export type { TranscriptSegment } from '../lib/transcript';
 
 export interface TranscriptResult {
   text: string;

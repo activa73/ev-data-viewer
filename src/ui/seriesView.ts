@@ -40,6 +40,7 @@ import {
   type OffsetStorageLike,
   type SyncSidecar,
 } from '../lib/sync';
+import { parseTranscriptText } from '../lib/transcript';
 import { removeSeriesRow } from '../lib/seriesEdit';
 import { buildSeriesExportCsv, seriesExportFileName } from '../lib/seriesExport';
 import { formatClock, formatTimestampLocal } from '../lib/time';
@@ -1603,6 +1604,15 @@ export class SeriesView {
     this.transcriptStatusEl.textContent = this.player.track
       ? 'Transcription locale avec Whisper (le modèle est téléchargé une seule fois puis mis en cache).'
       : 'Chargez un fichier audio pour lancer la transcription.';
+  }
+
+  setTranscriptFile(fileName: string, content: string): boolean {
+    const segments = parseTranscriptText(content);
+    if (segments.length === 0) return false;
+    this.renderTranscriptSegments(segments);
+    this.transcriptStatusEl.classList.remove('error');
+    this.transcriptStatusEl.textContent = `Transcript importé : ${fileName} · ${segments.length} séquence(s).`;
+    return true;
   }
 
   private renderTranscriptSegments(segments: TranscriptSegment[]): void {
