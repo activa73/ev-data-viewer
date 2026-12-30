@@ -45,11 +45,21 @@ export interface InterpretationMatch {
   deltaSec: number;
 }
 
+export interface AnalogSummary {
+  label: string;
+  mean: number;
+  min: number;
+  max: number;
+  count: number;
+  unit: string;
+}
+
 export interface InterpretationResult {
   text: string;
   transitions: DetectedTransition[];
   actions: DetectedAction[];
   matches: InterpretationMatch[];
+  analogSummaries: AnalogSummary[];
 }
 
 const CORRELATION_WINDOW_SEC = 10;
@@ -174,14 +184,7 @@ export function buildInterpretation(
 
   const transitions: DetectedTransition[] = [];
   const parameterLabels: string[] = [];
-  const analogSummaries: Array<{
-    label: string;
-    mean: number;
-    min: number;
-    max: number;
-    count: number;
-    unit: string;
-  }> = [];
+  const analogSummaries: AnalogSummary[] = [];
   let calculatedParameters = 0;
   for (const [key, rows] of rowsByParameter) {
     const first = rows[0];
@@ -445,5 +448,5 @@ export function buildInterpretation(
     `- Limites : analyse locale par règles (mots-clés et fenêtre de corrélation de ${CORRELATION_WINDOW_SEC} s), cadence de ${formatRate(rate)} mesures/s${calculatedParameters > 0 ? ', valeurs calculées via les formules saisies' : ''}.`,
   );
 
-  return { text: lines.join('\n'), transitions, actions, matches };
+  return { text: lines.join('\n'), transitions, actions, matches, analogSummaries };
 }

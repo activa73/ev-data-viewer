@@ -1,5 +1,5 @@
 interface FileWriteStream {
-  write: (data: string | Blob) => Promise<void>;
+  write: (data: string | Blob | Uint8Array) => Promise<void>;
   close: () => Promise<void>;
 }
 
@@ -28,8 +28,12 @@ function getSavePicker(): ShowSaveFilePicker | null {
   return typeof picker === 'function' ? picker.bind(window) : null;
 }
 
-function downloadText(content: string, fileName: string, mimeType: string): void {
-  const blob = new Blob([content], { type: mimeType });
+function downloadContent(
+  content: string | Uint8Array,
+  fileName: string,
+  mimeType: string,
+): void {
+  const blob = new Blob([content as BlobPart], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -40,21 +44,16 @@ function downloadText(content: string, fileName: string, mimeType: string): void
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-/**
- * Enregistre un fichier texte : via `showSaveFilePicker` quand disponible
- * (choix du dossier), sinon repli sur le téléchargement du navigateur.
- * Retourne `null` si l'utilisateur annule le sélecteur.
- */
-export async function saveTextWithPicker(options: {
+async function saveContent(options: {
   fileName: string;
-  content: string;
+  content: string | Uint8Array;
   description: string;
   accept: Record<string, string[]>;
   mimeType: string;
 }): Promise<SaveTextResult | null> {
   const picker = getSavePicker();
   if (!picker) {
-    downloadText(options.content, options.fileName, options.mimeType);
+    downloadContent(options.content, options.fileName, options.mimeType);
     return { name: options.fileName, direct: false };
   }
   try {
@@ -70,4 +69,36 @@ export async function saveTextWithPicker(options: {
     if (error instanceof DOMException && error.name === 'AbortError') return null;
     throw error instanceof Error ? error : new Error(String(error));
   }
+}
+
+/**
+ * Enregistre un fichier texte : via `showSaveFilePicker` quand disponible
+ * (choix du dossier), sinon repli sur le téléchargement du navigateur.
+ * Retourne `null` si l'utilisateur annule le sélecteur.
+ */
+export function saveTextWithPicker(options: {
+  fileName: string;
+  content: string;
+  description: string;
+  accept: Record<string, string[]>;
+  mimeType: string;
+}): Promise<SaveTextResult | null> {
+  return saveContent(options);
+}
+
+/** Enregistre un fichier binaire (ex. PDF) via le sélecteur, avec repli téléchargement. */
+export function saveBytesWithPicker(options: {
+  fileName: string;
+  bytes: Uint8Array;
+  description: string;
+  accept: Record<string, string[]>;
+  mimeType: string;
+}): Promise<SaveTextResult | null> {
+  return saveContent({
+    fileName: options.fileName,
+    content: options.bytes,
+    description: options.description,
+    accept: options.accept,
+    mimeType: options.mimeType,
+  });
 }

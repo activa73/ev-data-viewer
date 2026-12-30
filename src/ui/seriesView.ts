@@ -19,9 +19,10 @@ import {
   formatOffsetMs,
   parseOffsetMsInput,
 } from '../lib/format';
-import { saveTextWithPicker } from '../lib/fileSave';
+import { saveBytesWithPicker, saveTextWithPicker } from '../lib/fileSave';
 import { evaluateFormula, formatComputedValue } from '../lib/formula';
 import { buildInterpretation } from '../lib/interpretation';
+import { buildPdfReport } from '../lib/pdfReport';
 import { loadVehicleSettings, parseEcus } from '../lib/vehicleSettings';
 import {
   attachResizeHandle,
@@ -216,6 +217,7 @@ export class SeriesView {
   private readonly interpretBtn: HTMLButtonElement;
   private readonly exportTranscriptBtn: HTMLButtonElement;
   private readonly exportInterpretationBtn: HTMLButtonElement;
+  private readonly exportPdfBtn: HTMLButtonElement;
   private readonly exportSyncBtn: HTMLButtonElement;
   private readonly transcribeModelSelect: HTMLSelectElement;
   private readonly transcriptStatusEl: HTMLElement;
@@ -224,6 +226,7 @@ export class SeriesView {
   private readonly interpretationEl: HTMLTextAreaElement;
   private currentTranscript: TranscriptSegment[] = [];
   private currentInterpretation = '';
+  private audioPeaks: Float32Array | null = null;
   private transcribing = false;
   private readonly timeAudioEl: HTMLElement;
   private readonly rateSelect: HTMLSelectElement;
@@ -370,6 +373,7 @@ export class SeriesView {
             </label>
             <button type="button" class="btn small primary" data-action="transcribe" disabled title="Transcrire le fichier audio localement avec Whisper">Transcrire</button>
             <button type="button" class="btn small" data-action="interpret" disabled title="Interpréter le test à partir des données et du transcript">Interpréter</button>
+            <button type="button" class="btn small" data-action="export-pdf" disabled title="Générer le rapport complet PDF (données, transcript, interprétation, graphique et onde audio)">PDF</button>
             <button type="button" class="btn small" data-action="export-transcript" disabled title="Exporter le transcript à côté des fichiers CSV et audio">Export</button>
           </div>
         </div>
@@ -459,6 +463,7 @@ export class SeriesView {
     this.interpretBtn = query(container, '[data-action="interpret"]');
     this.exportTranscriptBtn = query(container, '[data-action="export-transcript"]');
     this.exportInterpretationBtn = query(container, '[data-action="export-interpretation"]');
+    this.exportPdfBtn = query(container, '[data-action="export-pdf"]');
     this.exportSyncBtn = query(container, '[data-action="export-sync"]');
     this.transcribeModelSelect = query(container, '[data-transcribe-model]');
     this.transcriptStatusEl = query(container, '[data-transcript-status]');
@@ -650,6 +655,9 @@ export class SeriesView {
           break;
         case 'export-interpretation':
           void this.exportInterpretation();
+          break;
+        case 'export-pdf':
+          void this.exportPdfReport();
           break;
         default:
           break;
@@ -854,6 +862,7 @@ export class SeriesView {
   setData(series: SeriesData): void {
     this.series = series;
     this.interpretBtn.disabled = false;
+    this.exportPdfBtn.disabled = false;
     this.currentTranscript = [];
     this.resetInterpretation();
     this.rowTimes = series.rows.map((row) => row.timestampMs);
@@ -933,6 +942,7 @@ export class SeriesView {
   async setAudio(file: File): Promise<void> {
     if (this.destroyed) return;
     const token = ++this.audioToken;
+    this.audioPeaks = null;
     this.resetTranscript();
     this.player.pause();
     this.waveform.setTrack(null);
@@ -952,6 +962,7 @@ export class SeriesView {
         const { peaks, durationSec } = await decodeAudioPeaks(file);
         if (token !== this.audioToken || this.destroyed) return;
         const duration = track.duration > 0 ? track.duration : durationSec;
+        this.audioPeaks = peaks;
         this.waveform.setPeaks(peaks, duration);
         this.waveform.setStatus(null);
       } catch {
@@ -980,6 +991,7 @@ export class SeriesView {
 
   clearAudio(): void {
     this.audioToken++;
+    this.audioPeaks = null;
     this.player.pause();
     this.player.unload();
     this.resetTranscript();
@@ -1740,6 +1752,86 @@ export class SeriesView {
     this.interpretationWrap.classList.remove('hidden');
     this.exportInterpretationBtn.disabled = false;
     this.callbacks.onToast('Interprétation générée.', 'success');
+  }
+
+  private async exportPdfReport(): Promise<void> {
+    const series = this.series;
+    if (!series) return;
+    const button = this.exportPdfBtn;
+    const previousLabel = button.textContent ?? 'PDF';
+    button.disabled = true;
+    button.textContent = 'PDF…';
+    try {
+      const vehicle = loadVehicleSettings();
+      const ecus = vehicle.ecuFileContent ? parseEcus(vehicle.ecuFileContent) : [];
+      const formulas = Object.fromEntries(this.formulas);
+      const units = Object.fromEntries(this.units);
+      const interpretation = buildInterpretation(series, this.currentTranscript, {
+        vehicle,
+        ecus,
+        formulas,
+        units,
+      });
+      const interpretationText = this.currentInterpretation.trim()
+        ? this.currentInterpretation
+        : interpretation.text;
+      const transcript = this.currentTranscript.map((segment) => ({
+        time: formatRelative(segment.startSec),
+        text: segment.text,
+      }));
+      const track = this.player.track;
+      let audio: { name: string; durationSec: number; peaks: Float32Array | null } | null = null;
+      if (track) {
+        let peaks = this.audioPeaks;
+        if (!peaks) {
+          try {
+            const decoded = await decodeAudioPeaks(track.file);
+            peaks = decoded.peaks;
+          } catch {
+            peaks = null;
+          }
+        }
+        audio = {
+          name: track.name,
+          durationSec: this.player.duration || track.duration,
+          peaks,
+        };
+      }
+      const bytes = await buildPdfReport({
+        series,
+        interpretation,
+        interpretationText,
+        transcript,
+        vehicle,
+        ecus,
+        formulas,
+        units,
+        rawKeys: new Set(this.rawKeys),
+        calcKeys: new Set(this.calcKeys),
+        audio,
+      });
+      const fileName = `${series.fileName.replace(/\.csv$/i, '')}_Rapport.pdf`;
+      const result = await saveBytesWithPicker({
+        fileName,
+        bytes,
+        description: 'Rapport PDF',
+        accept: { 'application/pdf': ['.pdf'] },
+        mimeType: 'application/pdf',
+      });
+      if (!result) return;
+      this.callbacks.onToast(
+        result.direct
+          ? `Rapport PDF enregistré : ${result.name}`
+          : `Rapport PDF : ${result.name} — fichier placé dans les téléchargements.`,
+        'success',
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Échec de la génération.';
+      this.callbacks.onToast(`Rapport PDF : ${message}`, 'error');
+    } finally {
+      button.textContent = previousLabel;
+      button.disabled = !this.series;
+    }
   }
 
   private async exportInterpretation(): Promise<void> {
