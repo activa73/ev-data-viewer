@@ -307,7 +307,7 @@ export class SeriesView {
         <div class="active-filters hidden" data-active-filters></div>
         <div class="table-scroll" data-table-scroll>
           <div class="table-row table-header-row" data-table-header>
-            <div>Temps réel</div><div>Horodatage</div>
+            <div>Temps relatif</div><div>Horodatage</div>
             <div><span class="table-header-label">ECU</span><button type="button" class="header-filter-btn" data-filter-button="ecu" title="Filtrer par ECU" aria-label="Filtrer par ECU">▾</button></div>
             <div>Nom ECU</div>
             <div><span class="table-header-label">DID</span><button type="button" class="header-filter-btn" data-filter-button="did" title="Filtrer par DID" aria-label="Filtrer par DID">▾</button></div>
@@ -1949,7 +1949,7 @@ export class SeriesView {
     const rel = (row.timestampMs - series.startMs) / 1000;
     const fields: Array<[string, string]> = [
       ['Ligne', `#${row.index + 1}`],
-      ['Temps réel', formatRelative(rel)],
+      ['Temps relatif', formatRelative(rel)],
       ['Horodatage', formatTimestampLocal(row.timestampMs)],
       ['ECU', row.ecu],
       ['Nom ECU', row.ecuName || '—'],
