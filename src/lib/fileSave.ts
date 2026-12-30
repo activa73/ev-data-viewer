@@ -8,15 +8,23 @@ interface FileHandle {
   createWritable: () => Promise<FileWriteStream>;
 }
 
+interface DirectoryHandle {
+  name: string;
+  getFileHandle: (name: string, options?: { create?: boolean }) => Promise<FileHandle>;
+  queryPermission?: (options: { mode: 'readwrite' }) => Promise<'granted' | 'prompt' | 'denied'>;
+  requestPermission?: (options: { mode: 'readwrite' }) => Promise<'granted' | 'prompt' | 'denied'>;
+}
+
 interface SaveFilePickerOptions {
   suggestedName?: string;
 }
 
 type ShowSaveFilePicker = (options?: SaveFilePickerOptions) => Promise<FileHandle>;
+type ShowDirectoryPicker = (options?: { mode?: 'read' | 'readwrite' }) => Promise<DirectoryHandle>;
 
 export interface SaveTextResult {
   name: string;
-  /** `true` si le fichier a été enregistré via le sélecteur natif, `false` via téléchargement. */
+  /** `true` si le fichier a été écrit directement sur le disque via l'API File System, `false` via téléchargement. */
   direct: boolean;
 }
 
@@ -25,9 +33,17 @@ export interface SaveDestination {
   write: (content: string | Uint8Array) => Promise<SaveTextResult>;
 }
 
+let saveDirectory: DirectoryHandle | null = null;
+
 function getSavePicker(): ShowSaveFilePicker | null {
   const picker = (window as unknown as { showSaveFilePicker?: ShowSaveFilePicker })
     .showSaveFilePicker;
+  return typeof picker === 'function' ? picker.bind(window) : null;
+}
+
+function getDirectoryPicker(): ShowDirectoryPicker | null {
+  const picker = (window as unknown as { showDirectoryPicker?: ShowDirectoryPicker })
+    .showDirectoryPicker;
   return typeof picker === 'function' ? picker.bind(window) : null;
 }
 
@@ -51,15 +67,60 @@ function downloadContent(
   }, 60_000);
 }
 
+function safeFileName(name: string, fallback: string): string {
+  const cleaned = name.trim().replace(/[\\/]/g, '_');
+  return cleaned || fallback;
+}
+
+async function writeInDirectory(
+  directory: DirectoryHandle,
+  fileName: string,
+  content: string | Uint8Array,
+): Promise<SaveTextResult> {
+  const handle = await directory.getFileHandle(fileName, { create: true });
+  const writable = await handle.createWritable();
+  await writable.write(content);
+  await writable.close();
+  return { name: handle.name ?? fileName, direct: true };
+}
+
+function pickDirectory(): Promise<DirectoryHandle | null> | null {
+  const picker = getDirectoryPicker();
+  if (!picker) return null;
+  try {
+    return picker({ mode: 'readwrite' }).catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'AbortError') return null;
+      throw error;
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return Promise.resolve(null);
+    return Promise.reject(error);
+  }
+}
+
+async function ensureDirectoryPermission(directory: DirectoryHandle): Promise<boolean> {
+  try {
+    if (!directory.queryPermission) return true;
+    const permission = await directory.queryPermission({ mode: 'readwrite' });
+    if (permission === 'granted') return true;
+    if (permission === 'prompt' && directory.requestPermission) {
+      return (await directory.requestPermission({ mode: 'readwrite' })) === 'granted';
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 interface SaveDialogOptions {
   fileName: string;
   content: string | Uint8Array;
   mimeType: string;
-  picker: ShowSaveFilePicker | null;
 }
 
 function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | null> {
   return new Promise((resolve) => {
+    const directorySupported = getDirectoryPicker() !== null;
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay save-dialog-overlay';
     overlay.innerHTML = `
@@ -72,14 +133,25 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
           <label class="save-dialog-field">Nom du fichier
             <input type="text" data-save-name spellcheck="false" autocomplete="off" />
           </label>
-          <div class="dialog-note">
-            Cliquez sur Enregistrer pour choisir l’emplacement du fichier. Si votre navigateur ne
-            propose pas ce choix, le fichier sera téléchargé sous ce nom.
+          ${
+            directorySupported
+              ? `<div class="save-dialog-folder">
+                  <span>Dossier : <strong data-save-folder></strong></span>
+                  <button type="button" class="link-btn" data-save-change-folder>Changer…</button>
+                </div>`
+              : ''
+          }
+          <div class="dialog-note" data-save-note>
+            ${
+              directorySupported
+                ? 'Choisissez le nom puis cliquez sur Enregistrer. Le dossier choisi sera mémorisé pour les prochains exports.'
+                : 'Cliquez sur Enregistrer pour télécharger le fichier sous ce nom.'
+            }
           </div>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn" data-save-cancel>Annuler</button>
-          <button type="button" class="btn primary" data-save-confirm>Enregistrer…</button>
+          <button type="button" class="btn primary" data-save-confirm>Enregistrer</button>
         </div>
       </div>
     `;
@@ -89,6 +161,12 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
       return;
     }
     input.value = options.fileName;
+    const folderEl = overlay.querySelector<HTMLElement>('[data-save-folder]');
+    const noteEl = overlay.querySelector<HTMLElement>('[data-save-note]');
+    const updateFolderLabel = () => {
+      if (folderEl) folderEl.textContent = saveDirectory?.name ?? 'aucun (à choisir)';
+    };
+    updateFolderLabel();
     let busy = false;
     const cleanup = (result: SaveTextResult | null) => {
       window.removeEventListener('keydown', onKeyDown);
@@ -97,11 +175,48 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
     };
     const confirm = () => {
       if (busy) return;
-      const name = input.value.trim() || options.fileName;
-      const picker = options.picker ?? getSavePicker();
+      const name = safeFileName(input.value, options.fileName);
+      const picker = getDirectoryPicker();
       if (picker) {
         busy = true;
-        void picker({ suggestedName: name })
+        const directoryPromise = saveDirectory
+          ? Promise.resolve(saveDirectory)
+          : pickDirectory();
+        if (!directoryPromise) {
+          downloadContent(options.content, name, options.mimeType);
+          cleanup({ name, direct: false });
+          return;
+        }
+        void directoryPromise
+          .then(async (directory) => {
+            if (!directory) {
+              busy = false;
+              return;
+            }
+            if (!(await ensureDirectoryPermission(directory))) {
+              busy = false;
+              if (noteEl) noteEl.textContent = "Accès au dossier refusé. Choisissez un autre dossier.";
+              return;
+            }
+            saveDirectory = directory;
+            updateFolderLabel();
+            const result = await writeInDirectory(directory, name, options.content);
+            cleanup(result);
+          })
+          .catch((error: unknown) => {
+            busy = false;
+            if (noteEl) {
+              noteEl.textContent = `Erreur d’enregistrement : ${
+                error instanceof Error ? error.message : String(error)
+              }`;
+            }
+          });
+        return;
+      }
+      const nativePicker = getSavePicker();
+      if (nativePicker) {
+        busy = true;
+        void nativePicker({ suggestedName: name })
           .then(async (handle) => {
             const writable = await handle.createWritable();
             await writable.write(options.content);
@@ -137,6 +252,33 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
         cancel();
         return;
       }
+      if (target.closest('[data-save-change-folder]')) {
+        if (busy) return;
+        busy = true;
+        const promise = pickDirectory();
+        if (!promise) {
+          busy = false;
+          return;
+        }
+        void promise
+          .then((directory) => {
+            busy = false;
+            if (directory) {
+              saveDirectory = directory;
+              updateFolderLabel();
+              if (noteEl) noteEl.textContent = 'Dossier mis à jour. Cliquez sur Enregistrer pour valider.';
+            }
+          })
+          .catch((error: unknown) => {
+            busy = false;
+            if (noteEl) {
+              noteEl.textContent = `Impossible de choisir le dossier : ${
+                error instanceof Error ? error.message : String(error)
+              }`;
+            }
+          });
+        return;
+      }
       if (target.closest('[data-save-confirm]')) confirm();
     });
     window.addEventListener('keydown', onKeyDown);
@@ -149,8 +291,8 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
 }
 
 /**
- * Ouvre immédiatement le sélecteur natif (doit être appelé dans le geste
- * utilisateur) ou retourne `null` si l'API n'est pas disponible.
+ * Ouvre immédiatement un dialogue de choix de fichier ou de dossier selon
+ * les API disponibles.
  */
 export function requestSaveDestination(
   fileName: string,
@@ -180,24 +322,11 @@ async function saveContent(options: {
   accept: Record<string, string[]>;
   mimeType: string;
 }): Promise<SaveTextResult | null> {
-  const dialogOptions: SaveDialogOptions = {
+  return openSaveDialog({
     fileName: options.fileName,
     content: options.content,
     mimeType: options.mimeType,
-    picker: null,
-  };
-  const destinationPromise = requestSaveDestination(options.fileName);
-  if (!destinationPromise) {
-    return openSaveDialog({ ...dialogOptions, picker: null });
-  }
-  try {
-    const destination = await destinationPromise;
-    if (!destination) return null;
-    return await destination.write(options.content);
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') return null;
-    return openSaveDialog({ ...dialogOptions, picker: getSavePicker() });
-  }
+  });
 }
 
 export function saveTextWithPicker(options: {

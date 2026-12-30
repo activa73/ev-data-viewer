@@ -1893,6 +1893,25 @@ select {
   border-color: var(--accent);
 }
 
+.save-dialog-folder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 7px 9px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--bg-panel-2);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.save-dialog-folder strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .help-card {
   width: min(680px, 100%);
 }
