@@ -933,7 +933,9 @@ select {
 
 .waveform-wrap {
   position: relative;
-  width: 100%;
+  /* Même largeur que la zone graphique : le panneau des paramètres (320 px)
+     occupe la même colonne à droite, pour aligner les deux axes temporels. */
+  width: calc(100% - 320px);
   height: 108px;
   border-top: 1px solid var(--border-soft);
   border-bottom: 1px solid var(--border-soft);
@@ -1904,6 +1906,10 @@ select {
     max-height: 180px;
     border-left: none;
     border-top: 1px solid var(--border-soft);
+  }
+
+  .waveform-wrap {
+    width: 100%;
   }
 }
 
