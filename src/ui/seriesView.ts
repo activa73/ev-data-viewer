@@ -223,9 +223,13 @@ export class SeriesView {
   private readonly exportTranscriptBtn: HTMLButtonElement;
   private readonly exportInterpretationBtn: HTMLButtonElement;
   private readonly exportPdfBtn: HTMLButtonElement;
+  private readonly exportFilteredBtn: HTMLButtonElement;
   private readonly exportSyncBtn: HTMLButtonElement;
   private readonly transcribeModelSelect: HTMLSelectElement;
   private readonly transcriptStatusEl: HTMLElement;
+  private readonly transcriptSearchWrap: HTMLElement;
+  private readonly transcriptSearchInput: HTMLInputElement;
+  private readonly transcriptSearchCountEl: HTMLElement;
   private readonly transcriptEl: HTMLElement;
   private readonly interpretationWrap: HTMLElement;
   private readonly interpretationEl: HTMLTextAreaElement;
@@ -237,6 +241,8 @@ export class SeriesView {
   private timelinePlaying = false;
   private lastTickTs = 0;
   private transcriptTimeEls: HTMLElement[] = [];
+  private transcriptRowEls: HTMLElement[] = [];
+  private activeTranscriptIndex = -1;
   private readonly timeMasterEl: HTMLElement;
   private readonly timeAudioEl: HTMLElement;
   private readonly rateSelect: HTMLSelectElement;
@@ -402,6 +408,10 @@ export class SeriesView {
               </div>
             </div>
             <div class="analysis-status" data-transcript-status>Chargez un fichier audio pour lancer la transcription.</div>
+            <div class="transcript-search-wrap hidden" data-transcript-search-wrap>
+              <input type="search" class="transcript-search" data-transcript-search placeholder="Rechercher dans le transcript…" aria-label="Rechercher dans le transcript" />
+              <span class="transcript-search-count" data-transcript-search-count></span>
+            </div>
             <div class="transcript hidden" data-transcript aria-label="Transcript par séquence"></div>
           </section>
           <section class="analysis-section">
@@ -426,6 +436,7 @@ export class SeriesView {
           <div class="table-head-right">
             <button type="button" class="btn small hidden" data-action="cancel-selection" title="Quitter le mode sélection">Annuler</button>
             <button type="button" class="btn small danger hidden" data-action="delete-selected" title="Supprimer les mesures sélectionnées de l’affichage">Supprimer</button>
+            <button type="button" class="btn small" data-action="export-filtered" disabled title="Exporter uniquement les mesures affichées après filtres">Export Mesures (filtrées)</button>
             <button type="button" class="btn small" data-action="export-csv" title="Exporter toutes les lignes et colonnes en CSV">Export Mesures</button>
           </div>
         </div>
@@ -450,6 +461,20 @@ export class SeriesView {
         </div>
       </section>
       <div class="formula-tooltip hidden" data-formula-tooltip></div>
+      <datalist id="formula-presets">
+        <option value="raw * 0.01"></option>
+        <option value="raw * 0.1"></option>
+        <option value="raw / 10"></option>
+        <option value="raw / 100"></option>
+        <option value="raw / 1000"></option>
+        <option value="raw / 2.55"></option>
+        <option value="raw / 255 * 100"></option>
+        <option value="raw * 100 / 255"></option>
+        <option value="(raw - 40)"></option>
+        <option value="(raw - 300) * 0.01"></option>
+        <option value="raw / 10 - 40"></option>
+        <option value="(hex >> 8) & 0xFF"></option>
+      </datalist>
       <div class="filter-popover hidden" data-filter-popover>
         <div class="filter-popover-head">
           <span class="filter-popover-title" data-popover-title></span>
@@ -501,9 +526,13 @@ export class SeriesView {
     this.exportTranscriptBtn = query(container, '[data-action="export-transcript"]');
     this.exportInterpretationBtn = query(container, '[data-action="export-interpretation"]');
     this.exportPdfBtn = query(container, '[data-action="export-pdf"]');
+    this.exportFilteredBtn = query(container, '[data-action="export-filtered"]');
     this.exportSyncBtn = query(container, '[data-action="export-sync"]');
     this.transcribeModelSelect = query(container, '[data-transcribe-model]');
     this.transcriptStatusEl = query(container, '[data-transcript-status]');
+    this.transcriptSearchWrap = query(container, '[data-transcript-search-wrap]');
+    this.transcriptSearchInput = query<HTMLInputElement>(container, '[data-transcript-search]');
+    this.transcriptSearchCountEl = query(container, '[data-transcript-search-count]');
     this.transcriptEl = query(container, '[data-transcript]');
     this.interpretationWrap = query(container, '[data-interpretation-wrap]');
     this.interpretationEl = query<HTMLTextAreaElement>(container, '[data-interpretation]');
@@ -684,6 +713,9 @@ export class SeriesView {
         case 'export-csv':
           void this.exportCsv();
           break;
+        case 'export-filtered':
+          void this.exportCsvFiltered();
+          break;
         case 'delete-selected':
           this.openDeleteSelectionDialog();
           break;
@@ -725,6 +757,15 @@ export class SeriesView {
 
     this.transcribeModelSelect.addEventListener('change', () => {
       saveStoredTranscribeModel(this.transcribeModelSelect.value);
+    });
+    this.transcriptSearchInput.addEventListener('input', () => this.filterTranscriptSearch());
+    this.transcriptEl.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('textarea')) return;
+      const row = target.closest<HTMLElement>('.transcript-segment');
+      if (!row) return;
+      const index = Number(row.dataset.segmentIndex);
+      if (Number.isFinite(index)) this.seekTranscriptSegment(index);
     });
 
     this.rateSelect.addEventListener('change', () => {
@@ -951,6 +992,7 @@ export class SeriesView {
       const element = this.transcriptTimeEls[index];
       if (element) element.textContent = this.transcriptTimeLabel(segment.startSec);
     });
+    this.updateActiveTranscriptSegment();
   }
 
   private transcriptForAnalysis(): TranscriptSegment[] {
@@ -1094,6 +1136,35 @@ export class SeriesView {
     this.updateSyncUi();
     this.updateTimeLabels();
     this.syncFromPlayer();
+    try {
+      const hintKey = 'ev-data-viewer.hint-selection-v1';
+      if (!localStorage.getItem(hintKey)) {
+        localStorage.setItem(hintKey, '1');
+        this.callbacks.onToast(
+          'Astuce : double-cliquez une ligne du tableau pour la sélectionner/supprimer (Échap pour annuler).',
+          'info',
+        );
+      }
+    } catch {
+      // stockage indisponible
+    }
+  }
+
+  reloadFormulaLibrary(): void {
+    const series = this.series;
+    if (!series) return;
+    this.formulas.clear();
+    this.units.clear();
+    for (const parameter of series.parameters) {
+      const stored = readStoredItem(formulaStorageKey(parameter.key));
+      if (stored && stored.trim() !== '') this.formulas.set(parameter.key, stored);
+      const storedUnit = readStoredItem(unitStorageKey(parameter.key));
+      if (storedUnit && storedUnit.trim() !== '') this.units.set(parameter.key, storedUnit);
+    }
+    this.refreshChipStates();
+    this.renderVirtualRows();
+    this.applyChartData();
+    this.updateFilters();
   }
 
   async setAudio(file: File): Promise<void> {
@@ -1204,14 +1275,12 @@ export class SeriesView {
     }
   }
 
-  async exportCsv(): Promise<void> {
-    const series = this.series;
-    if (!series) return;
-    const content = buildSeriesExportCsv(series, {
-      formulas: this.formulas,
-      units: this.units,
-    });
-    const fileName = seriesExportFileName(series.fileName);
+  private async saveCsvExport(
+    content: string,
+    fileName: string,
+    count: number,
+    label: string,
+  ): Promise<void> {
     try {
       const result = await saveTextWithPicker({
         fileName,
@@ -1223,14 +1292,50 @@ export class SeriesView {
       if (!result) return;
       this.callbacks.onToast(
         result.direct
-          ? `Export Mesures enregistré : ${result.name} (${series.rows.length} mesure(s)).`
-          : `Export Mesures : ${result.name} (${series.rows.length} mesure(s)) — fichier placé dans les téléchargements.`,
+          ? `${label} enregistré : ${result.name} (${count} mesure(s)).`
+          : `${label} : ${result.name} (${count} mesure(s)) — fichier placé dans les téléchargements.`,
         'success',
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : "Échec de l'enregistrement.";
-      this.callbacks.onToast(`Export Mesures : ${message}`, 'error');
+      this.callbacks.onToast(`${label} : ${message}`, 'error');
     }
+  }
+
+  async exportCsv(): Promise<void> {
+    const series = this.series;
+    if (!series) return;
+    const content = buildSeriesExportCsv(series, {
+      formulas: this.formulas,
+      units: this.units,
+    });
+    await this.saveCsvExport(
+      content,
+      seriesExportFileName(series.fileName),
+      series.rows.length,
+      'Export Mesures',
+    );
+  }
+
+  async exportCsvFiltered(): Promise<void> {
+    const series = this.series;
+    if (!series) return;
+    const hasActiveFilters = (Object.keys(this.columnFilters) as ColumnFilterKey[]).some(
+      (key) => this.columnFilters[key].size > 0,
+    );
+    if (!hasActiveFilters) return;
+    const filteredSeries: SeriesData = { ...series, rows: this.filteredRows };
+    const content = buildSeriesExportCsv(filteredSeries, {
+      formulas: this.formulas,
+      units: this.units,
+    });
+    const fileName = `${series.fileName.replace(/\.csv$/i, '')}_export_filtre.csv`;
+    await this.saveCsvExport(
+      content,
+      fileName,
+      this.filteredRows.length,
+      'Export Mesures (filtrées)',
+    );
   }
 
   async exportSyncSidecar(): Promise<void> {
@@ -1840,6 +1945,11 @@ export class SeriesView {
     const hadTranscript = this.currentTranscript.length > 0;
     this.currentTranscript = [];
     this.transcriptTimeEls = [];
+    this.transcriptRowEls = [];
+    this.activeTranscriptIndex = -1;
+    this.transcriptSearchWrap.classList.add('hidden');
+    this.transcriptSearchInput.value = '';
+    this.transcriptSearchCountEl.textContent = '';
     this.transcriptEl.replaceChildren();
     this.transcriptEl.classList.add('hidden');
     this.exportTranscriptBtn.disabled = true;
@@ -1875,14 +1985,22 @@ export class SeriesView {
     this.resetInterpretation();
     this.currentTranscript = segments.map((segment) => ({ ...segment }));
     this.transcriptTimeEls = [];
+    this.transcriptRowEls = [];
+    this.activeTranscriptIndex = -1;
+    this.transcriptSearchInput.value = '';
+    this.transcriptSearchCountEl.textContent = '';
     const fragment = document.createDocumentFragment();
     segments.forEach((segment, index) => {
       const row = document.createElement('div');
       row.className = 'transcript-segment';
-      const time = document.createElement('span');
+      row.dataset.segmentIndex = String(index);
+      const time = document.createElement('button');
+      time.type = 'button';
       time.className = 'transcript-time mono';
       time.textContent = this.transcriptTimeLabel(segment.startSec);
+      time.title = 'Aller à cette séquence';
       this.transcriptTimeEls.push(time);
+      this.transcriptRowEls.push(row);
       const text = document.createElement('textarea');
       text.className = 'transcript-text';
       text.rows = 1;
@@ -1896,6 +2014,7 @@ export class SeriesView {
       text.addEventListener('input', () => {
         resize();
         if (this.currentTranscript[index]) this.currentTranscript[index].text = text.value;
+        this.filterTranscriptSearch();
         this.resetInterpretation();
       });
       row.append(time, text);
@@ -1904,7 +2023,51 @@ export class SeriesView {
     });
     this.transcriptEl.replaceChildren(fragment);
     this.transcriptEl.classList.remove('hidden');
+    this.transcriptSearchWrap.classList.remove('hidden');
     this.exportTranscriptBtn.disabled = segments.length === 0;
+    this.updateActiveTranscriptSegment();
+  }
+
+  private filterTranscriptSearch(): void {
+    const query = this.transcriptSearchInput.value.trim().toLowerCase();
+    let visible = 0;
+    this.transcriptRowEls.forEach((row, index) => {
+      const segment = this.currentTranscript[index];
+      if (!segment) return;
+      const text = row.querySelector<HTMLTextAreaElement>('.transcript-text')?.value ?? segment.text;
+      const matches = !query || text.toLowerCase().includes(query);
+      row.classList.toggle('hidden', !matches);
+      if (matches) visible++;
+    });
+    this.transcriptSearchCountEl.textContent = query
+      ? `${visible} / ${this.currentTranscript.length}`
+      : '';
+    if (query && visible === 0) {
+      this.transcriptSearchCountEl.textContent = 'Aucune séquence';
+    }
+  }
+
+  private updateActiveTranscriptSegment(): void {
+    if (this.currentTranscript.length === 0) return;
+    const starts = this.currentTranscript.map((segment) =>
+      this.player.track ? segment.startSec - this.offsetSec : segment.startSec,
+    );
+    let active = -1;
+    for (let index = 0; index < starts.length; index++) {
+      if (starts[index] <= this.masterSec + 0.05) active = index;
+    }
+    if (active === this.activeTranscriptIndex) return;
+    this.activeTranscriptIndex = active;
+    this.transcriptRowEls.forEach((row, index) => {
+      row.classList.toggle('active', index === active);
+    });
+  }
+
+  private seekTranscriptSegment(index: number): void {
+    const segment = this.currentTranscript[index];
+    if (!segment) return;
+    const rel = this.player.track ? segment.startSec - this.offsetSec : segment.startSec;
+    this.seekToMaster(rel);
   }
 
   private collectTranscriptLines(): string[] {
@@ -2229,6 +2392,7 @@ export class SeriesView {
     this.chart.setPlayhead(this.masterSec);
     this.updateTimeLabels();
     this.updateCurrentRow(this.masterSec);
+    this.updateActiveTranscriptSegment();
     this.updatePlayButton();
   }
 
@@ -2344,6 +2508,14 @@ export class SeriesView {
     this.tableSpacer.style.height = height;
     this.tableRows.style.height = height;
     this.renderActiveFilters();
+    const hasActiveFilters = (Object.keys(this.columnFilters) as ColumnFilterKey[]).some(
+      (key) => this.columnFilters[key].size > 0,
+    );
+    this.exportFilteredBtn.disabled =
+      !hasActiveFilters || this.filteredRows.length === 0;
+    this.exportFilteredBtn.title = hasActiveFilters
+      ? `Exporter les ${this.filteredRows.length} mesure(s) affichée(s) après filtres`
+      : 'Aucun filtre actif';
     this.tableScroll.scrollTop = 0;
     this.renderVirtualRows();
   }
@@ -2585,7 +2757,7 @@ export class SeriesView {
         `<div class="cell ellipsis" title="${escapeHtml(row.parameterName)}">${escapeHtml(row.parameterName || '—')}</div>` +
         `<div class="cell mono" title="${escapeHtml(hex)}">${escapeHtml(hex || '—')}</div>` +
         `<div class="cell mono right" title="${escapeHtml(row.rawValue)}">${escapeHtml(row.rawValue || '—')}</div>` +
-        `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" data-formula-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : ''}" aria-label="Formule pour ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>` +
+        `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" list="formula-presets" data-formula-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : ''}" aria-label="Formule pour ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>` +
         `<div class="cell mono right computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</div>` +
         `<div class="cell unit-cell"><input type="text" class="unit-input" value="${escapeHtml(unit)}" placeholder="ex. %" data-unit-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="Unité associée à ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>`;
       fragment.appendChild(div);

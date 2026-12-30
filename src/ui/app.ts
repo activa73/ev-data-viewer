@@ -1,5 +1,6 @@
 import { AudioPlayer } from '../audio/audioPlayer';
 import { detectCsvKind, dragHasFiles, isAudioFileName } from '../lib/detect';
+import { saveTextWithPicker } from '../lib/fileSave';
 import { formatFileSize, formatOffsetMs } from '../lib/format';
 import { isInterpretationReport } from '../lib/interpretation';
 import { parseCsvOffThread } from '../lib/parseClient';
@@ -18,6 +19,9 @@ import { LogView } from './logView';
 import { SeriesView } from './seriesView';
 
 type Tab = 'series' | 'log';
+
+const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
+const UNIT_KEY_PREFIX = 'ev-data-viewer.unit.v1.';
 
 const DEMO_FILES: Array<{ name: string; type: string }> = [
   { name: '20261230-203828_Simple.csv', type: 'text/csv' },
@@ -70,6 +74,7 @@ export class App {
   private readonly fileInput: HTMLInputElement;
   private readonly defaultAccept: string;
   private readonly settingsOverlay: HTMLElement;
+  private readonly helpOverlay: HTMLElement;
   private readonly settingsInputs: Record<string, HTMLInputElement>;
   private readonly ecuFileInput: HTMLInputElement;
   private readonly ecuFileLink: HTMLButtonElement;
@@ -78,6 +83,7 @@ export class App {
   private readonly ecuTableBody: HTMLElement;
   private readonly ecuCountEl: HTMLElement;
   private readonly changeEcuFileBtn: HTMLButtonElement;
+  private readonly libraryInput: HTMLInputElement;
   private settings: VehicleSettings = loadVehicleSettings();
 
   private series: SeriesData | null = null;
@@ -110,6 +116,7 @@ export class App {
           <button type="button" class="btn" data-action="demo" title="Charger les fichiers d'exemple inclus">Exemple</button>
           <button type="button" class="btn" data-action="settings" title="Paramètres du véhicule et des calculateurs">Paramètres</button>
           <button type="button" class="btn primary" data-action="import">${ICONS.upload}<span>Importer</span></button>
+          <button type="button" class="btn icon-only" data-action="help" title="Aide et raccourcis clavier" aria-label="Aide et raccourcis clavier">?</button>
           <button type="button" class="btn icon-only" data-action="theme" title="Changer de thème"></button>
         </div>
       </header>
@@ -198,6 +205,15 @@ export class App {
               <label class="settings-field">Nom du dongle OBD2
                 <input type="text" data-setting="dongle" placeholder="Vgate vLinker MC" autocomplete="off" />
               </label>
+              <div class="settings-field settings-field-wide">
+                <span class="settings-label">Bibliothèque de formules et unités</span>
+                <div class="ecu-file-row">
+                  <input type="file" hidden accept=".json,application/json" data-library-input />
+                  <button type="button" class="btn small" data-action="export-library">Exporter la bibliothèque</button>
+                  <button type="button" class="btn small" data-action="import-library">Importer une bibliothèque</button>
+                </div>
+                <span class="settings-hint">Sauvegarde et restauration des formules et unités associées aux couples ECU/DID.</span>
+              </div>
               <div class="settings-actions">
                 <span class="settings-saved" data-settings-saved>Enregistré localement</span>
                 <button type="button" class="btn small primary" data-action="close-settings">Fermer</button>
@@ -228,6 +244,54 @@ export class App {
           </div>
         </div>
       </div>
+      <div class="modal-overlay hidden" data-help-overlay>
+        <div class="modal-card help-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+          <div class="modal-head">
+            <h3 id="help-title">Aide et raccourcis</h3>
+            <button type="button" class="btn icon-btn" data-action="close-help" title="Fermer" aria-label="Fermer">${ICONS.close}</button>
+          </div>
+          <div class="modal-body help-body">
+            <section class="help-section">
+              <h4>Lecture et temps relatif</h4>
+              <ul class="help-list">
+                <li><strong>Espace</strong> : lecture / pause (même sans audio)</li>
+                <li><strong>← / →</strong> : reculer / avancer de 1 s (Maj : 5 s, Alt : 0,05 s)</li>
+                <li><strong>, / .</strong> : offset audio −50 ms / +50 ms</li>
+                <li>Le temps relatif des mesures est maître ; l’audio suit avec l’offset.</li>
+              </ul>
+            </section>
+            <section class="help-section">
+              <h4>Graphique et onde</h4>
+              <ul class="help-list">
+                <li><strong>Molette</strong> : zoom ; <strong>glisser</strong> : déplacer la vue ; <strong>double-clic</strong> : vue complète</li>
+                <li><strong>Glisser le curseur bleu ou noir</strong> : déplacer le temps relatif (audio asservi)</li>
+                <li><strong>Clic</strong> : positionner la lecture / le temps relatif</li>
+              </ul>
+            </section>
+            <section class="help-section">
+              <h4>Tableaux de mesures</h4>
+              <ul class="help-list">
+                <li><strong>Double-clic sur une ligne</strong> : active les cases à cocher pour supprimer une ou plusieurs lignes</li>
+                <li><strong>Échap</strong> ou <strong>Annuler</strong> : quitter le mode sélection</li>
+                <li><strong>▾ dans un en-tête</strong> : filtre type Excel (recherche, cases, tout sélectionner)</li>
+                <li><strong>Glisser le bord d’une colonne</strong> : ajuster sa largeur ; double-clic : réinitialiser</li>
+                <li>Les suppressions n’altèrent jamais les fichiers importés.</li>
+              </ul>
+            </section>
+            <section class="help-section">
+              <h4>Analyse</h4>
+              <ul class="help-list">
+                <li><strong>Analyser</strong> : transcription audio puis interprétation</li>
+                <li><strong>Clic sur une séquence du transcript</strong> : aller à son temps relatif</li>
+                <li>Le transcript et l’interprétation sont éditables ; exports en .txt / PDF.</li>
+              </ul>
+            </section>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn small primary" data-action="close-help">Fermer</button>
+          </div>
+        </div>
+      </div>
     `;
 
     this.seriesMount = query(root, '[data-view="series"]');
@@ -244,6 +308,7 @@ export class App {
     this.fileInput = query(root, '[data-file-input]');
     this.defaultAccept = this.fileInput.accept;
     this.settingsOverlay = query(root, '[data-settings-overlay]');
+    this.helpOverlay = query(root, '[data-help-overlay]');
     this.settingsInputs = Object.fromEntries(
       [...root.querySelectorAll<HTMLInputElement>('[data-setting]')].map((input) => [
         input.dataset.setting ?? '',
@@ -257,6 +322,7 @@ export class App {
     this.ecuTableBody = query(root, '[data-ecu-table-body]');
     this.ecuCountEl = query(root, '[data-ecu-count]');
     this.changeEcuFileBtn = query(root, '[data-action="change-ecu-file"]');
+    this.libraryInput = query(root, '[data-library-input]');
     this.populateSettingsForm();
 
     this.bindEvents();
@@ -283,6 +349,12 @@ export class App {
         case 'settings':
           this.openSettings();
           break;
+        case 'help':
+          this.openHelp();
+          break;
+        case 'close-help':
+          this.closeHelp();
+          break;
         case 'close-settings':
           this.closeSettings();
           break;
@@ -296,6 +368,12 @@ export class App {
         case 'close-ecu-viewer':
           this.closeEcuViewer();
           break;
+        case 'export-library':
+          void this.exportFormulaLibrary();
+          break;
+        case 'import-library':
+          this.libraryInput.click();
+          break;
         default:
           break;
       }
@@ -303,6 +381,9 @@ export class App {
 
     this.settingsOverlay.addEventListener('click', (event) => {
       if (event.target === this.settingsOverlay) this.closeSettings();
+    });
+    this.helpOverlay.addEventListener('click', (event) => {
+      if (event.target === this.helpOverlay) this.closeHelp();
     });
     this.settingsOverlay.addEventListener('input', (event) => {
       const input = event.target as HTMLInputElement;
@@ -317,8 +398,37 @@ export class App {
       if (!file) return;
       void this.loadEcuFile(file);
     });
+    this.libraryInput.addEventListener('change', () => {
+      const file = this.libraryInput.files?.[0];
+      this.libraryInput.value = '';
+      if (!file) return;
+      void this.importFormulaLibrary(file);
+    });
     window.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || this.settingsOverlay.classList.contains('hidden')) return;
+      if (event.key === 'Escape' && !this.helpOverlay.classList.contains('hidden')) {
+        this.closeHelp();
+        return;
+      }
+      if (event.key !== 'Escape' || this.settingsOverlay.classList.contains('hidden')) {
+        if (
+          event.key === '?' &&
+          this.settingsOverlay.classList.contains('hidden') &&
+          this.helpOverlay.classList.contains('hidden')
+        ) {
+          const target = event.target as HTMLElement | null;
+          if (
+            !target ||
+            !(
+              ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
+              target.isContentEditable
+            )
+          ) {
+            event.preventDefault();
+            this.openHelp();
+          }
+        }
+        return;
+      }
       if (!this.ecuFileViewerSection.classList.contains('hidden')) this.closeEcuViewer();
       else this.closeSettings();
     });
@@ -411,6 +521,14 @@ export class App {
     this.settingsOverlay.classList.add('hidden');
   }
 
+  private openHelp(): void {
+    this.helpOverlay.classList.remove('hidden');
+  }
+
+  private closeHelp(): void {
+    this.helpOverlay.classList.add('hidden');
+  }
+
   private async loadEcuFile(file: File): Promise<void> {
     try {
       const content = sanitizeEcuContent(await file.text());
@@ -423,6 +541,84 @@ export class App {
     } catch (error) {
       this.toast(
         `${file.name} : ${error instanceof Error ? error.message : 'lecture impossible.'}`,
+        'error',
+        6500,
+      );
+    }
+  }
+
+  private async exportFormulaLibrary(): Promise<void> {
+    const formulas: Record<string, string> = {};
+    const units: Record<string, string> = {};
+    try {
+      for (let index = 0; index < localStorage.length; index++) {
+        const key = localStorage.key(index);
+        if (!key) continue;
+        if (key.startsWith(FORMULA_KEY_PREFIX)) {
+          formulas[key.slice(FORMULA_KEY_PREFIX.length)] = localStorage.getItem(key) ?? '';
+        } else if (key.startsWith(UNIT_KEY_PREFIX)) {
+          units[key.slice(UNIT_KEY_PREFIX.length)] = localStorage.getItem(key) ?? '';
+        }
+      }
+    } catch {
+      // stockage indisponible
+    }
+    const count = Object.keys(formulas).length + Object.keys(units).length;
+    const payload = {
+      app: 'ev-data-viewer',
+      type: 'formula-library',
+      version: 1,
+      formulas,
+      units,
+    };
+    try {
+      const result = await saveTextWithPicker({
+        fileName: 'ev-data-viewer_bibliotheque.json',
+        content: `${JSON.stringify(payload, null, 2)}\n`,
+        description: 'Bibliothèque de formules',
+        accept: { 'application/json': ['.json'] },
+        mimeType: 'application/json',
+      });
+      if (!result) return;
+      this.toast(
+        result.direct
+          ? `Bibliothèque enregistrée : ${result.name} (${count} entrée(s)).`
+          : `Bibliothèque exportée : ${result.name} (${count} entrée(s)) — fichier placé dans les téléchargements.`,
+        'success',
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Échec de l'enregistrement.";
+      this.toast(`Bibliothèque : ${message}`, 'error', 6500);
+    }
+  }
+
+  private async importFormulaLibrary(file: File): Promise<void> {
+    try {
+      const parsed = JSON.parse(await file.text()) as {
+        formulas?: unknown;
+        units?: unknown;
+      } | null;
+      if (!parsed || typeof parsed !== 'object') {
+        throw new Error('format JSON invalide.');
+      }
+      let count = 0;
+      const apply = (value: unknown, prefix: string) => {
+        if (!value || typeof value !== 'object') return;
+        for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+          if (typeof entry === 'string') {
+            localStorage.setItem(prefix + key, entry);
+            count++;
+          }
+        }
+      };
+      apply(parsed.formulas, FORMULA_KEY_PREFIX);
+      apply(parsed.units, UNIT_KEY_PREFIX);
+      if (count === 0) throw new Error('aucune formule ou unité trouvée.');
+      this.seriesView?.reloadFormulaLibrary();
+      this.toast(`Bibliothèque importée : ${count} entrée(s).`, 'success');
+    } catch (error) {
+      this.toast(
+        `${file.name} : ${error instanceof Error ? error.message : 'bibliothèque invalide.'}`,
         'error',
         6500,
       );
