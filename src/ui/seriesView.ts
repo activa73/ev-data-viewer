@@ -332,8 +332,6 @@ export class SeriesView {
             <button type="button" class="btn small primary" data-action="anchor" disabled title="Cale la ligne sélectionnée sur la position audio actuelle">Caler ici</button>
             <button type="button" class="btn small" data-action="reset-offset" title="Remet l'offset à 0">0</button>
             <span class="sync-sep"></span>
-            <button type="button" class="btn small" data-action="export-sync" disabled title="Télécharge un fichier .sync.json à conserver avec le CSV et l'audio">Exporter synchro</button>
-            <span class="sync-sep"></span>
             <label class="field-inline sync-field">Vitesse
               <select data-rate>
                 <option value="0.5">0,5×</option>
@@ -345,6 +343,7 @@ export class SeriesView {
               </select>
             </label>
             <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
+            <button type="button" class="btn small sync-export" data-action="export-sync" disabled title="Enregistre un fichier .sync.json à conserver avec le CSV et l'audio">Exporter synchro</button>
           </div>
           <div class="sync-hint" data-sync-hint></div>
         </div>

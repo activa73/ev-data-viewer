@@ -1148,6 +1148,10 @@ select {
   gap: 5px;
 }
 
+.sync-export {
+  margin-left: auto;
+}
+
 .offset-field {
   display: inline-flex;
   align-items: center;
