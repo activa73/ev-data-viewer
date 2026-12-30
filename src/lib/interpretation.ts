@@ -1,0 +1,289 @@
+import { formatClock } from './time';
+import type { TranscriptSegment } from './transcript';
+import type { SeriesData } from './types';
+
+export type TransitionKind = 'on' | 'off' | 'up' | 'down' | 'change';
+export type ActionKind = 'on' | 'off' | 'up' | 'down';
+
+export interface DetectedTransition {
+  timeSec: number;
+  parameterKey: string;
+  parameterLabel: string;
+  from: string;
+  to: string;
+  kind: TransitionKind;
+}
+
+export interface DetectedAction {
+  timeSec: number;
+  kind: ActionKind;
+  token: string;
+  segmentText: string;
+}
+
+export interface InterpretationMatch {
+  action: DetectedAction;
+  transition: DetectedTransition;
+  deltaSec: number;
+}
+
+export interface InterpretationResult {
+  text: string;
+  transitions: DetectedTransition[];
+  actions: DetectedAction[];
+  matches: InterpretationMatch[];
+}
+
+const CORRELATION_WINDOW_SEC = 10;
+const CORRELATION_TOLERANCE_BEFORE_SEC = 1;
+const MAX_TRANSITIONS_LISTED = 40;
+const MAX_ACTIONS_LISTED = 40;
+
+const ACTION_RE =
+  /\b(?:on|off|allume\w*|allum[ée]\w*|éteins?|éteint\w*|éteindre|eteins?|eteint\w*|coupe\w*|active\w*|désactive\w*|desactive\w*|ouvre\w*|ferme\w*|arrête\w*|arrete\w*|monte\w*|augmente\w*|baisse\w*|diminue\w*|stop|marche)\b/gi;
+
+function classifyAction(token: string): ActionKind | null {
+  const value = token.toLowerCase();
+  if (
+    value === 'on' ||
+    value.startsWith('allum') ||
+    value.startsWith('active') ||
+    value.startsWith('ouvre') ||
+    value === 'marche'
+  ) {
+    return 'on';
+  }
+  if (
+    value === 'off' ||
+    value === 'stop' ||
+    value.startsWith('éte') ||
+    value.startsWith('ete') ||
+    value.startsWith('coupe') ||
+    value.startsWith('désactive') ||
+    value.startsWith('desactive') ||
+    value.startsWith('ferme') ||
+    value.startsWith('arrêt') ||
+    value.startsWith('arrete')
+  ) {
+    return 'off';
+  }
+  if (value.startsWith('monte') || value.startsWith('augmente')) return 'up';
+  if (value.startsWith('baisse') || value.startsWith('diminue')) return 'down';
+  return null;
+}
+
+function classifyTransition(
+  from: string,
+  to: string,
+  fromValue: number | null,
+  toValue: number | null,
+): TransitionKind {
+  const fromNum = fromValue ?? Number(from.replace(',', '.'));
+  const toNum = toValue ?? Number(to.replace(',', '.'));
+  if (Number.isFinite(fromNum) && Number.isFinite(toNum)) {
+    if (fromNum === 0 && toNum !== 0) return 'on';
+    if (fromNum !== 0 && toNum === 0) return 'off';
+    if (toNum > fromNum) return 'up';
+    if (toNum < fromNum) return 'down';
+  }
+  return 'change';
+}
+
+function compatible(action: ActionKind, transition: TransitionKind): boolean {
+  if (action === 'on') return transition === 'on' || transition === 'up';
+  if (action === 'off') return transition === 'off' || transition === 'down';
+  if (action === 'up') return transition === 'up' || transition === 'on';
+  return transition === 'down' || transition === 'off';
+}
+
+function actionLabel(kind: ActionKind): string {
+  switch (kind) {
+    case 'on':
+      return 'ON';
+    case 'off':
+      return 'OFF';
+    case 'up':
+      return 'HAUSSE';
+    default:
+      return 'BAISSE';
+  }
+}
+
+function formatSigned(seconds: number): string {
+  const sign = seconds >= 0 ? '+' : '';
+  return `${sign}${seconds.toFixed(2).replace('.', ',')} s`;
+}
+
+function formatRate(value: number): string {
+  return value.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+}
+
+export function buildInterpretation(
+  series: SeriesData,
+  segments: TranscriptSegment[],
+): InterpretationResult {
+  const durationSec = series.durationMs / 1000;
+  const rate = durationSec > 0 ? series.rows.length / durationSec : 0;
+
+  const rowsByParameter = new Map<string, typeof series.rows>();
+  for (const row of series.rows) {
+    const key = row.parameterKey || `${row.ecu}/${row.did}`;
+    const list = rowsByParameter.get(key);
+    if (list) list.push(row);
+    else rowsByParameter.set(key, [row]);
+  }
+
+  const transitions: DetectedTransition[] = [];
+  const parameterLabels: string[] = [];
+  for (const [key, rows] of rowsByParameter) {
+    const first = rows[0];
+    const explicit = series.parameters.find((parameter) => parameter.key === key)?.name;
+    const label = `${first.ecu}/${first.did} ${first.parameterName || explicit || key}`;
+    parameterLabels.push(label);
+    let previous: { value: string; numeric: number | null } | null = null;
+    for (const row of rows) {
+      const value = row.rawValue.trim();
+      if (!value || value === '—') continue;
+      if (previous && value !== previous.value) {
+        transitions.push({
+          timeSec: (row.timestampMs - series.startMs) / 1000,
+          parameterKey: key,
+          parameterLabel: label,
+          from: previous.value,
+          to: value,
+          kind: classifyTransition(previous.value, value, previous.numeric, row.value),
+        });
+      }
+      previous = { value, numeric: row.value };
+    }
+  }
+  transitions.sort((a, b) => a.timeSec - b.timeSec);
+
+  const actions: DetectedAction[] = [];
+  for (const segment of [...segments].sort((a, b) => a.startSec - b.startSec)) {
+    const text = segment.text.trim();
+    if (!text) continue;
+    ACTION_RE.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = ACTION_RE.exec(text)) !== null) {
+      const kind = classifyAction(match[0]);
+      if (kind) {
+        actions.push({
+          timeSec: segment.startSec,
+          kind,
+          token: match[0],
+          segmentText: text,
+        });
+      }
+    }
+  }
+
+  const usedTransitions = new Set<DetectedTransition>();
+  const matches: InterpretationMatch[] = [];
+  for (const action of actions) {
+    const transition = transitions.find(
+      (candidate) =>
+        !usedTransitions.has(candidate) &&
+        compatible(action.kind, candidate.kind) &&
+        candidate.timeSec >= action.timeSec - CORRELATION_TOLERANCE_BEFORE_SEC &&
+        candidate.timeSec <= action.timeSec + CORRELATION_WINDOW_SEC,
+    );
+    if (!transition) continue;
+    usedTransitions.add(transition);
+    matches.push({
+      action,
+      transition,
+      deltaSec: transition.timeSec - action.timeSec,
+    });
+  }
+
+  const lines: string[] = [];
+  lines.push(`Interprétation du test — ${series.fileName}`);
+  lines.push('');
+  lines.push('Données analysées');
+  lines.push(`- Durée : ${formatClock(durationSec)}`);
+  lines.push(
+    `- Mesures : ${series.rows.length} (${formatRate(rate)} mesures/s)`,
+  );
+  lines.push(`- Paramètres suivis : ${series.parameters.length}`);
+  for (const label of parameterLabels.slice(0, 8)) {
+    lines.push(`  · ${label}`);
+  }
+  if (parameterLabels.length > 8) {
+    lines.push(`  · … et ${parameterLabels.length - 8} autre(s)`);
+  }
+  lines.push('');
+  lines.push('Chronologie des changements');
+  if (transitions.length === 0) {
+    lines.push("- Aucun changement d'état détecté sur la période analysée.");
+  } else {
+    for (const transition of transitions.slice(0, MAX_TRANSITIONS_LISTED)) {
+      lines.push(
+        `- ${formatClock(transition.timeSec)} — ${transition.parameterLabel} : ${transition.from} → ${transition.to}`,
+      );
+    }
+    if (transitions.length > MAX_TRANSITIONS_LISTED) {
+      lines.push(`- … et ${transitions.length - MAX_TRANSITIONS_LISTED} autre(s) changement(s).`);
+    }
+  }
+  lines.push('');
+  lines.push('Annonces du transcript');
+  if (segments.length === 0) {
+    lines.push('- Aucun transcript disponible : analyse limitée aux données.');
+  } else if (actions.length === 0) {
+    lines.push("- Aucune action explicite détectée dans le transcript.");
+  } else {
+    const matchByAction = new Map<DetectedAction, InterpretationMatch>();
+    for (const match of matches) matchByAction.set(match.action, match);
+    for (const action of actions.slice(0, MAX_ACTIONS_LISTED)) {
+      const match = matchByAction.get(action);
+      const head = `- ${formatClock(action.timeSec)} — ${actionLabel(action.kind)} (« ${action.segmentText} »)`;
+      if (match) {
+        lines.push(
+          `${head} → ${formatClock(match.transition.timeSec)} ${match.transition.parameterLabel} : ${match.transition.from} → ${match.transition.to} (décalage ${formatSigned(match.deltaSec)}).`,
+        );
+      } else {
+        lines.push(`${head} → aucune transition correspondante dans la fenêtre analysée.`);
+      }
+    }
+    if (actions.length > MAX_ACTIONS_LISTED) {
+      lines.push(`- … et ${actions.length - MAX_ACTIONS_LISTED} autre(s) annonce(s).`);
+    }
+  }
+  lines.push('');
+  lines.push('Conclusion');
+  if (actions.length > 0) {
+    if (matches.length === actions.length) {
+      lines.push(
+        `- Les ${actions.length} annonce(s) d'action sont associées à un changement d'état cohérent (${matches.length}/${actions.length}).`,
+      );
+    } else if (matches.length > 0) {
+      lines.push(
+        `- ${matches.length} annonce(s) sur ${actions.length} sont associées à un changement d'état cohérent.`,
+      );
+    } else {
+      lines.push(
+        "- Aucune annonce du transcript n'a pu être reliée à un changement d'état dans la fenêtre analysée.",
+      );
+    }
+    const unexplained = transitions.length - usedTransitions.size;
+    if (unexplained > 0) {
+      lines.push(
+        `- ${unexplained} changement(s) observé(s) ne sont pas associés à une annonce du transcript.`,
+      );
+    } else if (transitions.length > 0) {
+      lines.push("- Tous les changements observés sont cohérents avec les annonces.");
+    }
+  } else if (transitions.length > 0) {
+    lines.push(
+      `- Le test présente ${transitions.length} changement(s) d'état, sans transcript pour les relier à des actions annoncées.`,
+    );
+  } else {
+    lines.push("- Aucun changement d'état n'a été détecté pendant la période analysée.");
+  }
+  lines.push(
+    `- Limites : analyse locale par règles (mots-clés et fenêtre de corrélation de ${CORRELATION_WINDOW_SEC} s), cadence de ${formatRate(rate)} mesures/s.`,
+  );
+
+  return { text: lines.join('\n'), transitions, actions, matches };
+}

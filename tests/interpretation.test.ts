@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { buildInterpretation } from '../src/lib/interpretation';
+import type { SeriesData, SeriesRow } from '../src/lib/types';
+
+function makeRow(index: number, timestampMs: number, rawValue: string): SeriesRow {
+  return {
+    index,
+    timestampMs,
+    ecu: '0xDA',
+    ecuName: 'EVC-HCM-VCM',
+    did: '02D2',
+    parameterKey: '0xDA/02D2',
+    parameterName: 'Feux de détresse allumés',
+    rawValue,
+    rawFrame: `62 02 D2 0${rawValue}`,
+    dataHex: `0${rawValue}`,
+    nrc: '',
+    durationMs: null,
+    sentFrame: '22 02D2',
+    message: '',
+    value: Number(rawValue),
+  };
+}
+
+const SERIES: SeriesData = {
+  kind: 'series',
+  fileName: 'test.csv',
+  rows: [
+    makeRow(0, 0, '0'),
+    makeRow(1, 8360, '1'),
+    makeRow(2, 12190, '0'),
+    makeRow(3, 15981, '1'),
+    makeRow(4, 19170, '0'),
+  ],
+  parameters: [
+    {
+      key: '0xDA/02D2',
+      ecu: '0xDA',
+      did: '02D2',
+      name: 'Feux de détresse allumés',
+      points: [],
+      min: 0,
+      max: 1,
+      hasNumeric: true,
+      meanIntervalMs: 200,
+      medianIntervalMs: 200,
+    },
+  ],
+  startMs: 0,
+  endMs: 21585,
+  durationMs: 21585,
+  warnings: [],
+  ignoredRows: 0,
+  outOfOrder: false,
+};
+
+const SEGMENTS = [
+  { startSec: 6.14, endSec: null, text: 'Je vais mettre les warning à ON' },
+  { startSec: 11.1, endSec: null, text: 'je les repasse OFF, je les repasse ON, je les repasse OFF' },
+];
+
+describe('buildInterpretation', () => {
+  it('relie les annonces ON/OFF aux transitions du DID', () => {
+    const result = buildInterpretation(SERIES, SEGMENTS);
+    expect(result.transitions).toHaveLength(4);
+    expect(result.actions).toHaveLength(4);
+    expect(result.matches).toHaveLength(4);
+    expect(result.text).toContain('Les 4 annonce(s)');
+    expect(result.text).toContain('Tous les changements observés sont cohérents');
+    expect(result.text).toContain('00:08.360');
+    expect(result.text).toContain('0 → 1');
+  });
+
+  it('produit une analyse données seules sans transcript', () => {
+    const result = buildInterpretation(SERIES, []);
+    expect(result.matches).toHaveLength(0);
+    expect(result.text).toContain('Aucun transcript disponible');
+    expect(result.text).toContain("4 changement(s) d'état");
+  });
+});

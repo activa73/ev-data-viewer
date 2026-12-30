@@ -21,6 +21,7 @@ import {
 } from '../lib/format';
 import { saveTextWithPicker } from '../lib/fileSave';
 import { evaluateFormula, formatComputedValue } from '../lib/formula';
+import { buildInterpretation } from '../lib/interpretation';
 import {
   attachResizeHandle,
   loadColumnWidths,
@@ -211,11 +212,17 @@ export class SeriesView {
   private readonly chipsEl: HTMLElement;
   private readonly playBtn: HTMLButtonElement;
   private readonly transcribeBtn: HTMLButtonElement;
+  private readonly interpretBtn: HTMLButtonElement;
   private readonly exportTranscriptBtn: HTMLButtonElement;
+  private readonly exportInterpretationBtn: HTMLButtonElement;
   private readonly exportSyncBtn: HTMLButtonElement;
   private readonly transcribeModelSelect: HTMLSelectElement;
   private readonly transcriptStatusEl: HTMLElement;
   private readonly transcriptEl: HTMLElement;
+  private readonly interpretationWrap: HTMLElement;
+  private readonly interpretationEl: HTMLElement;
+  private currentTranscript: TranscriptSegment[] = [];
+  private currentInterpretation = '';
   private transcribing = false;
   private readonly timeAudioEl: HTMLElement;
   private readonly rateSelect: HTMLSelectElement;
@@ -361,12 +368,20 @@ export class SeriesView {
               </select>
             </label>
             <button type="button" class="btn small primary" data-action="transcribe" disabled title="Transcrire le fichier audio localement avec Whisper">Transcrire</button>
+            <button type="button" class="btn small" data-action="interpret" disabled title="Interpréter le test à partir des données et du transcript">Interpréter</button>
             <button type="button" class="btn small" data-action="export-transcript" disabled title="Exporter le transcript à côté des fichiers CSV et audio">Export</button>
           </div>
         </div>
         <div class="analysis-body">
           <div class="analysis-status" data-transcript-status>Chargez un fichier audio pour lancer la transcription.</div>
           <div class="transcript hidden" data-transcript aria-label="Transcript par séquence"></div>
+          <div class="interpretation-wrap hidden" data-interpretation-wrap>
+            <div class="interpretation-head">
+              <span class="interpretation-title">Interprétation</span>
+              <button type="button" class="btn small" data-action="export-interpretation" disabled title="Exporter le rapport d’interprétation">Export</button>
+            </div>
+            <pre class="interpretation-report" data-interpretation></pre>
+          </div>
         </div>
       </section>
       <section class="panel table-panel">
@@ -440,11 +455,15 @@ export class SeriesView {
     this.chipsEl = query(container, '[data-param-chips]');
     this.playBtn = query(container, '[data-action="play"]');
     this.transcribeBtn = query(container, '[data-action="transcribe"]');
+    this.interpretBtn = query(container, '[data-action="interpret"]');
     this.exportTranscriptBtn = query(container, '[data-action="export-transcript"]');
+    this.exportInterpretationBtn = query(container, '[data-action="export-interpretation"]');
     this.exportSyncBtn = query(container, '[data-action="export-sync"]');
     this.transcribeModelSelect = query(container, '[data-transcribe-model]');
     this.transcriptStatusEl = query(container, '[data-transcript-status]');
     this.transcriptEl = query(container, '[data-transcript]');
+    this.interpretationWrap = query(container, '[data-interpretation-wrap]');
+    this.interpretationEl = query(container, '[data-interpretation]');
     this.transcribeModelSelect.value = loadStoredTranscribeModel();
     this.timeAudioEl = query(container, '[data-time-audio]');
     this.rateSelect = query(container, '[data-rate]');
@@ -619,8 +638,14 @@ export class SeriesView {
         case 'transcribe':
           void this.transcribeAudio();
           break;
+        case 'interpret':
+          this.interpretTest();
+          break;
         case 'export-transcript':
           void this.exportTranscript();
+          break;
+        case 'export-interpretation':
+          void this.exportInterpretation();
           break;
         default:
           break;
@@ -824,6 +849,9 @@ export class SeriesView {
 
   setData(series: SeriesData): void {
     this.series = series;
+    this.interpretBtn.disabled = false;
+    this.currentTranscript = [];
+    this.resetInterpretation();
     this.rowTimes = series.rows.map((row) => row.timestampMs);
     this.selectedRowIndex = null;
     this.currentRowIndex = null;
@@ -1596,10 +1624,19 @@ export class SeriesView {
     this.transcribeBtn.disabled = !this.player.track || this.transcribing;
   }
 
+  private resetInterpretation(): void {
+    this.currentInterpretation = '';
+    this.interpretationEl.textContent = '';
+    this.interpretationWrap.classList.add('hidden');
+    this.exportInterpretationBtn.disabled = true;
+  }
+
   private resetTranscript(): void {
+    this.currentTranscript = [];
     this.transcriptEl.replaceChildren();
     this.transcriptEl.classList.add('hidden');
     this.exportTranscriptBtn.disabled = true;
+    this.resetInterpretation();
     this.transcriptStatusEl.classList.remove('error');
     this.transcriptStatusEl.textContent = this.player.track
       ? 'Transcription locale avec Whisper (le modèle est téléchargé une seule fois puis mis en cache).'
@@ -1616,8 +1653,10 @@ export class SeriesView {
   }
 
   private renderTranscriptSegments(segments: TranscriptSegment[]): void {
+    this.resetInterpretation();
+    this.currentTranscript = segments.map((segment) => ({ ...segment }));
     const fragment = document.createDocumentFragment();
-    for (const segment of segments) {
+    segments.forEach((segment, index) => {
       const row = document.createElement('div');
       row.className = 'transcript-segment';
       const time = document.createElement('span');
@@ -1633,11 +1672,15 @@ export class SeriesView {
         text.style.height = 'auto';
         text.style.height = `${text.scrollHeight}px`;
       };
-      text.addEventListener('input', resize);
+      text.addEventListener('input', () => {
+        resize();
+        if (this.currentTranscript[index]) this.currentTranscript[index].text = text.value;
+        this.resetInterpretation();
+      });
       row.append(time, text);
       fragment.appendChild(row);
       requestAnimationFrame(resize);
-    }
+    });
     this.transcriptEl.replaceChildren(fragment);
     this.transcriptEl.classList.remove('hidden');
     this.exportTranscriptBtn.disabled = segments.length === 0;
@@ -1652,6 +1695,48 @@ export class SeriesView {
         return time ? `${time} — ${text}` : text;
       })
       .filter((line) => line.length > 0);
+  }
+
+  private interpretTest(): void {
+    const series = this.series;
+    if (!series) {
+      this.callbacks.onToast('Aucune donnée à interpréter.', 'error');
+      return;
+    }
+    const result = buildInterpretation(series, this.currentTranscript);
+    this.currentInterpretation = result.text;
+    this.interpretationEl.textContent = result.text;
+    this.interpretationWrap.classList.remove('hidden');
+    this.exportInterpretationBtn.disabled = false;
+    this.callbacks.onToast('Interprétation générée.', 'success');
+  }
+
+  private async exportInterpretation(): Promise<void> {
+    const series = this.series;
+    if (!series || !this.currentInterpretation.trim()) {
+      this.callbacks.onToast('Aucune interprétation à exporter.', 'error');
+      return;
+    }
+    const fileName = `${series.fileName.replace(/\.csv$/i, '')}_Interpretation.txt`;
+    try {
+      const result = await saveTextWithPicker({
+        fileName,
+        content: `${this.currentInterpretation}\n`,
+        description: "Rapport d'analyse",
+        accept: { 'text/plain': ['.txt'] },
+        mimeType: 'text/plain;charset=utf-8',
+      });
+      if (!result) return;
+      this.callbacks.onToast(
+        result.direct
+          ? `Interprétation enregistrée : ${result.name}`
+          : `Interprétation exportée : ${result.name} — fichier placé dans les téléchargements.`,
+        'success',
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Échec de l'enregistrement.";
+      this.callbacks.onToast(`Export interprétation : ${message}`, 'error');
+    }
   }
 
   private async exportTranscript(): Promise<void> {
