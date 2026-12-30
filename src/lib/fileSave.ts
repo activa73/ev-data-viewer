@@ -147,6 +147,53 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
   });
 }
 
+function confirmSaveDialog(fileName: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay save-dialog-overlay';
+    overlay.innerHTML = `
+      <div class="modal-card save-dialog-card" role="dialog" aria-modal="true" aria-labelledby="save-confirm-title">
+        <div class="modal-head">
+          <h3 id="save-confirm-title">Valider l’enregistrement</h3>
+          <button type="button" class="btn icon-btn" data-save-cancel title="Fermer" aria-label="Fermer">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="dialog-note">
+            Enregistrer le fichier <strong>${fileName.replace(/[&<>]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char] ?? char)}</strong>
+            à l’emplacement choisi ?
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-save-cancel>Annuler</button>
+          <button type="button" class="btn primary" data-save-confirm>Enregistrer</button>
+        </div>
+      </div>
+    `;
+    const cleanup = (confirmed: boolean) => {
+      window.removeEventListener('keydown', onKeyDown);
+      overlay.remove();
+      resolve(confirmed);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        cleanup(false);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        cleanup(true);
+      }
+    };
+    overlay.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-save-cancel]')) cleanup(false);
+      else if (target.closest('[data-save-confirm]')) cleanup(true);
+    });
+    window.addEventListener('keydown', onKeyDown);
+    document.body.appendChild(overlay);
+    overlay.querySelector<HTMLButtonElement>('[data-save-confirm]')?.focus();
+  });
+}
+
 async function saveContent(options: {
   fileName: string;
   content: string | Uint8Array;
@@ -154,14 +201,28 @@ async function saveContent(options: {
   accept: Record<string, string[]>;
   mimeType: string;
 }): Promise<SaveTextResult | null> {
-  return openSaveDialog({
+  const dialogOptions: SaveDialogOptions = {
     fileName: options.fileName,
     content: options.content,
     mimeType: options.mimeType,
     description: options.description,
     accept: options.accept,
-    picker: getSavePicker(),
-  });
+    picker: null,
+  };
+  const picker = getSavePicker();
+  if (!picker) return openSaveDialog(dialogOptions);
+  try {
+    const handle = await picker({ suggestedName: options.fileName });
+    const confirmed = await confirmSaveDialog(handle.name ?? options.fileName);
+    if (!confirmed) return null;
+    const writable = await handle.createWritable();
+    await writable.write(options.content);
+    await writable.close();
+    return { name: handle.name ?? options.fileName, direct: true };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return null;
+    return openSaveDialog({ ...dialogOptions, picker });
+  }
 }
 
 /**
