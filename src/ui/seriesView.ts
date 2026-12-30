@@ -364,7 +364,7 @@ export class SeriesView {
         <div class="panel-head analysis-head">
           <h3>Analyse</h3>
           <div class="analysis-actions">
-            <button type="button" class="btn small" data-action="export-pdf" disabled title="Générer le rapport complet PDF (données, transcript, interprétation, graphique et onde audio)">PDF</button>
+            <button type="button" class="btn small" data-action="export-pdf" disabled title="Générer le rapport complet PDF (données, transcript, interprétation, graphique et onde audio)">Rapport PDF</button>
           </div>
         </div>
         <div class="analysis-body">
