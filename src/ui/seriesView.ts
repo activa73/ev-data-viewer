@@ -355,7 +355,7 @@ export class SeriesView {
               </select>
             </label>
             <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
-            <button type="button" class="btn small sync-export" data-action="export-sync" disabled title="Enregistre un fichier .sync.json à conserver avec le CSV et l'audio">Export synchro</button>
+            <button type="button" class="btn small sync-export" data-action="export-sync" disabled title="Enregistre un fichier .sync.json à conserver avec le CSV et l'audio">Export Synchronisation</button>
           </div>
           <div class="sync-hint" data-sync-hint></div>
         </div>
@@ -1108,13 +1108,13 @@ export class SeriesView {
       if (!result) return;
       this.callbacks.onToast(
         result.direct
-          ? `Synchro enregistrée : ${result.name}`
-          : `Synchro exportée : ${result.name} — fichier placé dans les téléchargements.`,
+          ? `Synchronisation enregistrée : ${result.name}`
+          : `Synchronisation exportée : ${result.name} — fichier placé dans les téléchargements.`,
         'success',
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : "Échec de l'enregistrement.";
-      this.callbacks.onToast(`Export synchro : ${message}`, 'error');
+      this.callbacks.onToast(`Export Synchronisation : ${message}`, 'error');
     }
   }
 
