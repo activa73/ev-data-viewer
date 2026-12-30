@@ -33,6 +33,7 @@ interface DragState {
   startX: number;
   startViewport: Viewport;
   moved: boolean;
+  mode: 'pan' | 'seek';
 }
 
 function formatRelative(relSec: number): string {
@@ -143,20 +144,45 @@ export class TimeSeriesChart {
     this.resize();
   }
 
+  private isNearPlayhead(clientX: number): boolean {
+    if (this.playhead == null) return false;
+    const rect = this.canvas.getBoundingClientRect();
+    const left = PLOT_PADDING.left;
+    const plotWidth = rect.width - left - PLOT_PADDING.right;
+    if (plotWidth <= 0) return false;
+    const span = this.viewportState.end - this.viewportState.start;
+    if (span <= 0) return false;
+    const x = rect.left + left + ((this.playhead - this.viewportState.start) / span) * plotWidth;
+    return Math.abs(clientX - x) <= 9;
+  }
+
   private bindEvents(): void {
     this.canvas.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !this.series) return;
+      const seekMode = this.isNearPlayhead(event.clientX);
       this.canvas.setPointerCapture(event.pointerId);
       this.drag = {
         pointerId: event.pointerId,
         startX: event.clientX,
         startViewport: { ...this.viewportState },
         moved: false,
+        mode: seekMode ? 'seek' : 'pan',
       };
       this.hideTooltip();
+      if (seekMode) {
+        this.canvas.classList.add('seeking');
+        const rel = this.relFromClientX(event.clientX);
+        if (rel != null) this.callbacks.onSeek?.(rel);
+      }
     });
     this.canvas.addEventListener('pointermove', (event) => {
       if (this.drag) {
+        if (this.drag.mode === 'seek') {
+          this.drag.moved = true;
+          const rel = this.relFromClientX(event.clientX);
+          if (rel != null) this.callbacks.onSeek?.(rel);
+          return;
+        }
         const dx = event.clientX - this.drag.startX;
         if (Math.abs(dx) > 3) {
           this.drag.moved = true;
@@ -176,17 +202,18 @@ export class TimeSeriesChart {
         }
         return;
       }
+      this.canvas.style.cursor = this.isNearPlayhead(event.clientX) ? 'ew-resize' : '';
       this.updateHover(event.clientX, event.clientY);
     });
     const endDrag = (event: PointerEvent) => {
       if (!this.drag) return;
       const drag = this.drag;
       this.drag = null;
-      this.canvas.classList.remove('dragging');
+      this.canvas.classList.remove('dragging', 'seeking');
       if (this.canvas.hasPointerCapture(drag.pointerId)) {
         this.canvas.releasePointerCapture(drag.pointerId);
       }
-      if (!drag.moved) {
+      if (!drag.moved && drag.mode !== 'seek') {
         const rel = this.relFromClientX(event.clientX);
         if (rel != null) this.callbacks.onSeek?.(rel);
       }
@@ -196,7 +223,7 @@ export class TimeSeriesChart {
     this.canvas.addEventListener('pointercancel', (event) => {
       if (!this.drag) return;
       this.drag = null;
-      this.canvas.classList.remove('dragging');
+      this.canvas.classList.remove('dragging', 'seeking');
       if (this.canvas.hasPointerCapture(event.pointerId)) {
         this.canvas.releasePointerCapture(event.pointerId);
       }
@@ -204,6 +231,7 @@ export class TimeSeriesChart {
     });
     this.canvas.addEventListener('pointerleave', () => {
       if (this.drag) return;
+      this.canvas.style.cursor = '';
       this.hoverRel = null;
       this.hideTooltip();
       this.render();
