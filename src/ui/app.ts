@@ -20,7 +20,7 @@ import { SeriesView } from './seriesView';
 type Tab = 'series' | 'log';
 
 const DEMO_FILES: Array<{ name: string; type: string }> = [
-  { name: '20261229-174956_OBDCapture.csv', type: 'text/csv' },
+  { name: '20261230-151932_OBDCapture.csv', type: 'text/csv' },
   { name: '20261229-175116_OBDCaptureSeries.csv', type: 'text/csv' },
   { name: '20261229-175116_OBDCaptureSeries.m4a', type: 'audio/mp4' },
 ];
