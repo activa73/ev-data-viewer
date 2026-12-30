@@ -1,7 +1,34 @@
+interface FileWriteStream {
+  write: (data: string | Blob | Uint8Array) => Promise<void>;
+  close: () => Promise<void>;
+}
+
+interface FileHandle {
+  name?: string;
+  createWritable: () => Promise<FileWriteStream>;
+}
+
+interface SaveFilePickerOptions {
+  suggestedName?: string;
+}
+
+type ShowSaveFilePicker = (options?: SaveFilePickerOptions) => Promise<FileHandle>;
+
 export interface SaveTextResult {
   name: string;
-  /** Toujours `false` : enregistrement via téléchargement standard du navigateur. */
+  /** `true` si le fichier a été enregistré via le sélecteur natif, `false` via téléchargement. */
   direct: boolean;
+}
+
+export interface SaveDestination {
+  name: string;
+  write: (content: string | Uint8Array) => Promise<SaveTextResult>;
+}
+
+function getSavePicker(): ShowSaveFilePicker | null {
+  const picker = (window as unknown as { showSaveFilePicker?: ShowSaveFilePicker })
+    .showSaveFilePicker;
+  return typeof picker === 'function' ? picker.bind(window) : null;
 }
 
 function downloadContent(
@@ -28,6 +55,7 @@ interface SaveDialogOptions {
   fileName: string;
   content: string | Uint8Array;
   mimeType: string;
+  picker: ShowSaveFilePicker | null;
 }
 
 function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | null> {
@@ -45,13 +73,13 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
             <input type="text" data-save-name spellcheck="false" autocomplete="off" />
           </label>
           <div class="dialog-note">
-            Choisissez le nom puis cliquez sur Enregistrer. Le navigateur enregistre ensuite le
-            fichier selon ses paramètres (choix du chemin ou dossier de téléchargement).
+            Cliquez sur Enregistrer pour choisir l’emplacement du fichier. Si votre navigateur ne
+            propose pas ce choix, le fichier sera téléchargé sous ce nom.
           </div>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn" data-save-cancel>Annuler</button>
-          <button type="button" class="btn primary" data-save-confirm>Enregistrer</button>
+          <button type="button" class="btn primary" data-save-confirm>Enregistrer…</button>
         </div>
       </div>
     `;
@@ -61,13 +89,35 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
       return;
     }
     input.value = options.fileName;
+    let busy = false;
     const cleanup = (result: SaveTextResult | null) => {
       window.removeEventListener('keydown', onKeyDown);
       overlay.remove();
       resolve(result);
     };
     const confirm = () => {
+      if (busy) return;
       const name = input.value.trim() || options.fileName;
+      const picker = options.picker ?? getSavePicker();
+      if (picker) {
+        busy = true;
+        void picker({ suggestedName: name })
+          .then(async (handle) => {
+            const writable = await handle.createWritable();
+            await writable.write(options.content);
+            await writable.close();
+            cleanup({ name: handle.name ?? name, direct: true });
+          })
+          .catch((error: unknown) => {
+            if (error instanceof DOMException && error.name === 'AbortError') {
+              busy = false;
+              return;
+            }
+            downloadContent(options.content, name, options.mimeType);
+            cleanup({ name, direct: false });
+          });
+        return;
+      }
       downloadContent(options.content, name, options.mimeType);
       cleanup({ name, direct: false });
     };
@@ -98,6 +148,31 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
   });
 }
 
+/**
+ * Ouvre immédiatement le sélecteur natif (doit être appelé dans le geste
+ * utilisateur) ou retourne `null` si l'API n'est pas disponible.
+ */
+export function requestSaveDestination(
+  fileName: string,
+): Promise<SaveDestination | null> | null {
+  const picker = getSavePicker();
+  if (!picker) return null;
+  return picker({ suggestedName: fileName })
+    .then((handle) => ({
+      name: handle.name ?? fileName,
+      write: async (content: string | Uint8Array) => {
+        const writable = await handle.createWritable();
+        await writable.write(content);
+        await writable.close();
+        return { name: handle.name ?? fileName, direct: true };
+      },
+    }))
+    .catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'AbortError') return null;
+      throw error instanceof Error ? error : new Error(String(error));
+    });
+}
+
 async function saveContent(options: {
   fileName: string;
   content: string | Uint8Array;
@@ -105,11 +180,24 @@ async function saveContent(options: {
   accept: Record<string, string[]>;
   mimeType: string;
 }): Promise<SaveTextResult | null> {
-  return openSaveDialog({
+  const dialogOptions: SaveDialogOptions = {
     fileName: options.fileName,
     content: options.content,
     mimeType: options.mimeType,
-  });
+    picker: null,
+  };
+  const destinationPromise = requestSaveDestination(options.fileName);
+  if (!destinationPromise) {
+    return openSaveDialog({ ...dialogOptions, picker: null });
+  }
+  try {
+    const destination = await destinationPromise;
+    if (!destination) return null;
+    return await destination.write(options.content);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return null;
+    return openSaveDialog({ ...dialogOptions, picker: getSavePicker() });
+  }
 }
 
 export function saveTextWithPicker(options: {
