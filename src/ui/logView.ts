@@ -13,9 +13,9 @@ function formatRelative(relSec: number): string {
   return relSec < 0 ? `-${formatClock(-relSec)}` : formatClock(relSec);
 }
 
-const LOG_COLUMNS_KEY = 'ev-data-viewer.log-column-widths';
+const LOG_COLUMNS_KEY = 'ev-data-viewer.log-column-widths.v2';
 const LOG_COLUMN_DEFAULTS = [
-  78, 162, 120, 48, 96, 56, 140, 110, 96, 52, 64, 140, 140, 220,
+  78, 162, 120, 48, 96, 56, 140, 52, 64, 140, 140, 110, 96, 220,
 ];
 const LOG_SELECT_COLUMN_WIDTH = 34;
 const EMPTY_FILTER = '__empty__';
@@ -187,12 +187,12 @@ export class LogView {
                 <th><span class="table-header-label">Nom ECU</span><button type="button" class="header-filter-btn" data-log-filter-button="ecuName" title="Filtrer par nom ECU" aria-label="Filtrer par nom ECU">▾</button></th>
                 <th><span class="table-header-label">DID</span><button type="button" class="header-filter-btn" data-log-filter-button="did" title="Filtrer par DID" aria-label="Filtrer par DID">▾</button></th>
                 <th><span class="table-header-label">Nom DID</span><button type="button" class="header-filter-btn" data-log-filter-button="parameterName" title="Filtrer par nom DID" aria-label="Filtrer par nom DID">▾</button></th>
-                <th><span class="table-header-label">Data brute (hex)</span><button type="button" class="header-filter-btn" data-log-filter-button="hex" title="Filtrer par data brute (hex)" aria-label="Filtrer par data brute (hex)">▾</button></th>
-                <th><span class="table-header-label">Data brute (d)</span><button type="button" class="header-filter-btn" data-log-filter-button="decimal" title="Filtrer par data brute (d)" aria-label="Filtrer par data brute (d)">▾</button></th>
                 <th><span class="table-header-label">NRC</span><button type="button" class="header-filter-btn" data-log-filter-button="nrc" title="Filtrer par NRC" aria-label="Filtrer par NRC">▾</button></th>
                 <th class="right"><span class="table-header-label">Durée</span><button type="button" class="header-filter-btn" data-log-filter-button="duration" title="Filtrer par durée" aria-label="Filtrer par durée">▾</button></th>
                 <th><span class="table-header-label">Trame envoyée</span><button type="button" class="header-filter-btn" data-log-filter-button="sentFrame" title="Filtrer par trame envoyée" aria-label="Filtrer par trame envoyée">▾</button></th>
                 <th><span class="table-header-label">Trame reçue</span><button type="button" class="header-filter-btn" data-log-filter-button="receivedFrame" title="Filtrer par trame reçue" aria-label="Filtrer par trame reçue">▾</button></th>
+                <th><span class="table-header-label">Data brute (hex)</span><button type="button" class="header-filter-btn" data-log-filter-button="hex" title="Filtrer par data brute (hex)" aria-label="Filtrer par data brute (hex)">▾</button></th>
+                <th><span class="table-header-label">Data brute (d)</span><button type="button" class="header-filter-btn" data-log-filter-button="decimal" title="Filtrer par data brute (d)" aria-label="Filtrer par data brute (d)">▾</button></th>
                 <th><span class="table-header-label">Message</span><button type="button" class="header-filter-btn" data-log-filter-button="message" title="Filtrer par message" aria-label="Filtrer par message">▾</button></th>
               </tr>
             </thead>
@@ -812,12 +812,12 @@ export class LogView {
           `<td>${escapeHtml(row.ecuName || '—')}</td>` +
           `<td class="mono">${escapeHtml(row.did || '—')}</td>` +
           `<td>${escapeHtml(row.parameterName || '—')}</td>` +
-          `<td class="mono">${escapeHtml(data.hex || '—')}</td>` +
-          `<td class="mono right">${escapeHtml(data.decimal || '—')}</td>` +
           `<td class="mono">${escapeHtml(row.nrc || '—')}</td>` +
           `<td class="mono right nowrap">${row.durationMs != null ? `${escapeHtml(formatNumber(row.durationMs))} ms` : '—'}</td>` +
           `<td class="mono">${escapeHtml(row.sentFrame || '—')}</td>` +
           `<td class="mono">${escapeHtml(row.receivedFrame || '—')}</td>` +
+          `<td class="mono">${escapeHtml(data.hex || '—')}</td>` +
+          `<td class="mono right">${escapeHtml(data.decimal || '—')}</td>` +
           `<td>${escapeHtml(row.message || '')}</td>` +
           `</tr>`
         );
@@ -972,12 +972,12 @@ export class LogView {
       ['Nom ECU', row.ecuName || '—'],
       ['DID', row.did || '—'],
       ['Nom DID', row.parameterName || '—'],
-      ['Data brute (hex)', dataCell.hex || '—'],
-      ['Data brute (d)', dataCell.decimal || '—'],
       ['NRC', row.nrc || '—'],
       ['Durée', row.durationMs != null ? `${formatNumber(row.durationMs)} ms` : '—'],
       ['Trame envoyée', row.sentFrame || '—'],
       ['Trame reçue', row.receivedFrame || '—'],
+      ['Data brute (hex)', dataCell.hex || '—'],
+      ['Data brute (d)', dataCell.decimal || '—'],
       ['Message', row.message || '—'],
     ];
     this.detailEl.classList.remove('hidden');
