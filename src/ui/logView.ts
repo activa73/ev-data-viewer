@@ -142,7 +142,6 @@ export class LogView {
 
   private readonly statsEl: HTMLElement;
   private readonly warningsEl: HTMLElement;
-  private readonly countEl: HTMLElement;
   private readonly activeFiltersEl: HTMLElement;
   private readonly filterPopoverEl: HTMLElement;
   private readonly filterPopoverTitleEl: HTMLElement;
@@ -181,7 +180,6 @@ export class LogView {
             <button type="button" class="btn small danger hidden" data-log-action="delete-selected" title="Supprimer les entrées sélectionnées de l’affichage">Supprimer</button>
             <button type="button" class="btn small" data-log-action="export-filtered" disabled title="Exporter uniquement les entrées affichées après filtres">Export Mesures (filtrées)</button>
             <button type="button" class="btn small" data-log-action="export-csv" title="Exporter toutes les entrées en CSV">Export Mesures</button>
-            <div class="table-count" data-count></div>
           </div>
         </div>
         <div class="active-filters hidden" data-log-active-filters></div>
@@ -266,7 +264,6 @@ export class LogView {
 
     this.statsEl = query(container, '[data-log-stats]');
     this.warningsEl = query(container, '[data-warnings]');
-    this.countEl = query(container, '[data-count]');
     this.activeFiltersEl = query(container, '[data-log-active-filters]');
     this.filterPopoverEl = query(container, '[data-log-filter-popover]');
     this.filterPopoverTitleEl = query(container, '[data-log-popover-title]');
@@ -945,7 +942,6 @@ export class LogView {
     ) {
       this.selectedIndex = null;
     }
-    this.countEl.textContent = `${this.filtered.length} / ${data.rows.length} entrée(s)`;
     const hasActiveFilters = LOG_FILTER_KEYS.some((key) => this.columnFilters[key].size > 0);
     this.exportFilteredBtn.disabled = !hasActiveFilters || this.filtered.length === 0;
     this.exportFilteredBtn.title = hasActiveFilters
