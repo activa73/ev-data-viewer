@@ -406,7 +406,7 @@ export class SeriesView {
         <div class="panel-head table-head">
           <h3>Mesures</h3>
           <div class="table-head-right">
-            <button type="button" class="btn small" data-action="export-csv" title="Exporter toutes les lignes et colonnes en CSV">Export CSV</button>
+            <button type="button" class="btn small" data-action="export-csv" title="Exporter toutes les lignes et colonnes en CSV">Export Mesures</button>
             <div class="table-count" data-table-count></div>
           </div>
         </div>
@@ -1075,13 +1075,13 @@ export class SeriesView {
       if (!result) return;
       this.callbacks.onToast(
         result.direct
-          ? `Export CSV enregistré : ${result.name} (${series.rows.length} mesure(s)).`
-          : `Export CSV : ${result.name} (${series.rows.length} mesure(s)) — fichier placé dans les téléchargements.`,
+          ? `Export Mesures enregistré : ${result.name} (${series.rows.length} mesure(s)).`
+          : `Export Mesures : ${result.name} (${series.rows.length} mesure(s)) — fichier placé dans les téléchargements.`,
         'success',
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : "Échec de l'enregistrement.";
-      this.callbacks.onToast(`Export CSV : ${message}`, 'error');
+      this.callbacks.onToast(`Export Mesures : ${message}`, 'error');
     }
   }
 
