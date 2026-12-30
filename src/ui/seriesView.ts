@@ -213,6 +213,8 @@ export class SeriesView {
   private readonly warningsEl: HTMLElement;
   private readonly chipsEl: HTMLElement;
   private readonly playBtn: HTMLButtonElement;
+  private readonly datasetRow: HTMLElement;
+  private readonly audioStatsBlock: HTMLElement;
   private readonly audioPanel: HTMLElement;
   private readonly transcribeBtn: HTMLButtonElement;
   private readonly analyseBtn: HTMLButtonElement;
@@ -268,7 +270,7 @@ export class SeriesView {
     this.player = player;
     this.callbacks = callbacks;
     container.innerHTML = `
-      <div class="dataset-row">
+      <div class="dataset-row" data-dataset-row>
         <div class="dataset-block" data-action="change-data" role="button" tabindex="0" title="Cliquer pour changer le fichier CSV">
           <div class="dataset-title">Data</div>
           <div class="dataset-grid">
@@ -280,7 +282,7 @@ export class SeriesView {
             <div class="stat-card"><span class="stat-label">Durée</span><span class="stat-value" data-stat="duration">—</span></div>
           </div>
         </div>
-        <div class="dataset-block" data-action="change-audio" role="button" tabindex="0" title="Cliquer pour changer le fichier audio">
+        <div class="dataset-block" data-audio-block data-action="change-audio" role="button" tabindex="0" title="Cliquer pour changer le fichier audio">
           <div class="dataset-title">Audio</div>
           <div class="dataset-grid dataset-grid-audio">
             <div class="stat-card"><span class="stat-label">Fichier</span><span class="stat-value stat-text" data-stat="audio-name" title="">—</span></div>
@@ -481,6 +483,8 @@ export class SeriesView {
     this.warningsEl = query(container, '[data-warnings]');
     this.chipsEl = query(container, '[data-param-chips]');
     this.playBtn = query(container, '[data-action="play"]');
+    this.datasetRow = query(container, '[data-dataset-row]');
+    this.audioStatsBlock = query(container, '[data-audio-block]');
     this.audioPanel = query(container, '.audio-panel');
     this.transcribeBtn = query(container, '[data-action="transcribe"]');
     this.analyseBtn = query(container, '[data-action="analyse"]');
@@ -1757,6 +1761,8 @@ export class SeriesView {
     this.playBtn.disabled = false;
     this.transcribeBtn.disabled = !hasAudio || this.transcribing;
     this.audioPanel.classList.toggle('hidden', !hasAudio);
+    this.audioStatsBlock.classList.toggle('hidden', !hasAudio);
+    this.datasetRow.classList.toggle('no-audio', !hasAudio);
     if (!hasAudio && !this.timelinePlaying) this.playBtn.classList.remove('playing');
   }
 

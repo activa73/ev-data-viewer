@@ -496,6 +496,10 @@ select {
   margin-bottom: 8px;
 }
 
+.dataset-row.no-audio {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .dataset-block {
   display: flex;
   flex-direction: column;
