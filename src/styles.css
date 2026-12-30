@@ -2039,9 +2039,9 @@ body.col-resizing {
   border-bottom: 1px solid var(--border);
   background: var(--bg-panel-2);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 8.5px;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
 }
 
@@ -2181,9 +2181,9 @@ body.col-resizing {
   border-bottom: 1px solid var(--border);
   background: var(--bg-panel-2);
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 8.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.01em;
   text-align: center;
   text-transform: uppercase;
   white-space: nowrap;
@@ -2193,7 +2193,7 @@ body.col-resizing {
 
 .log-table th .header-filter-btn {
   display: inline-grid;
-  margin-left: 3px;
+  margin-left: 2px;
   vertical-align: middle;
 }
 

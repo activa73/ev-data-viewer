@@ -42,8 +42,8 @@ const LOG_FILTER_TITLES: Record<LogFilterKey, string> = {
   decimal: 'Data brute (0d)',
   nrc: 'NRC',
   duration: 'Durée',
-  sentFrame: 'Trame envoyée',
-  receivedFrame: 'Trame reçue',
+  sentFrame: 'Trame envoyée (0x)',
+  receivedFrame: 'Trame reçue (0x)',
   message: 'Message',
 };
 const LOG_FILTER_KEYS = Object.keys(LOG_FILTER_TITLES) as LogFilterKey[];
@@ -189,8 +189,8 @@ export class LogView {
                 <th><span class="table-header-label">Nom DID</span><button type="button" class="header-filter-btn" data-log-filter-button="parameterName" title="Filtrer par nom DID" aria-label="Filtrer par nom DID">▾</button></th>
                 <th><span class="table-header-label">NRC</span><button type="button" class="header-filter-btn" data-log-filter-button="nrc" title="Filtrer par NRC" aria-label="Filtrer par NRC">▾</button></th>
                 <th class="right"><span class="table-header-label">Durée</span><button type="button" class="header-filter-btn" data-log-filter-button="duration" title="Filtrer par durée" aria-label="Filtrer par durée">▾</button></th>
-                <th><span class="table-header-label">Trame envoyée</span><button type="button" class="header-filter-btn" data-log-filter-button="sentFrame" title="Filtrer par trame envoyée" aria-label="Filtrer par trame envoyée">▾</button></th>
-                <th><span class="table-header-label">Trame reçue</span><button type="button" class="header-filter-btn" data-log-filter-button="receivedFrame" title="Filtrer par trame reçue" aria-label="Filtrer par trame reçue">▾</button></th>
+                <th><span class="table-header-label">Trame envoyée <span class="label-lower">(0x)</span></span><button type="button" class="header-filter-btn" data-log-filter-button="sentFrame" title="Filtrer par trame envoyée (0x)" aria-label="Filtrer par trame envoyée (0x)">▾</button></th>
+                <th><span class="table-header-label">Trame reçue <span class="label-lower">(0x)</span></span><button type="button" class="header-filter-btn" data-log-filter-button="receivedFrame" title="Filtrer par trame reçue (0x)" aria-label="Filtrer par trame reçue (0x)">▾</button></th>
                 <th><span class="table-header-label">Data brute <span class="label-lower">(0x)</span></span><button type="button" class="header-filter-btn" data-log-filter-button="hex" title="Filtrer par data brute (0x)" aria-label="Filtrer par data brute (0x)">▾</button></th>
                 <th><span class="table-header-label">Data brute <span class="label-lower">(0d)</span></span><button type="button" class="header-filter-btn" data-log-filter-button="decimal" title="Filtrer par data brute (0d)" aria-label="Filtrer par data brute (0d)">▾</button></th>
                 <th><span class="table-header-label">Message</span><button type="button" class="header-filter-btn" data-log-filter-button="message" title="Filtrer par message" aria-label="Filtrer par message">▾</button></th>
@@ -974,8 +974,8 @@ export class LogView {
       ['Nom DID', row.parameterName || '—'],
       ['NRC', row.nrc || '—'],
       ['Durée', row.durationMs != null ? `${formatNumber(row.durationMs)} ms` : '—'],
-      ['Trame envoyée', row.sentFrame || '—'],
-      ['Trame reçue', row.receivedFrame || '—'],
+      ['Trame envoyée (0x)', row.sentFrame || '—'],
+      ['Trame reçue (0x)', row.receivedFrame || '—'],
       ['Data brute (0x)', dataCell.hex || '—'],
       ['Data brute (0d)', dataCell.decimal || '—'],
       ['Message', row.message || '—'],
