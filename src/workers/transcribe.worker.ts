@@ -19,10 +19,12 @@ env.allowLocalModels = false;
 type Transcriber = any;
 
 const TECHNICAL_PROMPT =
-  'Notes vocales en français pendant un essai routier d’une Renault 5 E-Tech électrique. ' +
-  'Vocabulaire technique : OBD, ECU, DID, capture continue, télémétrie, batterie, autonomie, ' +
-  'régénération, recharge, température, tension, courant, puissance, pourcentage, kilomètres, ' +
-  'Renault 5 E-Tech, Vgate, vLinker, Kamereon.';
+  'Essai routier Renault 5 E-Tech électrique. OBD, ECU, DID, UCE, calculateur, trames CAN, Vgate vLinker. ' +
+  'Batterie traction, batterie 12 V, réseau 14 V, convertisseur DC/DC, charge, chargeur, prise, câble, wallbox, recharge, ' +
+  'autonomie, consommation, kWh, SOC, régénération, freinage régénératif, one-pedal, préconditionnement, climatisation, ' +
+  'chauffage, température batterie, tension, courant, puissance, moteur, onduleur. ' +
+  'Contact, démarrage, warnings, feux de détresse, clignotants, phares, essuie-glaces, régulateur, rapport, pédale, frein, ' +
+  'direction, ABS, ESP, pneus, pression, portes, coffre, caméra, radar, tableau de bord, voyant.';
 
 const transcribers = new Map<string, Promise<Transcriber>>();
 
