@@ -231,8 +231,8 @@ export class SeriesView {
   private audioPeaks: Float32Array | null = null;
   private transcribing = false;
   private masterSec = 0;
-  private virtualPlaying = false;
-  private virtualLastTs = 0;
+  private timelinePlaying = false;
+  private lastTickTs = 0;
   private transcriptTimeEls: HTMLElement[] = [];
   private readonly timeMasterEl: HTMLElement;
   private readonly timeAudioEl: HTMLElement;
@@ -243,7 +243,6 @@ export class SeriesView {
   private readonly syncHintEl: HTMLElement;
   private readonly syncControls: Array<HTMLButtonElement | HTMLInputElement>;
   private readonly anchorBtn: HTMLButtonElement;
-  private readonly tableCountEl: HTMLElement;
   private readonly activeFiltersEl: HTMLElement;
   private readonly tableScroll: HTMLElement;
   private readonly tableSpacer: HTMLElement;
@@ -418,7 +417,6 @@ export class SeriesView {
           <h3>Mesures</h3>
           <div class="table-head-right">
             <button type="button" class="btn small" data-action="export-csv" title="Exporter toutes les lignes et colonnes en CSV">Export Mesures</button>
-            <div class="table-count" data-table-count></div>
           </div>
         </div>
         <div class="active-filters hidden" data-active-filters></div>
@@ -509,7 +507,6 @@ export class SeriesView {
     this.offsetInput = query(container, '[data-offset-input]');
     this.syncHintEl = query(container, '[data-sync-hint]');
     this.anchorBtn = query(container, '[data-action="anchor"]');
-    this.tableCountEl = query(container, '[data-table-count]');
     this.activeFiltersEl = query(container, '[data-active-filters]');
     this.tableScroll = query(container, '[data-table-scroll]');
     this.tableSpacer = query(container, '[data-table-spacer]');
@@ -547,8 +544,7 @@ export class SeriesView {
     this.waveform = new WaveformView(query(container, '[data-waveform-wrap]'), {
       onSeek: (audioSec) => {
         if (!this.player.track) return;
-        this.player.seek(audioSec);
-        this.syncFromPlayer();
+        this.seekToMaster(audioSec - this.offsetSec);
       },
     });
 
@@ -845,17 +841,31 @@ export class SeriesView {
   }
 
   private isPlaying(): boolean {
-    return this.player.track ? !this.player.paused : this.virtualPlaying;
+    return this.timelinePlaying;
+  }
+
+  private seekToMaster(relSec: number): void {
+    const series = this.series;
+    if (!series) return;
+    const durationSec = series.durationMs / 1000;
+    this.masterSec = clamp(relSec, 0, durationSec);
+    const track = this.player.track;
+    if (track) {
+      const audioSec = clamp(
+        this.masterSec + this.offsetSec,
+        0,
+        this.player.duration || track.duration,
+      );
+      this.player.seek(audioSec);
+    }
+    this.syncFromPlayer();
   }
 
   private togglePlayback(): void {
-    if (this.player.track) {
-      this.player.toggle();
-      return;
-    }
     const durationSec = (this.series?.durationMs ?? 0) / 1000;
-    if (this.virtualPlaying) {
-      this.virtualPlaying = false;
+    if (this.timelinePlaying) {
+      this.timelinePlaying = false;
+      this.player.pause();
       if (this.rafId != null) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
@@ -865,8 +875,18 @@ export class SeriesView {
     }
     if (durationSec <= 0) return;
     if (this.masterSec >= durationSec - 0.001) this.masterSec = 0;
-    this.virtualPlaying = true;
-    this.virtualLastTs = performance.now();
+    const track = this.player.track;
+    if (track) {
+      const audioSec = clamp(
+        this.masterSec + this.offsetSec,
+        0,
+        this.player.duration || track.duration,
+      );
+      this.player.seek(audioSec);
+      void this.player.play().catch(() => undefined);
+    }
+    this.timelinePlaying = true;
+    this.lastTickTs = performance.now();
     this.syncFromPlayer();
     this.ensureLoop();
   }
@@ -921,14 +941,7 @@ export class SeriesView {
       event.preventDefault();
       const direction = event.key === 'ArrowLeft' ? -1 : 1;
       const step = event.shiftKey ? 5 : event.altKey ? 0.05 : 1;
-      if (this.player.track) {
-        this.player.seekBy(direction * step);
-        this.syncFromPlayer();
-      } else {
-        const durationSec = (this.series?.durationMs ?? 0) / 1000;
-        this.masterSec = clamp(this.masterSec + direction * step, 0, durationSec);
-        this.syncFromPlayer();
-      }
+      this.seekToMaster(this.masterSec + direction * step);
     } else if (event.key === ',' || event.key === '.') {
       if (!this.player.track) return;
       event.preventDefault();
@@ -943,7 +956,7 @@ export class SeriesView {
   setData(series: SeriesData): void {
     this.series = series;
     this.masterSec = 0;
-    this.virtualPlaying = false;
+    this.timelinePlaying = false;
     this.analyseBtn.disabled = false;
     this.interpretBtn.disabled = false;
     this.exportPdfBtn.disabled = false;
@@ -1027,7 +1040,7 @@ export class SeriesView {
     if (this.destroyed) return;
     const token = ++this.audioToken;
     this.audioPeaks = null;
-    this.virtualPlaying = false;
+    this.timelinePlaying = false;
     this.resetTranscript();
     this.player.pause();
     this.waveform.setTrack(null);
@@ -1039,6 +1052,9 @@ export class SeriesView {
       this.waveform.setStatus("Calcul de l'onde sonore…");
       this.restoreOffsetForPair();
       this.waveform.setOffset(this.offsetSec);
+      this.player.seek(
+        clamp(this.masterSec + this.offsetSec, 0, this.player.duration || track.duration),
+      );
       this.updateAudioHeader();
       this.updateSyncUi();
       this.updateStats();
@@ -1251,9 +1267,16 @@ export class SeriesView {
   }
 
   private setOffset(valueSec: number, options: { save?: boolean; notify?: boolean } = {}): void {
-    if (!this.player.track) return;
+    const track = this.player.track;
+    if (!track) return;
     const next = roundOffsetSec(valueSec);
     this.offsetSec = next;
+    const audioSec = clamp(
+      this.masterSec + next,
+      0,
+      this.player.duration || track.duration,
+    );
+    this.player.seek(audioSec);
     this.waveform.setOffset(next);
     this.updateTranscriptTimes();
     this.updateSyncUi();
@@ -1283,7 +1306,9 @@ export class SeriesView {
     const row = series.rows[this.selectedRowIndex];
     if (!row) return;
     const rowRel = (row.timestampMs - series.startMs) / 1000;
-    const next = offsetForAnchor(this.player.currentTime, rowRel);
+    const audioTime = this.player.currentTime;
+    const next = offsetForAnchor(audioTime, rowRel);
+    this.masterSec = rowRel;
     this.setOffset(next);
     this.callbacks.onToast(
       `Ligne #${row.index + 1} calée sur ${formatClock(this.player.currentTime)} · offset ${formatOffsetMs(next)}`,
@@ -1732,6 +1757,7 @@ export class SeriesView {
     this.playBtn.disabled = false;
     this.transcribeBtn.disabled = !hasAudio || this.transcribing;
     this.audioPanel.classList.toggle('hidden', !hasAudio);
+    if (!hasAudio && !this.timelinePlaying) this.playBtn.classList.remove('playing');
   }
 
   private resizeInterpretation(): void {
@@ -2125,14 +2151,17 @@ export class SeriesView {
     if (this.destroyed) return;
     const series = this.series;
     if (!series) return;
+    const durationSec = series.durationMs / 1000;
+    this.masterSec = clamp(this.masterSec, 0, durationSec);
     const track = this.player.track;
     if (track) {
-      const audioSec = this.player.currentTime;
-      this.masterSec = audioSec - this.offsetSec;
+      const audioSec = clamp(
+        this.masterSec + this.offsetSec,
+        0,
+        this.player.duration || track.duration,
+      );
       this.waveform.setPlayhead(audioSec);
     } else {
-      const durationSec = series.durationMs / 1000;
-      this.masterSec = clamp(this.masterSec, 0, durationSec);
       this.waveform.setPlayhead(null);
     }
     this.chart.setPlayhead(this.masterSec);
@@ -2161,60 +2190,47 @@ export class SeriesView {
 
   private handlePlayerEvent(): void {
     if (this.destroyed) return;
-    const track = this.player.track;
-    if (!track) {
-      if (this.virtualPlaying && this.active) {
-        this.ensureLoop();
-      } else {
-        this.syncFromPlayer();
-      }
-      return;
-    }
-    if (!this.player.paused && this.active) {
+    if (this.timelinePlaying && this.active) {
       this.ensureLoop();
     } else {
-      if (this.rafId != null) {
-        cancelAnimationFrame(this.rafId);
-        this.rafId = null;
-      }
       this.syncFromPlayer();
     }
   }
 
   private ensureLoop(): void {
     if (this.rafId != null) return;
-    this.virtualLastTs = performance.now();
+    this.lastTickTs = performance.now();
     const tick = () => {
       this.rafId = null;
       if (this.destroyed) return;
-      if (this.player.track) {
-        if (!this.player.paused && this.active) {
-          this.syncFromPlayer();
-          this.rafId = requestAnimationFrame(tick);
-        } else {
-          this.syncFromPlayer();
-        }
-        return;
-      }
-      if (!this.virtualPlaying || !this.active) {
+      if (!this.timelinePlaying || !this.active) {
         this.syncFromPlayer();
         return;
       }
       const now = performance.now();
-      const deltaSec = Math.max(0, (now - this.virtualLastTs) / 1000);
-      this.virtualLastTs = now;
+      const deltaSec = Math.max(0, (now - this.lastTickTs) / 1000);
+      this.lastTickTs = now;
       const durationSec = (this.series?.durationMs ?? 0) / 1000;
       this.masterSec = Math.min(
         durationSec,
         this.masterSec + deltaSec * (Number(this.rateSelect.value) || 1),
       );
+      const track = this.player.track;
+      if (track) {
+        const audioDuration = this.player.duration || track.duration;
+        const target = clamp(this.masterSec + this.offsetSec, 0, audioDuration);
+        if (!this.player.paused && Math.abs(this.player.currentTime - target) > 0.35) {
+          this.player.seek(target);
+        }
+      }
       if (this.masterSec >= durationSec) {
-        this.virtualPlaying = false;
+        this.timelinePlaying = false;
+        this.player.pause();
         this.syncFromPlayer();
         return;
       }
       this.syncFromPlayer();
-      if (this.virtualPlaying && this.active) {
+      if (this.timelinePlaying && this.active) {
         this.rafId = requestAnimationFrame(tick);
       }
     };
@@ -2222,17 +2238,7 @@ export class SeriesView {
   }
 
   private handleChartSeek(relSec: number): void {
-    const series = this.series;
-    if (!series) return;
-    const track = this.player.track;
-    if (track) {
-      const audioSec = clamp(relSec + this.offsetSec, 0, this.player.duration || track.duration);
-      this.player.seek(audioSec);
-      this.syncFromPlayer();
-    } else {
-      this.masterSec = clamp(relSec, 0, series.durationMs / 1000);
-      this.syncFromPlayer();
-    }
+    this.seekToMaster(relSec);
   }
 
   private selectRow(index: number, seek = true): void {
@@ -2242,16 +2248,7 @@ export class SeriesView {
     if (!row) return;
     this.selectedRowIndex = index;
     const rel = (row.timestampMs - series.startMs) / 1000;
-    const track = this.player.track;
-    if (seek) {
-      if (track) {
-        const audioSec = clamp(rel + this.offsetSec, 0, this.player.duration || track.duration);
-        this.player.seek(audioSec);
-      } else {
-        this.masterSec = rel;
-      }
-      this.syncFromPlayer();
-    }
+    if (seek) this.seekToMaster(rel);
     this.renderVirtualRows();
     this.updateSyncUi();
   }
@@ -2284,7 +2281,6 @@ export class SeriesView {
     const height = `${this.filteredRows.length * ROW_HEIGHT}px`;
     this.tableSpacer.style.height = height;
     this.tableRows.style.height = height;
-    this.tableCountEl.textContent = `${this.filteredRows.length} / ${series.rows.length} mesure(s)`;
     this.renderActiveFilters();
     this.tableScroll.scrollTop = 0;
     this.renderVirtualRows();
@@ -2661,7 +2657,7 @@ export class SeriesView {
 
   onDeactivate(): void {
     this.active = false;
-    this.virtualPlaying = false;
+    this.timelinePlaying = false;
     if (!this.player.paused) this.player.pause();
     if (this.rafId != null) {
       cancelAnimationFrame(this.rafId);
@@ -2676,6 +2672,7 @@ export class SeriesView {
 
   destroy(): void {
     this.destroyed = true;
+    this.timelinePlaying = false;
     this.audioToken++;
     if (this.rafId != null) cancelAnimationFrame(this.rafId);
     if (this.scrollRaf != null) cancelAnimationFrame(this.scrollRaf);
