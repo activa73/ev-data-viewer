@@ -268,6 +268,8 @@ export class SeriesView {
   private pendingDeleteIndexes: number[] | null = null;
   private selectionMode = false;
   private selectedForDelete = new Set<number>();
+  private lastRowClickIndex: number | null = null;
+  private lastRowClickTime = 0;
 
   constructor(container: HTMLElement, player: AudioPlayer, callbacks: SeriesViewCallbacks) {
     this.container = container;
@@ -826,20 +828,18 @@ export class SeriesView {
       const rowEl = (event.target as HTMLElement).closest<HTMLElement>('.table-row.virtual');
       if (!rowEl) return;
       const index = Number(rowEl.dataset.rowIndex);
-      if (Number.isFinite(index)) this.selectRow(index);
-    });
-    this.tableRows.addEventListener('dblclick', (event) => {
-      const target = event.target as HTMLElement;
-      if (target.closest('.formula-input, .unit-input, input')) return;
-      const rowEl = target.closest<HTMLElement>('.table-row.virtual');
-      if (!rowEl) return;
-      const index = Number(rowEl.dataset.rowIndex);
       if (!Number.isFinite(index)) return;
-      this.selectionMode = true;
-      this.selectedForDelete.add(index);
-      this.applySeriesColumnWidths();
-      this.renderVirtualRows();
-      this.updateSelectionUi();
+      const now = performance.now();
+      const isDoubleClick =
+        this.lastRowClickIndex === index && now - this.lastRowClickTime <= 450;
+      if (isDoubleClick) {
+        this.lastRowClickIndex = null;
+        this.enterSelectionForRow(index);
+        return;
+      }
+      this.lastRowClickIndex = index;
+      this.lastRowClickTime = now;
+      this.selectRow(index);
     });
     this.tableRows.addEventListener('change', (event) => {
       const target = event.target as HTMLInputElement;
@@ -2600,6 +2600,14 @@ export class SeriesView {
         }
       }
     }
+  }
+
+  private enterSelectionForRow(index: number): void {
+    this.selectionMode = true;
+    this.selectedForDelete.add(index);
+    this.applySeriesColumnWidths();
+    this.renderVirtualRows();
+    this.updateSelectionUi();
   }
 
   private updateSelectionUi(): void {
