@@ -424,6 +424,7 @@ export class SeriesView {
         <div class="panel-head table-head">
           <h3>Mesures</h3>
           <div class="table-head-right">
+            <button type="button" class="btn small hidden" data-action="cancel-selection" title="Quitter le mode sélection">Annuler</button>
             <button type="button" class="btn small danger hidden" data-action="delete-selected" title="Supprimer les mesures sélectionnées de l’affichage">Supprimer</button>
             <button type="button" class="btn small" data-action="export-csv" title="Exporter toutes les lignes et colonnes en CSV">Export Mesures</button>
           </div>
@@ -686,6 +687,9 @@ export class SeriesView {
         case 'delete-selected':
           this.openDeleteSelectionDialog();
           break;
+        case 'cancel-selection':
+          this.exitSelectionMode();
+          break;
         case 'analyse':
           void this.runAnalysis();
           break;
@@ -858,6 +862,7 @@ export class SeriesView {
         target.closest('[data-dialog-cancel], [data-dialog-close]')
       ) {
         this.closeDeleteDialog();
+        this.exitSelectionMode();
         return;
       }
       if (target.closest('[data-dialog-confirm]')) this.confirmDeleteRows();
@@ -961,6 +966,7 @@ export class SeriesView {
       if (event.key === 'Escape') {
         event.preventDefault();
         this.closeDeleteDialog();
+        this.exitSelectionMode();
       }
       return;
     }
@@ -2614,6 +2620,10 @@ export class SeriesView {
     const count = this.selectedForDelete.size;
     this.deleteSelectedBtn.classList.toggle('hidden', count === 0);
     this.deleteSelectedBtn.textContent = count > 0 ? `Supprimer (${count})` : 'Supprimer';
+    const cancelSelectionBtn = this.container.querySelector<HTMLButtonElement>(
+      '[data-action="cancel-selection"]',
+    );
+    cancelSelectionBtn?.classList.toggle('hidden', !this.selectionMode);
     const selectAll = this.tableHeader.querySelector<HTMLInputElement>('.select-all-input');
     if (selectAll) {
       const visible = this.filteredRows;
