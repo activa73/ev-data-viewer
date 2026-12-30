@@ -19,7 +19,12 @@ import {
   formatOffsetMs,
   parseOffsetMsInput,
 } from '../lib/format';
-import { saveBytesWithPicker, saveTextWithPicker } from '../lib/fileSave';
+import {
+  requestSaveDestination,
+  saveBytesWithPicker,
+  saveTextWithPicker,
+  type SaveDestination,
+} from '../lib/fileSave';
 import { evaluateFormula, formatComputedValue } from '../lib/formula';
 import { buildInterpretation } from '../lib/interpretation';
 import { buildPdfReport } from '../lib/pdfReport';
@@ -2138,11 +2143,24 @@ export class SeriesView {
     const series = this.series;
     if (!series) return;
     const fileName = `${series.fileName.replace(/\.csv$/i, '')}_Rapport.pdf`;
+    // Ouvre le sélecteur natif avant les étapes asynchrones pour conserver le geste utilisateur.
+    const destinationPromise = requestSaveDestination(fileName);
     const button = this.exportPdfBtn;
     const previousLabel = button.textContent ?? 'PDF';
     button.disabled = true;
     button.textContent = 'PDF…';
     try {
+      let destination: SaveDestination | null = null;
+      if (destinationPromise) {
+        try {
+          destination = await destinationPromise;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'Sélecteur indisponible.';
+          this.callbacks.onToast(`Rapport PDF : ${message}`, 'error');
+          return;
+        }
+        if (!destination) return;
+      }
       const vehicle = loadVehicleSettings();
       const ecus = vehicle.ecuFileContent ? parseEcus(vehicle.ecuFileContent) : [];
       const formulas = Object.fromEntries(this.formulas);
@@ -2191,13 +2209,15 @@ export class SeriesView {
         calcKeys: new Set(this.calcKeys),
         audio,
       });
-      const result = await saveBytesWithPicker({
-        fileName,
-        bytes,
-        description: 'Rapport PDF',
-        accept: { 'application/pdf': ['.pdf'] },
-        mimeType: 'application/pdf',
-      });
+      const result = destination
+        ? await destination.write(bytes)
+        : await saveBytesWithPicker({
+            fileName,
+            bytes,
+            description: 'Rapport PDF',
+            accept: { 'application/pdf': ['.pdf'] },
+            mimeType: 'application/pdf',
+          });
       if (!result) return;
       this.callbacks.onToast(
         result.direct
