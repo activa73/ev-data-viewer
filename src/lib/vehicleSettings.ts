@@ -1,3 +1,12 @@
+export interface EcuEntry {
+  name: string;
+  address: string;
+  bus: string;
+  supplier: string;
+  softwareVersion: string;
+  partNumber: string;
+}
+
 export interface VehicleSettings {
   year: string;
   model: string;
@@ -85,6 +94,7 @@ export function sanitizeEcuContent(content: string): string {
     for (const vin of vins) {
       cleaned = cleaned.replace(new RegExp(vin, 'gi'), '');
     }
+    cleaned = cleaned.replace(/\u0000/g, ' ');
     if (trimmed && !cleaned.trim()) continue;
     out.push(cleaned.replace(/[ \t]+$/g, ''));
   }
@@ -92,6 +102,125 @@ export function sanitizeEcuContent(content: string): string {
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+function cleanEcuValue(value: string): string {
+  return value.replace(/\u0000/g, '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Extrait une ligne par calculateur de l'extrait OBD Scanner :
+ * - blocs `ECU address/CAN Id:` avec libellés `== ... ==` ;
+ * - blocs séparés par `--------------------` titrés `Nom (29 bit)` / `Nom (11 bit)`.
+ */
+export function parseEcus(content: string): EcuEntry[] {
+  const sanitized = sanitizeEcuContent(content).replace(/\u0000/g, '');
+  const lines = sanitized.split(/\r?\n|\r/);
+  const blocks: string[][] = [];
+  let current: string[] = [];
+  for (const line of lines) {
+    if (line.trim() === '--------------------') {
+      if (current.some((entry) => entry.trim())) blocks.push(current);
+      current = [];
+    } else {
+      current.push(line);
+    }
+  }
+  if (current.some((entry) => entry.trim())) blocks.push(current);
+
+  const ecus: EcuEntry[] = [];
+  for (const block of blocks) {
+    if (block.some((line) => /^ECU address\/CAN Id:/i.test(line.trim()))) {
+      const protocol = block.map((line) => line.trim()).find((line) => /bit/i.test(line) && /CAN|ISO/i.test(line));
+      const busMatch = protocol ? /\((29|11)\s*bit/i.exec(protocol) : null;
+      const bus = busMatch ? `${busMatch[1]} bit` : '';
+      const subBlocks: string[][] = [];
+      let sub: string[] | null = null;
+      for (const line of block) {
+        if (/^ECU address\/CAN Id:/i.test(line.trim())) {
+          if (sub && sub.length > 0) subBlocks.push(sub);
+          sub = [line];
+        } else if (sub) {
+          sub.push(line);
+        }
+      }
+      if (sub && sub.length > 0) subBlocks.push(sub);
+      for (const subBlock of subBlocks) {
+        const address = cleanEcuValue(
+          subBlock[0].replace(/^ECU address\/CAN Id:\s*/i, ''),
+        );
+        let name = '';
+        let softwareVersion = '';
+        let partNumber = '';
+        for (let index = 0; index < subBlock.length; index++) {
+          const match = /^==\s*(.*?)\s*==\s*:\s*(.*)$/.exec(subBlock[index].trim());
+          if (!match) continue;
+          const label = match[1].toLowerCase();
+          let value = match[2].trim();
+          if (!value) {
+            for (let next = index + 1; next < subBlock.length; next++) {
+              const candidate = subBlock[next].trim();
+              if (!candidate) continue;
+              if (/^==.*==/.test(candidate) || /^ECU address\/CAN Id:/i.test(candidate)) break;
+              value = candidate;
+              break;
+            }
+          }
+          const cleaned = cleanEcuValue(value);
+          if (label.includes("nom de l'uce")) name = cleaned;
+          else if (label.includes('identifiant') && label.includes('étalonnage')) softwareVersion = cleaned;
+          else if (label.includes('vérification') && label.includes('étalonnage')) partNumber = cleaned;
+        }
+        ecus.push({
+          name: name || `ECU ${address}`,
+          address,
+          bus,
+          supplier: '',
+          softwareVersion,
+          partNumber,
+        });
+      }
+      continue;
+    }
+
+    const firstIndex = block.findIndex((line) => line.trim() !== '');
+    if (firstIndex < 0) continue;
+    const title = cleanEcuValue(block[firstIndex]);
+    const titleMatch = /^(.*?)\s*\((29|11)\s*bit\)\s*$/i.exec(title);
+    if (!titleMatch) continue;
+    const fields = new Map<string, string>();
+    for (let index = firstIndex + 1; index < block.length; index++) {
+      const trimmed = block[index].trim();
+      const colon = trimmed.indexOf(':');
+      if (colon <= 0) continue;
+      const key = trimmed.slice(0, colon).trim().toLowerCase();
+      const value = cleanEcuValue(trimmed.slice(colon + 1));
+      if (key === 'ecu idents') {
+        if (!fields.has('ecu idents') && /^[0-9a-f]{2}$/i.test(value)) fields.set('ecu idents', value);
+      } else if (!fields.has(key)) {
+        fields.set(key, value);
+      }
+    }
+    const address = fields.get('ecu address/can id') ?? fields.get('ecu idents') ?? '';
+    const supplier =
+      fields.get('supplier code') ??
+      fields.get('system supplier identifier') ??
+      '';
+    const softwareVersion =
+      fields.get('soft version') ??
+      fields.get('system supplier ecu software version') ??
+      '';
+    const partNumber = fields.get('manufacturer spare part number') ?? '';
+    ecus.push({
+      name: cleanEcuValue(titleMatch[1]),
+      address,
+      bus: `${titleMatch[2]} bit`,
+      supplier,
+      softwareVersion,
+      partNumber,
+    });
+  }
+  return ecus;
 }
 
 export function loadVehicleSettings(): VehicleSettings {

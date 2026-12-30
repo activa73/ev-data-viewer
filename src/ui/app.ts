@@ -7,6 +7,7 @@ import type { LogData, SeriesData } from '../lib/types';
 import {
   ECUS_FILE_ACCEPT,
   loadVehicleSettings,
+  parseEcus,
   sanitizeEcuContent,
   saveVehicleSettings,
   type VehicleSettings,
@@ -73,7 +74,8 @@ export class App {
   private readonly ecuFileLink: HTMLButtonElement;
   private readonly ecuFileViewerSection: HTMLElement;
   private readonly ecuFileViewerTitle: HTMLElement;
-  private readonly ecuFileViewer: HTMLElement;
+  private readonly ecuTableBody: HTMLElement;
+  private readonly ecuCountEl: HTMLElement;
   private readonly changeEcuFileBtn: HTMLButtonElement;
   private settings: VehicleSettings = loadVehicleSettings();
 
@@ -204,7 +206,22 @@ export class App {
                 <h4 data-ecu-viewer-title>Calculateurs</h4>
                 <button type="button" class="btn small" data-action="close-ecu-viewer">Retour</button>
               </div>
-              <pre class="ecu-viewer" data-ecu-viewer></pre>
+              <div class="ecu-table-wrap">
+                <table class="ecu-table">
+                  <thead>
+                    <tr>
+                      <th>Calculateur</th>
+                      <th>Adresse / CAN</th>
+                      <th>Bus</th>
+                      <th>Fournisseur</th>
+                      <th>Version logicielle</th>
+                      <th>Réf. pièce / étalonnage</th>
+                    </tr>
+                  </thead>
+                  <tbody data-ecu-table-body></tbody>
+                </table>
+              </div>
+              <div class="settings-hint" data-ecu-count></div>
             </section>
           </div>
         </div>
@@ -235,7 +252,8 @@ export class App {
     this.ecuFileLink = query(root, '[data-action="view-ecu-file"]');
     this.ecuFileViewerSection = query(root, '[data-ecu-viewer-section]');
     this.ecuFileViewerTitle = query(root, '[data-ecu-viewer-title]');
-    this.ecuFileViewer = query(root, '[data-ecu-viewer]');
+    this.ecuTableBody = query(root, '[data-ecu-table-body]');
+    this.ecuCountEl = query(root, '[data-ecu-count]');
     this.changeEcuFileBtn = query(root, '[data-action="change-ecu-file"]');
     this.populateSettingsForm();
 
@@ -398,6 +416,7 @@ export class App {
       this.settings = { ...this.settings, ecuFileName: file.name, ecuFileContent: content };
       saveVehicleSettings(this.settings);
       this.updateEcuFileUi();
+      this.openEcuViewer();
       this.toast(`Calculateurs chargés : ${file.name}`, 'success');
     } catch (error) {
       this.toast(
@@ -413,8 +432,30 @@ export class App {
       this.toast('Aucun fichier de calculateurs chargé.', 'info');
       return;
     }
+    const ecus = parseEcus(this.settings.ecuFileContent);
     this.ecuFileViewerTitle.textContent = this.settings.ecuFileName || 'Calculateurs';
-    this.ecuFileViewer.textContent = this.settings.ecuFileContent;
+    this.ecuTableBody.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (const ecu of ecus) {
+      const tr = document.createElement('tr');
+      const cells = [
+        ecu.name,
+        ecu.address || '—',
+        ecu.bus || '—',
+        ecu.supplier || '—',
+        ecu.softwareVersion || '—',
+        ecu.partNumber || '—',
+      ];
+      for (const value of cells) {
+        const td = document.createElement('td');
+        td.textContent = value;
+        td.title = value;
+        tr.appendChild(td);
+      }
+      fragment.appendChild(tr);
+    }
+    this.ecuTableBody.appendChild(fragment);
+    this.ecuCountEl.textContent = `${ecus.length} calculateur(s) détecté(s).`;
     const main = this.root.querySelector<HTMLElement>('[data-settings-main]');
     main?.classList.add('hidden');
     this.ecuFileViewerSection.classList.remove('hidden');

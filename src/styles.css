@@ -1660,18 +1660,60 @@ select {
   font-size: 13.5px;
 }
 
-.ecu-viewer {
-  margin: 0;
+.ecu-table-wrap {
   max-height: 60vh;
-  padding: 10px;
   overflow: auto;
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: var(--bg-panel-2);
+}
+
+.ecu-table {
+  width: 100%;
+  border-collapse: collapse;
   font-size: 11.5px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+}
+
+.ecu-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel-2);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ecu-table td {
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--border-soft);
+  white-space: nowrap;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ecu-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ecu-table tbody tr:hover {
+  background: var(--bg-panel);
+}
+
+.ecu-table td:first-child {
+  font-weight: 600;
+}
+
+.ecu-viewer-wrap + .settings-hint,
+[data-ecu-count] {
+  margin-top: 8px;
 }
 
 .table-scroll {
