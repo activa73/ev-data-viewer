@@ -18,6 +18,35 @@ const LOG_COLUMN_DEFAULTS = [
   78, 162, 120, 48, 96, 56, 140, 110, 96, 52, 64, 140, 140, 220,
 ];
 const LOG_SELECT_COLUMN_WIDTH = 34;
+const EMPTY_FILTER = '__empty__';
+type LogFilterKey =
+  | 'event'
+  | 'ecuAddress'
+  | 'ecuName'
+  | 'did'
+  | 'parameterName'
+  | 'hex'
+  | 'decimal'
+  | 'nrc'
+  | 'duration'
+  | 'sentFrame'
+  | 'receivedFrame'
+  | 'message';
+const LOG_FILTER_TITLES: Record<LogFilterKey, string> = {
+  event: 'Événement',
+  ecuAddress: 'ECU',
+  ecuName: 'Nom ECU',
+  did: 'DID',
+  parameterName: 'Nom DID',
+  hex: 'Data brute (hex)',
+  decimal: 'Data brute (d)',
+  nrc: 'NRC',
+  duration: 'Durée',
+  sentFrame: 'Trame envoyée',
+  receivedFrame: 'Trame reçue',
+  message: 'Message',
+};
+const LOG_FILTER_KEYS = Object.keys(LOG_FILTER_TITLES) as LogFilterKey[];
 
 export interface LogViewCallbacks {
   onToast?: (message: string, kind?: 'info' | 'success' | 'error') => void;
@@ -69,13 +98,47 @@ export class LogView {
   private lastRowClickIndex: number | null = null;
   private lastRowClickTime = 0;
   private pendingDeleteIndexes: number[] | null = null;
+  private readonly columnFilters: Record<LogFilterKey, Set<string>> = {
+    event: new Set(),
+    ecuAddress: new Set(),
+    ecuName: new Set(),
+    did: new Set(),
+    parameterName: new Set(),
+    hex: new Set(),
+    decimal: new Set(),
+    nrc: new Set(),
+    duration: new Set(),
+    sentFrame: new Set(),
+    receivedFrame: new Set(),
+    message: new Set(),
+  };
+  private readonly filterOptions: Record<LogFilterKey, Array<[string, string]>> = {
+    event: [],
+    ecuAddress: [],
+    ecuName: [],
+    did: [],
+    parameterName: [],
+    hex: [],
+    decimal: [],
+    nrc: [],
+    duration: [],
+    sentFrame: [],
+    receivedFrame: [],
+    message: [],
+  };
+  private readonly filterButtons = new Map<LogFilterKey, HTMLButtonElement>();
+  private filterPopoverKey: LogFilterKey | null = null;
 
   private readonly statsEl: HTMLElement;
   private readonly warningsEl: HTMLElement;
-  private readonly eventFilter: HTMLSelectElement;
-  private readonly ecuFilter: HTMLSelectElement;
-  private readonly searchInput: HTMLInputElement;
   private readonly countEl: HTMLElement;
+  private readonly activeFiltersEl: HTMLElement;
+  private readonly filterPopoverEl: HTMLElement;
+  private readonly filterPopoverTitleEl: HTMLElement;
+  private readonly filterPopoverSearchWrap: HTMLElement;
+  private readonly filterPopoverSearchInput: HTMLInputElement;
+  private readonly filterSelectAllInput: HTMLInputElement;
+  private readonly filterPopoverListEl: HTMLElement;
   private readonly tbody: HTMLElement;
   private readonly detailEl: HTMLElement;
   private readonly tableEl: HTMLTableElement;
@@ -100,23 +163,14 @@ export class LogView {
       <div class="warnings hidden" data-warnings></div>
       <section class="panel">
         <div class="panel-head table-head">
-          <div class="filters">
-            <label class="filter-field">Événement
-              <select data-filter-event><option value="">Tous</option></select>
-            </label>
-            <label class="filter-field">ECU
-              <select data-filter-ecu><option value="">Tous</option></select>
-            </label>
-            <label class="filter-field">Recherche
-              <input type="search" data-filter-search placeholder="DID, trame, message, NRC…" />
-            </label>
-          </div>
+          <h3>Capture simple</h3>
           <div class="table-head-right">
             <button type="button" class="btn small hidden" data-log-action="cancel-selection" title="Quitter le mode sélection">Annuler</button>
             <button type="button" class="btn small danger hidden" data-log-action="delete-selected" title="Supprimer les entrées sélectionnées de l’affichage">Supprimer</button>
             <div class="table-count" data-count></div>
           </div>
         </div>
+        <div class="active-filters hidden" data-log-active-filters></div>
         <div class="log-table-wrap">
           <table class="log-table">
             <colgroup>
@@ -128,24 +182,41 @@ export class LogView {
                 <th class="select-cell"><input type="checkbox" class="select-all-input" title="Tout sélectionner" aria-label="Tout sélectionner les entrées affichées" /></th>
                 <th>Temps relatif</th>
                 <th>Horodatage</th>
-                <th>Événement</th>
-                <th>ECU</th>
-                <th>Nom ECU</th>
-                <th>DID</th>
-                <th>Nom DID</th>
-                <th>Data brute (hex)</th>
-                <th>Data brute (d)</th>
-                <th>NRC</th>
-                <th class="right">Durée</th>
-                <th>Trame envoyée</th>
-                <th>Trame reçue</th>
-                <th>Message</th>
+                <th><span class="table-header-label">Événement</span><button type="button" class="header-filter-btn" data-log-filter-button="event" title="Filtrer par événement" aria-label="Filtrer par événement">▾</button></th>
+                <th><span class="table-header-label">ECU</span><button type="button" class="header-filter-btn" data-log-filter-button="ecuAddress" title="Filtrer par ECU" aria-label="Filtrer par ECU">▾</button></th>
+                <th><span class="table-header-label">Nom ECU</span><button type="button" class="header-filter-btn" data-log-filter-button="ecuName" title="Filtrer par nom ECU" aria-label="Filtrer par nom ECU">▾</button></th>
+                <th><span class="table-header-label">DID</span><button type="button" class="header-filter-btn" data-log-filter-button="did" title="Filtrer par DID" aria-label="Filtrer par DID">▾</button></th>
+                <th><span class="table-header-label">Nom DID</span><button type="button" class="header-filter-btn" data-log-filter-button="parameterName" title="Filtrer par nom DID" aria-label="Filtrer par nom DID">▾</button></th>
+                <th><span class="table-header-label">Data brute (hex)</span><button type="button" class="header-filter-btn" data-log-filter-button="hex" title="Filtrer par data brute (hex)" aria-label="Filtrer par data brute (hex)">▾</button></th>
+                <th><span class="table-header-label">Data brute (d)</span><button type="button" class="header-filter-btn" data-log-filter-button="decimal" title="Filtrer par data brute (d)" aria-label="Filtrer par data brute (d)">▾</button></th>
+                <th><span class="table-header-label">NRC</span><button type="button" class="header-filter-btn" data-log-filter-button="nrc" title="Filtrer par NRC" aria-label="Filtrer par NRC">▾</button></th>
+                <th class="right"><span class="table-header-label">Durée</span><button type="button" class="header-filter-btn" data-log-filter-button="duration" title="Filtrer par durée" aria-label="Filtrer par durée">▾</button></th>
+                <th><span class="table-header-label">Trame envoyée</span><button type="button" class="header-filter-btn" data-log-filter-button="sentFrame" title="Filtrer par trame envoyée" aria-label="Filtrer par trame envoyée">▾</button></th>
+                <th><span class="table-header-label">Trame reçue</span><button type="button" class="header-filter-btn" data-log-filter-button="receivedFrame" title="Filtrer par trame reçue" aria-label="Filtrer par trame reçue">▾</button></th>
+                <th><span class="table-header-label">Message</span><button type="button" class="header-filter-btn" data-log-filter-button="message" title="Filtrer par message" aria-label="Filtrer par message">▾</button></th>
               </tr>
             </thead>
             <tbody data-log-body></tbody>
           </table>
         </div>
       </section>
+      <div class="filter-popover hidden" data-log-filter-popover>
+        <div class="filter-popover-head">
+          <span class="filter-popover-title" data-log-popover-title></span>
+          <button type="button" class="btn small icon-btn" data-log-popover-close title="Fermer" aria-label="Fermer">${ICONS.close}</button>
+        </div>
+        <div class="filter-popover-search" data-log-popover-search-wrap>
+          <input type="search" data-log-popover-search placeholder="Rechercher une valeur…" />
+        </div>
+        <label class="filter-option filter-select-all"><input type="checkbox" data-log-filter-select-all /><span>Tout sélectionner</span></label>
+        <div class="filter-popover-list" data-log-popover-list></div>
+        <div class="filter-popover-foot">
+          <button type="button" class="btn small" data-log-popover-clear>Effacer</button>
+          <span class="filter-popover-spacer"></span>
+          <button type="button" class="btn small" data-log-popover-cancel>Annuler</button>
+          <button type="button" class="btn small primary" data-log-popover-ok>OK</button>
+        </div>
+      </div>
       <section class="panel log-detail hidden" data-detail></section>
       <div class="modal-overlay hidden" data-log-delete-dialog>
         <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="log-delete-dialog-title">
@@ -164,10 +235,14 @@ export class LogView {
 
     this.statsEl = query(container, '[data-log-stats]');
     this.warningsEl = query(container, '[data-warnings]');
-    this.eventFilter = query(container, '[data-filter-event]');
-    this.ecuFilter = query(container, '[data-filter-ecu]');
-    this.searchInput = query(container, '[data-filter-search]');
     this.countEl = query(container, '[data-count]');
+    this.activeFiltersEl = query(container, '[data-log-active-filters]');
+    this.filterPopoverEl = query(container, '[data-log-filter-popover]');
+    this.filterPopoverTitleEl = query(container, '[data-log-popover-title]');
+    this.filterPopoverSearchWrap = query(container, '[data-log-popover-search-wrap]');
+    this.filterPopoverSearchInput = query<HTMLInputElement>(container, '[data-log-popover-search]');
+    this.filterSelectAllInput = query<HTMLInputElement>(container, '[data-log-filter-select-all]');
+    this.filterPopoverListEl = query(container, '[data-log-popover-list]');
     this.tbody = query(container, '[data-log-body]');
     this.detailEl = query(container, '[data-detail]');
     this.tableEl = query(container, '.log-table');
@@ -186,12 +261,66 @@ export class LogView {
     this.dialogBodyEl = query(container, '[data-log-dialog-body]');
     this.dialogConfirmBtn = query(container, '[data-log-dialog-confirm]');
     this.dialogCancelBtn = query(container, '[data-log-dialog-cancel]');
+    for (const button of container.querySelectorAll<HTMLButtonElement>('[data-log-filter-button]')) {
+      const key = button.dataset.logFilterButton as LogFilterKey | undefined;
+      if (key && key in this.columnFilters) this.filterButtons.set(key, button);
+    }
 
     this.initColumnResizing();
     this.updateSelectionUi();
-    this.eventFilter.addEventListener('change', () => this.updateFilters());
-    this.ecuFilter.addEventListener('change', () => this.updateFilters());
-    this.searchInput.addEventListener('input', () => this.updateFilters());
+    this.theadEl.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
+        '[data-log-filter-button]',
+      );
+      if (!button || button.disabled) return;
+      const key = button.dataset.logFilterButton as LogFilterKey | undefined;
+      if (!key) return;
+      if (this.filterPopoverKey === key) this.closeFilterPopover();
+      else this.openFilterPopover(key, button);
+    });
+    this.activeFiltersEl.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-clear-log-filter]');
+      const key = button?.dataset.clearLogFilter as LogFilterKey | undefined;
+      if (!key || !(key in this.columnFilters)) return;
+      this.columnFilters[key].clear();
+      if (this.filterPopoverKey === key) this.closeFilterPopover();
+      this.refreshFilterButton(key);
+      this.updateFilters();
+    });
+    this.filterPopoverEl.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-log-popover-close], [data-log-popover-cancel]')) {
+        this.closeFilterPopover();
+        return;
+      }
+      if (target.closest('[data-log-popover-clear]')) {
+        const key = this.filterPopoverKey;
+        if (!key) return;
+        this.columnFilters[key].clear();
+        this.refreshFilterButton(key);
+        this.updateFilters();
+        this.closeFilterPopover();
+        return;
+      }
+      if (target.closest('[data-log-popover-ok]')) this.applyFilterPopover();
+    });
+    this.filterPopoverEl.addEventListener('change', (event) => {
+      const target = event.target as HTMLInputElement;
+      if (target.matches('[data-log-filter-option], [data-log-filter-select-all]')) {
+        if (target.matches('[data-log-filter-select-all]')) {
+          for (const input of this.visibleFilterOptionInputs()) input.checked = target.checked;
+        }
+        this.updateSelectAllState();
+      }
+    });
+    this.filterPopoverSearchInput.addEventListener('input', () => {
+      const needle = this.filterPopoverSearchInput.value.trim().toLowerCase();
+      for (const option of this.filterPopoverListEl.querySelectorAll<HTMLElement>('.filter-option')) {
+        option.classList.toggle('hidden', !(option.dataset.search ?? '').includes(needle));
+      }
+      this.updateSelectAllState();
+    });
+    document.addEventListener('pointerdown', this.onDocumentPointerDown);
     this.container.addEventListener('click', (event) => {
       const action = (event.target as HTMLElement).closest<HTMLElement>('[data-log-action]');
       if (!action) return;
@@ -265,10 +394,23 @@ export class LogView {
       this.exitSelectionMode();
       return;
     }
+    if (this.filterPopoverKey != null) {
+      event.preventDefault();
+      this.closeFilterPopover();
+      return;
+    }
     if (this.selectionMode) {
       event.preventDefault();
       this.exitSelectionMode();
     }
+  };
+
+  private readonly onDocumentPointerDown = (event: PointerEvent): void => {
+    if (this.filterPopoverKey == null) return;
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    if (target.closest('[data-log-filter-popover], [data-log-filter-button]')) return;
+    this.closeFilterPopover();
   };
 
   private initColumnResizing(): void {
@@ -315,37 +457,205 @@ export class LogView {
     this.selectionMode = false;
     this.selectedForDelete.clear();
     this.pendingDeleteIndexes = null;
+    this.closeFilterPopover();
+    for (const key of LOG_FILTER_KEYS) this.columnFilters[key].clear();
     this.applyColumnWidths();
     this.updateSelectionUi();
-    this.searchInput.placeholder = 'DID, paramètre, trame, data, message, NRC…';
-    this.buildFilters();
+    this.buildFilterOptions();
     this.renderSummary();
     this.renderWarnings(data.warnings);
     this.updateFilters();
     this.renderDetail();
   }
 
-  private buildFilters(): void {
+  private filterValue(key: LogFilterKey, row: LogRow): string {
+    switch (key) {
+      case 'event':
+        return row.event || EMPTY_FILTER;
+      case 'ecuAddress':
+        return row.ecuAddress || EMPTY_FILTER;
+      case 'ecuName':
+        return row.ecuName || EMPTY_FILTER;
+      case 'did':
+        return row.did || EMPTY_FILTER;
+      case 'parameterName':
+        return row.parameterName || EMPTY_FILTER;
+      case 'hex':
+        return dataDisplay(row.data).hex || EMPTY_FILTER;
+      case 'decimal':
+        return dataDisplay(row.data).decimal || EMPTY_FILTER;
+      case 'nrc':
+        return row.nrc || EMPTY_FILTER;
+      case 'duration':
+        return row.durationMs != null ? String(row.durationMs) : EMPTY_FILTER;
+      case 'sentFrame':
+        return row.sentFrame || EMPTY_FILTER;
+      case 'receivedFrame':
+        return row.receivedFrame || EMPTY_FILTER;
+      case 'message':
+        return row.message || EMPTY_FILTER;
+    }
+  }
+
+  private filterLabel(key: LogFilterKey, row: LogRow): string {
+    switch (key) {
+      case 'event':
+        return eventLabel(row.event);
+      case 'ecuAddress':
+        return row.ecuAddress || '—';
+      case 'ecuName':
+        return row.ecuName || '—';
+      case 'did':
+        return row.did || '—';
+      case 'parameterName':
+        return row.parameterName || '—';
+      case 'hex':
+        return dataDisplay(row.data).hex || '—';
+      case 'decimal':
+        return dataDisplay(row.data).decimal || '—';
+      case 'nrc':
+        return row.nrc || '—';
+      case 'duration':
+        return row.durationMs != null ? `${formatNumber(row.durationMs)} ms` : '—';
+      case 'sentFrame':
+        return row.sentFrame || '—';
+      case 'receivedFrame':
+        return row.receivedFrame || '—';
+      case 'message':
+        return row.message || '—';
+    }
+  }
+
+  private buildFilterOptions(): void {
     const data = this.data;
     if (!data) return;
-    const fill = (select: HTMLSelectElement, values: string[], label: (value: string) => string) => {
-      select.innerHTML = '<option value="">Tous</option>';
-      for (const value of values) {
-        const option = document.createElement('option');
-        option.value = value;
-        option.textContent = label(value);
-        select.appendChild(option);
+    for (const key of LOG_FILTER_KEYS) {
+      const map = new Map<string, string>();
+      for (const row of data.rows) {
+        const value = this.filterValue(key, row);
+        if (!map.has(value)) map.set(value, this.filterLabel(key, row));
       }
-      select.value = '';
-    };
-    const events = [...new Set(data.rows.map((row) => row.event))].sort();
-    const ecus = [...new Set(data.rows.map((row) => row.ecuAddress))].sort();
-    fill(this.eventFilter, events, eventLabel);
-    fill(this.ecuFilter, ecus, (value) => {
-      if (!value) return '— (sans ECU)';
-      const name = data.rows.find((row) => row.ecuAddress === value)?.ecuName;
-      return name ? `${value} · ${name}` : value;
-    });
+      const entries = [...map.entries()].sort((a, b) => {
+        if (a[0] === EMPTY_FILTER) return 1;
+        if (b[0] === EMPTY_FILTER) return -1;
+        if (key === 'duration') {
+          const na = Number(a[0]);
+          const nb = Number(b[0]);
+          if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+        }
+        return a[1].localeCompare(b[1], 'fr', { numeric: true });
+      });
+      const previous = this.columnFilters[key];
+      const allowed = new Set(entries.map(([value]) => value));
+      for (const value of [...previous]) {
+        if (!allowed.has(value)) previous.delete(value);
+      }
+      this.filterOptions[key] = entries;
+      const button = this.filterButtons.get(key);
+      if (button) button.disabled = entries.length === 0;
+      if (this.filterPopoverKey === key) this.closeFilterPopover();
+      this.refreshFilterButton(key);
+    }
+  }
+
+  private refreshFilterButton(key: LogFilterKey): void {
+    const button = this.filterButtons.get(key);
+    if (!button) return;
+    const entries = this.filterOptions[key];
+    const selected = this.columnFilters[key];
+    const labelByValue = new Map(entries);
+    const selectedLabels = [...selected].map((value) => labelByValue.get(value) ?? value);
+    button.classList.toggle('active', selectedLabels.length > 0);
+    button.parentElement?.classList.toggle('filtered', selectedLabels.length > 0);
+    button.title =
+      `${LOG_FILTER_TITLES[key]} : ` +
+      (selectedLabels.length === 0 ? 'toutes les valeurs' : selectedLabels.join(', '));
+    button.setAttribute(
+      'aria-label',
+      `${LOG_FILTER_TITLES[key]} — ${selectedLabels.length === 0 ? 'toutes les valeurs' : selectedLabels.join(', ')}`,
+    );
+  }
+
+  private visibleFilterOptionInputs(): HTMLInputElement[] {
+    return Array.from(
+      this.filterPopoverListEl.querySelectorAll<HTMLElement>('.filter-option'),
+    )
+      .filter((option) => !option.classList.contains('hidden'))
+      .map((option) => option.querySelector<HTMLInputElement>('[data-log-filter-option]'))
+      .filter((input): input is HTMLInputElement => input != null);
+  }
+
+  private updateSelectAllState(): void {
+    const visible = this.visibleFilterOptionInputs();
+    const checked = visible.filter((input) => input.checked).length;
+    this.filterSelectAllInput.checked = visible.length > 0 && checked === visible.length;
+    this.filterSelectAllInput.indeterminate = checked > 0 && checked < visible.length;
+  }
+
+  private openFilterPopover(key: LogFilterKey, anchor: HTMLElement): void {
+    const entries = this.filterOptions[key];
+    if (!entries || entries.length === 0) return;
+    if (this.filterPopoverKey != null) this.closeFilterPopover();
+    this.filterPopoverKey = key;
+    this.filterPopoverTitleEl.textContent = `${LOG_FILTER_TITLES[key]} (${entries.length})`;
+    this.filterPopoverSearchInput.value = '';
+    this.filterPopoverSearchWrap.classList.toggle('hidden', entries.length <= 6);
+    const selected = this.columnFilters[key];
+    this.filterPopoverListEl.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (const [value, label] of entries) {
+      const option = document.createElement('label');
+      option.className = 'filter-option';
+      option.dataset.search = `${label} ${value}`.toLowerCase();
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.dataset.logFilterOption = '';
+      input.value = value;
+      input.checked = selected.has(value);
+      const text = document.createElement('span');
+      text.textContent = label;
+      option.append(input, text);
+      fragment.appendChild(option);
+    }
+    this.filterPopoverListEl.appendChild(fragment);
+    this.updateSelectAllState();
+    this.filterPopoverEl.classList.remove('hidden');
+    const rect = anchor.getBoundingClientRect();
+    const popRect = this.filterPopoverEl.getBoundingClientRect();
+    let left = rect.left;
+    if (left + popRect.width > window.innerWidth - 8) {
+      left = window.innerWidth - popRect.width - 8;
+    }
+    let top = rect.bottom + 4;
+    if (top + popRect.height > window.innerHeight - 8) {
+      top = rect.top - popRect.height - 4;
+    }
+    this.filterPopoverEl.style.left = `${Math.max(8, left)}px`;
+    this.filterPopoverEl.style.top = `${Math.max(8, top)}px`;
+    if (!this.filterPopoverSearchWrap.classList.contains('hidden')) {
+      this.filterPopoverSearchInput.focus();
+    }
+  }
+
+  private applyFilterPopover(): void {
+    const key = this.filterPopoverKey;
+    if (!key) return;
+    const selected = new Set(
+      Array.from(
+        this.filterPopoverListEl.querySelectorAll<HTMLInputElement>('[data-log-filter-option]:checked'),
+        (input) => input.value,
+      ),
+    );
+    this.columnFilters[key] = selected;
+    this.refreshFilterButton(key);
+    this.updateFilters();
+    this.closeFilterPopover();
+  }
+
+  private closeFilterPopover(): void {
+    if (this.filterPopoverKey == null) return;
+    this.filterPopoverKey = null;
+    this.filterPopoverEl.classList.add('hidden');
   }
 
   private renderSummary(): void {
@@ -423,28 +733,11 @@ export class LogView {
   private updateFilters(): void {
     const data = this.data;
     if (!data) return;
-    const event = this.eventFilter.value;
-    const ecu = this.ecuFilter.value;
-    const needle = this.searchInput.value.trim().toLowerCase();
+    const filters = this.columnFilters;
     this.filtered = data.rows.filter((row) => {
-      if (event && row.event !== event) return false;
-      if (ecu && row.ecuAddress !== ecu) return false;
-      if (needle) {
-        const haystack = [
-          row.ecuAddress,
-          row.ecuName,
-          row.did,
-          row.parameterName,
-          row.nrc,
-          row.sentFrame,
-          row.receivedFrame,
-          row.data,
-          row.message,
-          row.event,
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(needle)) return false;
+      for (const key of LOG_FILTER_KEYS) {
+        const selected = filters[key];
+        if (selected.size > 0 && !selected.has(this.filterValue(key, row))) return false;
       }
       return true;
     });
@@ -455,9 +748,45 @@ export class LogView {
       this.selectedIndex = null;
     }
     this.countEl.textContent = `${this.filtered.length} / ${data.rows.length} entrée(s)`;
+    this.renderActiveFilters();
     this.renderTable();
     this.renderDetail();
     this.updateSelectionUi();
+  }
+
+  private renderActiveFilters(): void {
+    const chips: HTMLElement[] = [];
+    for (const key of LOG_FILTER_KEYS) {
+      const selected = this.columnFilters[key];
+      if (selected.size === 0) continue;
+      const labelByValue = new Map(this.filterOptions[key]);
+      const labels = [...selected].map((value) => labelByValue.get(value) ?? value);
+      const display =
+        labels.length <= 3
+          ? labels.join(', ')
+          : `${labels.slice(0, 3).join(', ')} +${labels.length - 3}`;
+      const chip = document.createElement('span');
+      chip.className = 'active-filter-chip';
+      const text = document.createElement('span');
+      text.textContent = `${LOG_FILTER_TITLES[key]} : ${display}`;
+      text.title = `${LOG_FILTER_TITLES[key]} : ${labels.join(', ')}`;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'active-filter-remove';
+      remove.textContent = '×';
+      remove.title = 'Retirer ce filtre';
+      remove.dataset.clearLogFilter = key;
+      remove.setAttribute('aria-label', `Retirer le filtre ${LOG_FILTER_TITLES[key]}`);
+      chip.append(text, remove);
+      chips.push(chip);
+    }
+    if (chips.length === 0) {
+      this.activeFiltersEl.classList.add('hidden');
+      this.activeFiltersEl.replaceChildren();
+      return;
+    }
+    this.activeFiltersEl.classList.remove('hidden');
+    this.activeFiltersEl.replaceChildren(...chips);
   }
 
   private renderTable(): void {
@@ -610,6 +939,7 @@ export class LogView {
     this.selectedForDelete.clear();
     this.applyColumnWidths();
     this.updateSelectionUi();
+    this.buildFilterOptions();
     this.renderSummary();
     this.updateFilters();
     this.renderDetail();
@@ -673,6 +1003,7 @@ export class LogView {
 
   destroy(): void {
     window.removeEventListener('keydown', this.onKeyDown);
+    document.removeEventListener('pointerdown', this.onDocumentPointerDown);
     this.container.replaceChildren();
     this.selectedIndex = null;
     this.selectionMode = false;

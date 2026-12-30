@@ -2187,6 +2187,18 @@ body.col-resizing {
   text-align: center;
   text-transform: uppercase;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.log-table th .header-filter-btn {
+  display: inline-grid;
+  margin-left: 3px;
+  vertical-align: middle;
+}
+
+.log-table th.filtered .table-header-label {
+  color: var(--accent);
 }
 
 .log-table td {
