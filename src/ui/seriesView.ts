@@ -1035,14 +1035,20 @@ export class SeriesView {
     const fileName = syncSidecarFileName(series.fileName);
     const content = `${JSON.stringify(sidecar, null, 2)}\n`;
     try {
-      const savedName = await saveTextWithPicker({
+      const result = await saveTextWithPicker({
         fileName,
         content,
         description: 'Synchronisation JSON',
         accept: { 'application/json': ['.json'] },
+        mimeType: 'application/json',
       });
-      if (!savedName) return;
-      this.callbacks.onToast(`Synchro enregistrée : ${savedName}`, 'success');
+      if (!result) return;
+      this.callbacks.onToast(
+        result.direct
+          ? `Synchro enregistrée : ${result.name}`
+          : `Synchro exportée : ${result.name} — fichier placé dans les téléchargements.`,
+        'success',
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : "Échec de l'enregistrement.";
       this.callbacks.onToast(`Export synchro : ${message}`, 'error');
@@ -1650,14 +1656,20 @@ export class SeriesView {
     const fileName = `${series.fileName.replace(/\.csv$/i, '')}_Transcription.txt`;
     const content = `${lines.join('\n')}\n`;
     try {
-      const savedName = await saveTextWithPicker({
+      const result = await saveTextWithPicker({
         fileName,
         content,
         description: 'Texte',
         accept: { 'text/plain': ['.txt'] },
+        mimeType: 'text/plain;charset=utf-8',
       });
-      if (!savedName) return;
-      this.callbacks.onToast(`Transcription enregistrée : ${savedName}`, 'success');
+      if (!result) return;
+      this.callbacks.onToast(
+        result.direct
+          ? `Transcription enregistrée : ${result.name}`
+          : `Transcription exportée : ${result.name} — fichier placé dans les téléchargements.`,
+        'success',
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : "Échec de l'enregistrement.";
       this.callbacks.onToast(`Export transcription : ${message}`, 'error');

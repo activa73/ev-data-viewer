@@ -16,30 +16,46 @@ interface SaveFilePickerOptions {
 
 type ShowSaveFilePicker = (options?: SaveFilePickerOptions) => Promise<FileHandle>;
 
+export interface SaveTextResult {
+  name: string;
+  /** `true` si le fichier a été enregistré via le sélecteur de dossier, `false` via téléchargement. */
+  direct: boolean;
+}
+
 function getSavePicker(): ShowSaveFilePicker | null {
   const picker = (window as unknown as { showSaveFilePicker?: ShowSaveFilePicker })
     .showSaveFilePicker;
   return typeof picker === 'function' ? picker.bind(window) : null;
 }
 
-
+function downloadText(content: string, fileName: string, mimeType: string): void {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
 
 /**
- * Demande le chemin via le dialogue « Enregistrer sous » puis écrit le texte.
- * Retourne le nom du fichier enregistré, ou `null` si l'utilisateur annule.
- * Ne fait jamais de téléchargement classique.
+ * Enregistre un fichier texte : via `showSaveFilePicker` quand disponible
+ * (choix du dossier), sinon repli sur le téléchargement du navigateur.
+ * Retourne `null` si l'utilisateur annule le sélecteur.
  */
 export async function saveTextWithPicker(options: {
   fileName: string;
   content: string;
   description: string;
   accept: Record<string, string[]>;
-}): Promise<string | null> {
+  mimeType: string;
+}): Promise<SaveTextResult | null> {
   const picker = getSavePicker();
   if (!picker) {
-    throw new Error(
-      'Enregistrement direct non pris en charge par ce navigateur (utilisez Chrome ou Edge en HTTPS/localhost).',
-    );
+    downloadText(options.content, options.fileName, options.mimeType);
+    return { name: options.fileName, direct: false };
   }
   try {
     const handle = await picker({
@@ -49,7 +65,7 @@ export async function saveTextWithPicker(options: {
     const writable = await handle.createWritable();
     await writable.write(options.content);
     await writable.close();
-    return handle.name ?? options.fileName;
+    return { name: handle.name ?? options.fileName, direct: true };
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return null;
     throw error instanceof Error ? error : new Error(String(error));
