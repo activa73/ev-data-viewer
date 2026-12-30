@@ -355,7 +355,7 @@ export class SeriesView {
               </select>
             </label>
             <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
-            <button type="button" class="btn small sync-export" data-action="export-sync" disabled title="Enregistre un fichier .sync.json à conserver avec le CSV et l'audio">Exporter synchro</button>
+            <button type="button" class="btn small sync-export" data-action="export-sync" disabled title="Enregistre un fichier .sync.json à conserver avec le CSV et l'audio">Export synchro</button>
           </div>
           <div class="sync-hint" data-sync-hint></div>
         </div>
