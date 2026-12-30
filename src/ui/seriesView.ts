@@ -382,7 +382,7 @@ export class SeriesView {
                 </label>
               </div>
               <div class="analysis-actions">
-                <button type="button" class="btn small" data-action="export-transcript" disabled title="Exporter le transcript à côté des fichiers CSV et audio">Export</button>
+                <button type="button" class="btn small" data-action="export-transcript" disabled title="Exporter le transcript à côté des fichiers CSV et audio">Export Transcription</button>
               </div>
             </div>
             <div class="analysis-status" data-transcript-status>Chargez un fichier audio pour lancer la transcription.</div>
@@ -394,7 +394,7 @@ export class SeriesView {
                 <span class="analysis-section-title">Interprétation</span>
                 <button type="button" class="btn small primary" data-action="interpret" disabled title="Interpréter le test à partir des données et du transcript">Interpréter</button>
               </div>
-              <button type="button" class="btn small" data-action="export-interpretation" disabled title="Exporter le rapport d’interprétation">Export</button>
+              <button type="button" class="btn small" data-action="export-interpretation" disabled title="Exporter le rapport d’interprétation">Export Interprétation</button>
             </div>
             <div class="interpretation-wrap hidden" data-interpretation-wrap>
               <textarea class="interpretation-report" data-interpretation rows="12" spellcheck="false" aria-label="Interprétation éditable"></textarea>
@@ -406,7 +406,7 @@ export class SeriesView {
         <div class="panel-head table-head">
           <h3>Mesures</h3>
           <div class="table-head-right">
-            <button type="button" class="btn small" data-action="export-csv" title="Exporter toutes les lignes et colonnes en CSV">Export</button>
+            <button type="button" class="btn small" data-action="export-csv" title="Exporter toutes les lignes et colonnes en CSV">Export CSV</button>
             <div class="table-count" data-table-count></div>
           </div>
         </div>
