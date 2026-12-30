@@ -74,11 +74,11 @@ type ColumnFilterKey =
   | 'hex'
   | 'computed';
 const FILTER_TITLES: Record<ColumnFilterKey, string> = {
-  ecu: 'ECU',
-  did: 'DID',
+  ecu: 'ECU (0x)',
+  did: 'DID (0x)',
   parameterKey: 'Nom DID',
-  rawValue: 'Data brute (d)',
-  hex: 'Data brute (hex)',
+  rawValue: 'Data brute (0d)',
+  hex: 'Data brute (0x)',
   computed: 'Data calculé',
 };
 const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
@@ -434,12 +434,12 @@ export class SeriesView {
           <div class="table-row table-header-row" data-table-header>
             <div class="select-cell"><input type="checkbox" class="select-all-input" title="Tout sélectionner" aria-label="Tout sélectionner les lignes affichées" /></div>
             <div>Temps relatif</div><div>Horodatage</div>
-            <div><span class="table-header-label">ECU</span><button type="button" class="header-filter-btn" data-filter-button="ecu" title="Filtrer par ECU" aria-label="Filtrer par ECU">▾</button></div>
+            <div><span class="table-header-label">ECU <span class="label-lower">(0x)</span></span><button type="button" class="header-filter-btn" data-filter-button="ecu" title="Filtrer par ECU (0x)" aria-label="Filtrer par ECU (0x)">▾</button></div>
             <div>Nom ECU</div>
-            <div><span class="table-header-label">DID</span><button type="button" class="header-filter-btn" data-filter-button="did" title="Filtrer par DID" aria-label="Filtrer par DID">▾</button></div>
+            <div><span class="table-header-label">DID <span class="label-lower">(0x)</span></span><button type="button" class="header-filter-btn" data-filter-button="did" title="Filtrer par DID (0x)" aria-label="Filtrer par DID (0x)">▾</button></div>
             <div><span class="table-header-label">Nom DID</span><button type="button" class="header-filter-btn" data-filter-button="parameterKey" title="Filtrer par nom DID" aria-label="Filtrer par nom DID">▾</button></div>
-            <div><span class="table-header-label">Data brute (hex)</span><button type="button" class="header-filter-btn" data-filter-button="hex" title="Filtrer par data brute (hex)" aria-label="Filtrer par data brute (hex)">▾</button></div>
-            <div><span class="table-header-label">Data brute (d)</span><button type="button" class="header-filter-btn" data-filter-button="rawValue" title="Filtrer par data brute (d)" aria-label="Filtrer par data brute (d)">▾</button></div>
+            <div><span class="table-header-label">Data brute <span class="label-lower">(0x)</span></span><button type="button" class="header-filter-btn" data-filter-button="hex" title="Filtrer par data brute (0x)" aria-label="Filtrer par data brute (0x)">▾</button></div>
+            <div><span class="table-header-label">Data brute <span class="label-lower">(0d)</span></span><button type="button" class="header-filter-btn" data-filter-button="rawValue" title="Filtrer par data brute (0d)" aria-label="Filtrer par data brute (0d)">▾</button></div>
             <div class="formula-header" data-formula-help>Formule</div>
             <div><span class="table-header-label">Data calculé</span><button type="button" class="header-filter-btn" data-filter-button="computed" title="Filtrer par data calculé" aria-label="Filtrer par data calculé">▾</button></div>
             <div>Unité</div>
@@ -2668,12 +2668,12 @@ export class SeriesView {
         ['Ligne', `#${row.index + 1}`],
         ['Temps relatif', formatRelative(rel)],
         ['Horodatage', formatTimestampLocal(row.timestampMs)],
-        ['ECU', row.ecu],
+        ['ECU (0x)', row.ecu],
         ['Nom ECU', row.ecuName || '—'],
-        ['DID', row.did],
+        ['DID (0x)', row.did],
         ['Nom DID', row.parameterName || '—'],
-        ['Data brute (hex)', hex || '—'],
-        ['Data brute (d)', row.rawValue || '—'],
+        ['Data brute (0x)', hex || '—'],
+        ['Data brute (0d)', row.rawValue || '—'],
         ['Data calculé', computedText],
       ];
     } else {

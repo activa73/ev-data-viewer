@@ -34,12 +34,12 @@ type LogFilterKey =
   | 'message';
 const LOG_FILTER_TITLES: Record<LogFilterKey, string> = {
   event: 'Événement',
-  ecuAddress: 'ECU',
+  ecuAddress: 'ECU (0x)',
   ecuName: 'Nom ECU',
-  did: 'DID',
+  did: 'DID (0x)',
   parameterName: 'Nom DID',
-  hex: 'Data brute (hex)',
-  decimal: 'Data brute (d)',
+  hex: 'Data brute (0x)',
+  decimal: 'Data brute (0d)',
   nrc: 'NRC',
   duration: 'Durée',
   sentFrame: 'Trame envoyée',
@@ -183,16 +183,16 @@ export class LogView {
                 <th>Temps relatif</th>
                 <th>Horodatage</th>
                 <th><span class="table-header-label">Événement</span><button type="button" class="header-filter-btn" data-log-filter-button="event" title="Filtrer par événement" aria-label="Filtrer par événement">▾</button></th>
-                <th><span class="table-header-label">ECU</span><button type="button" class="header-filter-btn" data-log-filter-button="ecuAddress" title="Filtrer par ECU" aria-label="Filtrer par ECU">▾</button></th>
+                <th><span class="table-header-label">ECU <span class="label-lower">(0x)</span></span><button type="button" class="header-filter-btn" data-log-filter-button="ecuAddress" title="Filtrer par ECU (0x)" aria-label="Filtrer par ECU (0x)">▾</button></th>
                 <th><span class="table-header-label">Nom ECU</span><button type="button" class="header-filter-btn" data-log-filter-button="ecuName" title="Filtrer par nom ECU" aria-label="Filtrer par nom ECU">▾</button></th>
-                <th><span class="table-header-label">DID</span><button type="button" class="header-filter-btn" data-log-filter-button="did" title="Filtrer par DID" aria-label="Filtrer par DID">▾</button></th>
+                <th><span class="table-header-label">DID <span class="label-lower">(0x)</span></span><button type="button" class="header-filter-btn" data-log-filter-button="did" title="Filtrer par DID (0x)" aria-label="Filtrer par DID (0x)">▾</button></th>
                 <th><span class="table-header-label">Nom DID</span><button type="button" class="header-filter-btn" data-log-filter-button="parameterName" title="Filtrer par nom DID" aria-label="Filtrer par nom DID">▾</button></th>
                 <th><span class="table-header-label">NRC</span><button type="button" class="header-filter-btn" data-log-filter-button="nrc" title="Filtrer par NRC" aria-label="Filtrer par NRC">▾</button></th>
                 <th class="right"><span class="table-header-label">Durée</span><button type="button" class="header-filter-btn" data-log-filter-button="duration" title="Filtrer par durée" aria-label="Filtrer par durée">▾</button></th>
                 <th><span class="table-header-label">Trame envoyée</span><button type="button" class="header-filter-btn" data-log-filter-button="sentFrame" title="Filtrer par trame envoyée" aria-label="Filtrer par trame envoyée">▾</button></th>
                 <th><span class="table-header-label">Trame reçue</span><button type="button" class="header-filter-btn" data-log-filter-button="receivedFrame" title="Filtrer par trame reçue" aria-label="Filtrer par trame reçue">▾</button></th>
-                <th><span class="table-header-label">Data brute (hex)</span><button type="button" class="header-filter-btn" data-log-filter-button="hex" title="Filtrer par data brute (hex)" aria-label="Filtrer par data brute (hex)">▾</button></th>
-                <th><span class="table-header-label">Data brute (d)</span><button type="button" class="header-filter-btn" data-log-filter-button="decimal" title="Filtrer par data brute (d)" aria-label="Filtrer par data brute (d)">▾</button></th>
+                <th><span class="table-header-label">Data brute <span class="label-lower">(0x)</span></span><button type="button" class="header-filter-btn" data-log-filter-button="hex" title="Filtrer par data brute (0x)" aria-label="Filtrer par data brute (0x)">▾</button></th>
+                <th><span class="table-header-label">Data brute <span class="label-lower">(0d)</span></span><button type="button" class="header-filter-btn" data-log-filter-button="decimal" title="Filtrer par data brute (0d)" aria-label="Filtrer par data brute (0d)">▾</button></th>
                 <th><span class="table-header-label">Message</span><button type="button" class="header-filter-btn" data-log-filter-button="message" title="Filtrer par message" aria-label="Filtrer par message">▾</button></th>
               </tr>
             </thead>
@@ -876,9 +876,9 @@ export class LogView {
         ['Temps relatif', formatRelative(rel)],
         ['Horodatage', formatTimestampLocal(row.timestampMs)],
         ['Événement', eventLabel(row.event)],
-        ['ECU', row.ecuAddress || '—'],
+        ['ECU (0x)', row.ecuAddress || '—'],
         ['Nom ECU', row.ecuName || '—'],
-        ['DID', row.did || '—'],
+        ['DID (0x)', row.did || '—'],
         ['Nom DID', row.parameterName || '—'],
       ];
     } else {
@@ -968,16 +968,16 @@ export class LogView {
       ['Temps relatif', formatRelative(rel)],
       ['Horodatage', formatTimestampLocal(row.timestampMs)],
       ['Événement', eventLabel(row.event)],
-      ['ECU', row.ecuAddress || '—'],
+      ['ECU (0x)', row.ecuAddress || '—'],
       ['Nom ECU', row.ecuName || '—'],
-      ['DID', row.did || '—'],
+      ['DID (0x)', row.did || '—'],
       ['Nom DID', row.parameterName || '—'],
       ['NRC', row.nrc || '—'],
       ['Durée', row.durationMs != null ? `${formatNumber(row.durationMs)} ms` : '—'],
       ['Trame envoyée', row.sentFrame || '—'],
       ['Trame reçue', row.receivedFrame || '—'],
-      ['Data brute (hex)', dataCell.hex || '—'],
-      ['Data brute (d)', dataCell.decimal || '—'],
+      ['Data brute (0x)', dataCell.hex || '—'],
+      ['Data brute (0d)', dataCell.decimal || '—'],
       ['Message', row.message || '—'],
     ];
     this.detailEl.classList.remove('hidden');
