@@ -1654,6 +1654,17 @@ export class SeriesView {
       : 'Chargez un fichier audio pour lancer la transcription.';
   }
 
+  setInterpretationFile(fileName: string, content: string): boolean {
+    const text = content.replace(/^\uFEFF/, '').trim();
+    if (!text) return false;
+    this.currentInterpretation = text;
+    this.interpretationEl.value = text;
+    this.interpretationWrap.classList.remove('hidden');
+    this.exportInterpretationBtn.disabled = false;
+    this.interpretationEl.title = fileName;
+    return true;
+  }
+
   setTranscriptFile(fileName: string, content: string): boolean {
     const segments = parseTranscriptText(content);
     if (segments.length === 0) return false;

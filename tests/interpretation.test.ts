@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildInterpretation } from '../src/lib/interpretation';
+import { buildInterpretation, isInterpretationReport } from '../src/lib/interpretation';
 import type { SeriesData, SeriesRow } from '../src/lib/types';
 
 function makeRow(index: number, timestampMs: number, rawValue: string): SeriesRow {
@@ -58,6 +58,16 @@ const SEGMENTS = [
   { startSec: 6.14, endSec: null, text: 'Je vais mettre les warning à ON' },
   { startSec: 11.1, endSec: null, text: 'je les repasse OFF, je les repasse ON, je les repasse OFF' },
 ];
+
+describe('isInterpretationReport', () => {
+  it('reconnaît le nom de fichier et le début du contenu', () => {
+    expect(isInterpretationReport('test_Interpretation.txt', '')).toBe(true);
+    expect(
+      isInterpretationReport('rapport.txt', '\uFEFFInterprétation du test — test.csv\n'),
+    ).toBe(true);
+    expect(isInterpretationReport('test_Transcription.txt', '00:00.000 — Bonjour')).toBe(false);
+  });
+});
 
 describe('buildInterpretation', () => {
   it('relie les annonces ON/OFF aux transitions du DID', () => {

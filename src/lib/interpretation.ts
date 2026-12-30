@@ -5,6 +5,12 @@ import type { TranscriptSegment } from './transcript';
 import type { SeriesData } from './types';
 import type { EcuEntry, VehicleSettings } from './vehicleSettings';
 
+/** Reconnaît un rapport d'interprétation exporté (`_Interpretation.txt`). */
+export function isInterpretationReport(fileName: string, content: string): boolean {
+  if (/_Interpretation\.txt$/i.test(fileName)) return true;
+  return content.replace(/^\uFEFF/, '').trimStart().startsWith('Interprétation du test');
+}
+
 export interface InterpretationContext {
   vehicle?: VehicleSettings;
   ecus?: EcuEntry[];

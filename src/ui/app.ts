@@ -1,6 +1,7 @@
 import { AudioPlayer } from '../audio/audioPlayer';
 import { detectCsvKind, dragHasFiles, isAudioFileName } from '../lib/detect';
 import { formatFileSize, formatOffsetMs } from '../lib/format';
+import { isInterpretationReport } from '../lib/interpretation';
 import { parseCsvOffThread } from '../lib/parseClient';
 import { parseSyncSidecar, type SyncSidecar } from '../lib/sync';
 import type { LogData, SeriesData } from '../lib/types';
@@ -88,6 +89,7 @@ export class App {
   private lastAppliedTab: Tab | null = null;
   private pendingSync: SyncSidecar | null = null;
   private pendingTranscript: { fileName: string; content: string } | null = null;
+  private pendingInterpretation: { fileName: string; content: string } | null = null;
   private busyDepth = 0;
   private dragDepth = 0;
 
@@ -554,6 +556,7 @@ export class App {
     let pendingLog: LogData | null = null;
     let pendingSync: SyncSidecar | null = null;
     let pendingTranscript: { fileName: string; content: string } | null = null;
+    let pendingInterpretation: { fileName: string; content: string } | null = null;
     try {
       for (const entry of entries) {
         const { file } = entry;
@@ -575,7 +578,12 @@ export class App {
             continue;
           }
           if (entry.kind === 'transcript') {
-            pendingTranscript = { fileName: file.name, content: await entry.text };
+            const content = await entry.text;
+            if (isInterpretationReport(file.name, content)) {
+              pendingInterpretation = { fileName: file.name, content };
+            } else {
+              pendingTranscript = { fileName: file.name, content };
+            }
             added++;
             continue;
           }
@@ -616,6 +624,13 @@ export class App {
       }
       if (pendingTranscript) {
         this.applyTranscript(pendingTranscript.fileName, pendingTranscript.content, true);
+      }
+      if (pendingInterpretation) {
+        this.applyInterpretation(
+          pendingInterpretation.fileName,
+          pendingInterpretation.content,
+          true,
+        );
       }
       if (pendingAudio && !pendingSeries && !this.series) {
         this.updateUi();
@@ -699,6 +714,28 @@ export class App {
     return true;
   }
 
+  private applyInterpretation(fileName: string, content: string, notify: boolean): boolean {
+    if (!this.series || !this.seriesView) {
+      this.pendingInterpretation = { fileName, content };
+      if (notify) {
+        this.toast(
+          'Interprétation chargée — ajoutez le CSV continu correspondant pour l’afficher.',
+          'info',
+          6000,
+        );
+      }
+      return true;
+    }
+    const ok = this.seriesView.setInterpretationFile(fileName, content);
+    if (!ok) {
+      this.toast(`${fileName} : interprétation vide ou invalide.`, 'error', 6500);
+      return false;
+    }
+    this.pendingInterpretation = null;
+    if (notify) this.toast(`Interprétation importée : ${fileName}`, 'success');
+    return true;
+  }
+
   private async setSeries(data: SeriesData, activate = true): Promise<void> {
     this.series = data;
     if (this.seriesView) {
@@ -729,6 +766,13 @@ export class App {
       this.pendingTranscript = null;
       if (!this.seriesView.setTranscriptFile(pending.fileName, pending.content)) {
         this.toast(`${pending.fileName} : transcript vide ou invalide.`, 'error', 6500);
+      }
+    }
+    if (this.pendingInterpretation) {
+      const pending = this.pendingInterpretation;
+      this.pendingInterpretation = null;
+      if (!this.seriesView.setInterpretationFile(pending.fileName, pending.content)) {
+        this.toast(`${pending.fileName} : interprétation vide ou invalide.`, 'error', 6500);
       }
     }
   }
