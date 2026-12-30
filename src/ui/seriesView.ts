@@ -221,7 +221,7 @@ export class SeriesView {
   private readonly transcriptStatusEl: HTMLElement;
   private readonly transcriptEl: HTMLElement;
   private readonly interpretationWrap: HTMLElement;
-  private readonly interpretationEl: HTMLElement;
+  private readonly interpretationEl: HTMLTextAreaElement;
   private currentTranscript: TranscriptSegment[] = [];
   private currentInterpretation = '';
   private transcribing = false;
@@ -381,7 +381,7 @@ export class SeriesView {
               <span class="interpretation-title">Interprétation</span>
               <button type="button" class="btn small" data-action="export-interpretation" disabled title="Exporter le rapport d’interprétation">Export</button>
             </div>
-            <pre class="interpretation-report" data-interpretation></pre>
+            <textarea class="interpretation-report" data-interpretation rows="12" spellcheck="false" aria-label="Interprétation éditable"></textarea>
           </div>
         </div>
       </section>
@@ -464,7 +464,10 @@ export class SeriesView {
     this.transcriptStatusEl = query(container, '[data-transcript-status]');
     this.transcriptEl = query(container, '[data-transcript]');
     this.interpretationWrap = query(container, '[data-interpretation-wrap]');
-    this.interpretationEl = query(container, '[data-interpretation]');
+    this.interpretationEl = query<HTMLTextAreaElement>(container, '[data-interpretation]');
+    this.interpretationEl.addEventListener('input', () => {
+      this.currentInterpretation = this.interpretationEl.value;
+    });
     this.transcribeModelSelect.value = loadStoredTranscribeModel();
     this.timeAudioEl = query(container, '[data-time-audio]');
     this.rateSelect = query(container, '[data-rate]');
@@ -1633,7 +1636,7 @@ export class SeriesView {
 
   private resetInterpretation(): void {
     this.currentInterpretation = '';
-    this.interpretationEl.textContent = '';
+    this.interpretationEl.value = '';
     this.interpretationWrap.classList.add('hidden');
     this.exportInterpretationBtn.disabled = true;
   }
@@ -1722,7 +1725,7 @@ export class SeriesView {
       units,
     });
     this.currentInterpretation = result.text;
-    this.interpretationEl.textContent = result.text;
+    this.interpretationEl.value = result.text;
     this.interpretationWrap.classList.remove('hidden');
     this.exportInterpretationBtn.disabled = false;
     this.callbacks.onToast('Interprétation générée.', 'success');

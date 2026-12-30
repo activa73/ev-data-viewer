@@ -1328,6 +1328,9 @@ select {
 }
 
 .interpretation-report {
+  display: block;
+  width: 100%;
+  min-height: 220px;
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--border-soft);
@@ -1337,8 +1340,13 @@ select {
   font-family: var(--mono);
   font-size: 11.5px;
   line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.interpretation-report:focus {
+  outline: none;
+  border-color: var(--accent);
 }
 
 /* ---------- Table ---------- */
