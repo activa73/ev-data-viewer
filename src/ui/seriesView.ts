@@ -897,7 +897,7 @@ export class SeriesView {
     }
     const numericParams = series.parameters.filter((parameter) => parameter.hasNumeric);
     const defaults = numericParams.length > 0 ? numericParams : series.parameters;
-    this.rawKeys = new Set(defaults.slice(0, 6).map((parameter) => parameter.key));
+    this.rawKeys = new Set(defaults.map((parameter) => parameter.key));
     this.calcKeys = new Set();
     for (const parameter of series.parameters) {
       const saved = this.readStoredCurveSelection(parameter.key);
