@@ -27,8 +27,12 @@ Séparateur `;`, BOM UTF-8, 12 colonnes :
   simple** : le tableau affiche les colonnes `Paramètre` et `Data` du format unifié.
 - Horodatage ISO 8601 avec fuseau et fraction de seconde variable (`.45` = 450 ms) ;
   plusieurs paramètres possibles (`adresse_ecu` + `did`).
-- Le format d'export CSV (`…_export.csv`) reprend ces 12 colonnes et ajoute
-  `formule`, `valeur_calculee` et `unite` ; il est directement réimportable.
+- **Nouveau standard** : `adresse_ecu` sans préfixe `0x` (`DA`), `did` en octets
+  espacés (`02 D2`, `01 38`) et `trame_envoyee` / `trame_recue` en octets séparés
+  (`22 02 D2`, `62 02 D2 00`). L'ancien format (`0xDA`, `02D2`, `22 02D2`) reste
+  accepté à l'import et normalisé automatiquement.
+- Le format d'export CSV (`…_export.csv`) reprend ces 12 colonnes au nouveau standard
+  et ajoute `formule`, `valeur_calculee` et `unite` ; il est directement réimportable.
 - Les anciens formats (6 colonnes `valeur_brute/trame_brute` et 12 colonnes avec
   `requete/resultat`) ne sont plus supportés.
 
@@ -132,9 +136,11 @@ restent fixes.
 
 - Import par glisser-déposer ou sélection de fichiers ; détection du type par
   l'en-tête CSV, pas seulement par l'extension.
-- Un exemple complet est inclus (bouton **Exemple**, format unifié avec audio) ;
-  un autre fichier d'exemple (`20261230-101600_OBDCaptureSeries.csv`) est aussi
-  disponible dans `public/examples/`.
+- Un exemple complet est inclus (bouton **Exemple**, format unifié avec audio :
+  capture simple `20261230-203828_Simple.csv` et capture continue
+  `20261229-175116_OBDCaptureSeries.csv`) ; d'autres fichiers d'exemple
+  (`20261230-101600_OBDCaptureSeries.csv`) sont aussi disponibles dans
+  `public/examples/`.
 - Thème clair/sombre, interface française.
 
 ## Démarrage

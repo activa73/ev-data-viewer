@@ -1,5 +1,6 @@
 import { decimalToHex } from './format';
 import { evaluateFormula, formatComputedValue } from './formula';
+import { formatDidBytes, normalizeFrame } from './parseSeries';
 import { formatIsoTimestamp } from './time';
 import type { SeriesData, SeriesRow } from './types';
 
@@ -44,13 +45,13 @@ export function buildSeriesExportCsv(series: SeriesData, options: SeriesExportOp
       formatIsoTimestamp(row.timestampMs),
       'lecture_continue',
       row.ecuName,
-      row.ecu ? `0x${row.ecu}` : '',
-      row.did,
+      row.ecu,
+      formatDidBytes(row.did),
       row.parameterName,
       row.nrc,
       row.durationMs != null ? String(row.durationMs) : '',
-      row.sentFrame,
-      row.rawFrame,
+      normalizeFrame(row.sentFrame),
+      normalizeFrame(row.rawFrame),
       row.message,
       dataHex,
       formula,

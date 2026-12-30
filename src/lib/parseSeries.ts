@@ -9,13 +9,37 @@ import {
 } from './types';
 
 export function normalizeDid(raw: string): string {
-  const cleaned = raw.trim().replace(/^0x/i, '').toUpperCase();
+  const cleaned = raw.trim().replace(/^0x/i, '').replace(/\s+/g, '').toUpperCase();
   if (/^[0-9A-F]{1,4}$/.test(cleaned)) return cleaned.padStart(4, '0');
   return cleaned;
 }
 
 export function normalizeEcu(raw: string): string {
-  return raw.trim().replace(/^0x/i, '').toUpperCase();
+  return raw.trim().replace(/^0x/i, '').replace(/\s+/g, '').toUpperCase();
+}
+
+/** Formate un DID hexadécimal en octets espacés (ex. `02D2` -> `02 D2`). */
+export function formatDidBytes(did: string): string {
+  const cleaned = did.trim().replace(/^0x/i, '').replace(/\s+/g, '').toUpperCase();
+  if (!/^[0-9A-F]+$/.test(cleaned) || cleaned.length % 2 !== 0) return did;
+  const pairs = cleaned.match(/.{2}/g);
+  return pairs ? pairs.join(' ') : did;
+}
+
+/** Formate une trame hexadécimale en octets séparés (ex. `22 02D2` -> `22 02 D2`). */
+export function normalizeFrame(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed || !/^[0-9a-fA-F ]+$/.test(trimmed)) return trimmed;
+  const bytes: string[] = [];
+  for (const token of trimmed.split(/\s+/)) {
+    if (token.length <= 2) {
+      bytes.push(token.toUpperCase().padStart(2, '0'));
+      continue;
+    }
+    const pairs = token.match(/.{1,2}/g) ?? [];
+    for (const pair of pairs) bytes.push(pair.toUpperCase());
+  }
+  return bytes.join(' ');
 }
 
 function median(values: number[]): number | null {
@@ -223,7 +247,8 @@ function parseUnifiedSeriesCsv(
     const ecu = normalizeEcu(cellAt(cells, columns.ecu));
     const did = normalizeDid(cellAt(cells, columns.did));
     const name = cellAt(cells, columns.name) || `${ecu || '?'} ${did || '?'}`;
-    const rawFrame = cellAt(cells, columns.rawFrame);
+    const rawFrame = normalizeFrame(cellAt(cells, columns.rawFrame));
+    const sentFrame = normalizeFrame(cellAt(cells, columns.sentFrame));
     const dataHex = cellAt(cells, columns.data).toUpperCase();
     const data = parseHexData(dataHex);
     const durationRaw = cellAt(cells, columns.duration);
@@ -241,7 +266,7 @@ function parseUnifiedSeriesCsv(
       dataHex,
       nrc: cellAt(cells, columns.nrc).toUpperCase(),
       durationMs: Number.isFinite(durationNumber) && durationNumber >= 0 ? durationNumber : null,
-      sentFrame: cellAt(cells, columns.sentFrame),
+      sentFrame,
       message: cellAt(cells, columns.message),
       value: data.value,
     });

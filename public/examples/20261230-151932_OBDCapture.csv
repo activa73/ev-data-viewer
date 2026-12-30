@@ -1,3 +1,0 @@
-﻿horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data
-2026-12-30T15:19:28.573+01:00;connexion;;;;;;;;;Dongle OBD connecté;
-2026-12-30T15:19:30.833+01:00;requete_uds22;EVC-HCM-VCM;0xDA;02D2;;;279;22 02D2;62 02 D2 00;;00

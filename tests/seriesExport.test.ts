@@ -31,12 +31,12 @@ describe('export CSV de la capture continue', () => {
     expect(last[0]).toBe('2026-12-29T17:51:09.035+01:00');
     expect(last[1]).toBe('lecture_continue');
     expect(last[2]).toBe('EVC-HCM-VCM');
-    expect(last[3]).toBe('0xDA');
-    expect(last[4]).toBe('02D2');
+    expect(last[3]).toBe('DA');
+    expect(last[4]).toBe('02 D2');
     expect(last[5]).toBe('Feux de détresse allumés');
     expect(last[6]).toBe('');
     expect(last[7]).toBe('');
-    expect(last[8]).toBe('22 02D2');
+    expect(last[8]).toBe('22 02 D2');
     expect(last[9]).toBe('62 02 D2 00');
     expect(last[10]).toBe('');
     expect(last[11]).toBe('00');

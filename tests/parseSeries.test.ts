@@ -134,6 +134,34 @@ describe('parseSeriesCsv — cas synthétiques', () => {
     expect(tension?.medianIntervalMs).toBe(200);
   });
 
+  it('accepte le nouveau standard (adresse sans 0x, DID et trame espacés, data multi-octets)', () => {
+    const csv =
+      UNIFIED_HEADER +
+      '2026-12-30T20:39:45.344+01:00;lecture_continue;EVC-HCM-VCM;DA;01 3C;Courant du réseau 14 V (A);;269;22 01 3C;62 01 3C FF;;FF\n' +
+      '2026-12-30T20:39:45.646+01:00;lecture_continue;EVC-HCM-VCM;DA;01 59;Tension réseau 12 V, 2e mesure (V);;301;22 01 59;62 01 59 04 E6;;04 E6\n' +
+      '2026-12-30T20:39:45.073+01:00;lecture_continue;EVC-HCM-VCM;DA;01 38;Consigne;;655;22 01 38;NO DATA;NO DATA;\n';
+    const data = parseSeriesCsv(csv, '20261230-204015_Continue.csv');
+    expect(data.rows.map((row) => row.ecu)).toEqual(['DA', 'DA', 'DA']);
+    expect(data.rows.map((row) => row.parameterKey)).toEqual([
+      'DA-0138',
+      'DA-013C',
+      'DA-0159',
+    ]);
+    expect(data.rows.map((row) => row.sentFrame)).toEqual([
+      '22 01 38',
+      '22 01 3C',
+      '22 01 59',
+    ]);
+    const courant = data.parameters.find((parameter) => parameter.key === 'DA-013C');
+    expect(courant?.points[0].value).toBe(255);
+    const tension = data.parameters.find((parameter) => parameter.key === 'DA-0159');
+    expect(tension?.points[0].value).toBe(0x04e6);
+    expect(tension?.points[0].rawFrame).toBe('62 01 59 04 E6');
+    const consigne = data.parameters.find((parameter) => parameter.key === 'DA-0138');
+    expect(consigne?.points[0].value).toBeNull();
+    expect(consigne?.points[0].rawValue).toBe('');
+  });
+
   it('signale et trie les horodatages désordonnés', () => {
     const csv =
       UNIFIED_HEADER +

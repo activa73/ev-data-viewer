@@ -26,13 +26,13 @@ describe('parseLogCsv — fixture réelle EV Data', () => {
   it('lit les requêtes UDS 0x22 avec durée, trames et data', () => {
     const second = data.rows[1];
     expect(second.event).toBe('requete_uds22');
-    expect(second.ecuAddress).toBe('0xDA');
+    expect(second.ecuAddress).toBe('DA');
     expect(second.ecuName).toBe('EVC-HCM-VCM');
     expect(second.did).toBe('02D2');
     expect(second.parameterName).toBe('Feux de détresse allumés');
     expect(second.data).toBe('00');
     expect(second.durationMs).toBe(230);
-    expect(second.sentFrame).toBe('22 02D2');
+    expect(second.sentFrame).toBe('22 02 D2');
     expect(second.receivedFrame).toBe('62 02 D2 00');
     expect(second.timestampMs).toBe(Date.UTC(2026, 11, 29, 16, 49, 45, 160));
     expect(data.rows[2].durationMs).toBe(593);
@@ -52,7 +52,7 @@ describe('parseLogCsv — format unifié EV Data', () => {
     expect(data.rows).toHaveLength(3);
     const request = data.rows[1];
     expect(request.event).toBe('requete_uds22');
-    expect(request.ecuAddress).toBe('0xDA');
+    expect(request.ecuAddress).toBe('DA');
     expect(request.ecuName).toBe('EVC-HCM-VCM');
     expect(request.did).toBe('01EB');
     expect(request.parameterName).toBe('Pédale');
@@ -60,6 +60,18 @@ describe('parseLogCsv — format unifié EV Data', () => {
     expect(request.receivedFrame).toBe('62 01 EB 02 CB');
     expect(request.data).toBe('CB');
     expect(data.rows[2].data).toBe('');
+  });
+
+  it('lit le nouveau standard (adresse sans 0x, DID et trame espacés)', () => {
+    const newStandard =
+      'horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data\n' +
+      '2026-12-30T20:38:21.238+01:00;requete_uds22;EVC-HCM-VCM;DA;02 D2;;;275;22 02 D2;62 02 D2 00;;00\n';
+    const result = parseLogCsv(newStandard, '20261230-203828_Simple.csv');
+    const row = result.rows[0];
+    expect(row.ecuAddress).toBe('DA');
+    expect(row.did).toBe('02D2');
+    expect(row.sentFrame).toBe('22 02 D2');
+    expect(row.receivedFrame).toBe('62 02 D2 00');
   });
 
   it('détecte le format unifié comme journal sans lecture_continue', () => {

@@ -1,7 +1,7 @@
 import { parseCsv } from './csv';
 import { parseIsoTimestamp } from './time';
 import { CsvParseError, type LogData, type LogRow } from './types';
-import { normalizeDid } from './parseSeries';
+import { normalizeDid, normalizeEcu, normalizeFrame } from './parseSeries';
 
 const REQUIRED = ['horodatage', 'evenement', 'data'] as const;
 
@@ -55,11 +55,7 @@ export function parseLogCsv(text: string, fileName = 'log.csv'): LogData {
     const durationNumber = durationRaw === '' ? Number.NaN : Number(durationRaw.replace(',', '.'));
     const rawDid = cell(cells, idx.did);
     const rawAddress = cell(cells, idx.ecuAddress);
-    const ecuAddress = rawAddress
-      ? /^0x/i.test(rawAddress)
-        ? `0x${rawAddress.slice(2).toUpperCase()}`
-        : rawAddress.toUpperCase()
-      : '';
+    const ecuAddress = rawAddress ? normalizeEcu(rawAddress) : '';
     rows.push({
       index: rows.length,
       timestampMs,
@@ -70,8 +66,8 @@ export function parseLogCsv(text: string, fileName = 'log.csv'): LogData {
       parameterName: cell(cells, idx.parameterName),
       nrc: cell(cells, idx.nrc).toUpperCase(),
       durationMs: Number.isFinite(durationNumber) && durationNumber >= 0 ? durationNumber : null,
-      sentFrame: cell(cells, idx.sentFrame),
-      receivedFrame: cell(cells, idx.receivedFrame),
+      sentFrame: normalizeFrame(cell(cells, idx.sentFrame)),
+      receivedFrame: normalizeFrame(cell(cells, idx.receivedFrame)),
       data: cell(cells, idx.data).toUpperCase(),
       message: cell(cells, idx.message),
     });
