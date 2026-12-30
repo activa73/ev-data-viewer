@@ -44,7 +44,38 @@ function escapeAttr(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
-const IS_CHROMIUM = /Chrome|Chromium|Edg|OPR/i.test(navigator.userAgent);
+interface NavigatorLike {
+  userAgent?: string;
+  userAgentData?: { brands?: Array<{ brand?: string }> };
+}
+
+/**
+ * Détecte les navigateurs basés sur Chromium (Chrome, Edge, Opera, Brave,
+ * Vivaldi, Chrome Android…), qui appliquent la limite de téléchargements
+ * multiples par onglet. Firefox, Safari et les navigateurs WebKit n'y sont
+ * pas soumis.
+ */
+export function isChromiumBrowser(nav: NavigatorLike | undefined): boolean {
+  if (!nav) return false;
+  const brands = nav.userAgentData?.brands;
+  if (
+    Array.isArray(brands) &&
+    brands.some((entry) =>
+      /chromium|google chrome|microsoft edge|opera|brave|vivaldi/i.test(entry?.brand ?? ''),
+    )
+  ) {
+    return true;
+  }
+  const ua = nav.userAgent ?? '';
+  // Firefox/Safari/iOS (CriOS, FxiOS) ne contiennent aucun de ces jetons.
+  return /Chrome\/|Chromium\/|Edg\/|OPR\/|HeadlessChrome\//i.test(ua);
+}
+
+const IS_CHROMIUM = isChromiumBrowser(
+  typeof navigator !== 'undefined'
+    ? (navigator as unknown as NavigatorLike)
+    : undefined,
+);
 
 /**
  * Les navigateurs Chromium limitent les téléchargements à un par onglet
@@ -105,8 +136,11 @@ function openDownloadDialog(options: {
             <input type="text" data-save-name spellcheck="false" autocomplete="off" />
           </label>
           <div class="dialog-note">
-            Choisissez le nom puis cliquez sur Enregistrer : le navigateur ouvrira le choix de
-            l’emplacement du fichier.
+            ${
+              IS_CHROMIUM
+                ? 'Choisissez le nom puis cliquez sur Enregistrer : le fichier sera téléchargé par le navigateur (choix de l’emplacement s’il le propose).'
+                : 'Choisissez le nom puis cliquez sur Enregistrer. Le fichier sera téléchargé dans le dossier Téléchargements du navigateur ; pour choisir l’emplacement à chaque fois, activez « Toujours demander où enregistrer les fichiers » dans ses paramètres.'
+            }
           </div>
         </div>
         <div class="modal-actions">
