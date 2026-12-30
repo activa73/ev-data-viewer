@@ -1,7 +1,20 @@
-import { formatNumber } from '../lib/format';
+import { decimalToHex, formatNumber } from '../lib/format';
+import { parseHexData } from '../lib/parseSeries';
 import { formatClock, formatTimeLocal, formatTimestampLocal } from '../lib/time';
 import type { LogData, LogRow } from '../lib/types';
 import { escapeHtml, query } from './dom';
+
+function formatRelative(relSec: number): string {
+  return relSec < 0 ? `T-${formatClock(-relSec)}` : `T+${formatClock(relSec)}`;
+}
+
+function dataDisplay(rawData: string): { hex: string; decimal: string } {
+  const { decimal } = parseHexData(rawData);
+  return {
+    hex: decimal === '' ? '' : decimalToHex(decimal),
+    decimal,
+  };
+}
 
 const EVENT_LABELS: Record<string, string> = {
   connexion: 'Connexion',
@@ -69,17 +82,19 @@ export class LogView {
           <table class="log-table">
             <thead>
               <tr>
+                <th>Temps relatif</th>
                 <th>Horodatage</th>
                 <th>Événement</th>
                 <th>ECU</th>
-                <th>Calculateur</th>
+                <th>Nom ECU</th>
                 <th>DID</th>
-                <th>Paramètre</th>
+                <th>Nom DID</th>
+                <th>Data brute (hex)</th>
+                <th>Data brute (d)</th>
                 <th>NRC</th>
                 <th class="right">Durée</th>
                 <th>Trame envoyée</th>
                 <th>Trame reçue</th>
-                <th>Data</th>
                 <th>Message</th>
               </tr>
             </thead>
@@ -261,25 +276,30 @@ export class LogView {
   private renderTable(): void {
     if (this.filtered.length === 0) {
       this.tbody.innerHTML =
-        '<tr><td colspan="12" class="empty-cell">Aucune entrée ne correspond aux filtres.</td></tr>';
+        '<tr><td colspan="14" class="empty-cell">Aucune entrée ne correspond aux filtres.</td></tr>';
       return;
     }
+    const startMs = this.data?.rows[0]?.timestampMs ?? 0;
     this.tbody.innerHTML = this.filtered
       .map((row) => {
         const selected = row.index === this.selectedIndex ? ' class="selected"' : '';
+        const rel = (row.timestampMs - startMs) / 1000;
+        const data = dataDisplay(row.data);
         return (
           `<tr data-row-index="${row.index}"${selected}>` +
+          `<td class="mono nowrap">${escapeHtml(formatRelative(rel))}</td>` +
           `<td class="mono nowrap">${escapeHtml(formatTimestampLocal(row.timestampMs))}</td>` +
           `<td><span class="badge ${eventTone(row.event)}">${escapeHtml(eventLabel(row.event))}</span></td>` +
           `<td class="mono">${escapeHtml(row.ecuAddress || '—')}</td>` +
           `<td>${escapeHtml(row.ecuName || '—')}</td>` +
           `<td class="mono">${escapeHtml(row.did || '—')}</td>` +
           `<td>${escapeHtml(row.parameterName || '—')}</td>` +
+          `<td class="mono">${escapeHtml(data.hex || '—')}</td>` +
+          `<td class="mono right">${escapeHtml(data.decimal || '—')}</td>` +
           `<td class="mono">${escapeHtml(row.nrc || '—')}</td>` +
           `<td class="mono right nowrap">${row.durationMs != null ? `${escapeHtml(formatNumber(row.durationMs))} ms` : '—'}</td>` +
           `<td class="mono">${escapeHtml(row.sentFrame || '—')}</td>` +
           `<td class="mono">${escapeHtml(row.receivedFrame || '—')}</td>` +
-          `<td class="mono">${escapeHtml(row.data || '—')}</td>` +
           `<td>${escapeHtml(row.message || '')}</td>` +
           `</tr>`
         );
@@ -299,18 +319,23 @@ export class LogView {
       this.detailEl.classList.add('hidden');
       return;
     }
+    const startMs = data.rows[0]?.timestampMs ?? 0;
+    const rel = (row.timestampMs - startMs) / 1000;
+    const dataCell = dataDisplay(row.data);
     const fields: Array<[string, string]> = [
+      ['Temps relatif', formatRelative(rel)],
       ['Horodatage', formatTimestampLocal(row.timestampMs)],
       ['Événement', eventLabel(row.event)],
       ['ECU', row.ecuAddress || '—'],
-      ['Calculateur', row.ecuName || '—'],
+      ['Nom ECU', row.ecuName || '—'],
       ['DID', row.did || '—'],
-      ['Paramètre', row.parameterName || '—'],
+      ['Nom DID', row.parameterName || '—'],
+      ['Data brute (hex)', dataCell.hex || '—'],
+      ['Data brute (d)', dataCell.decimal || '—'],
       ['NRC', row.nrc || '—'],
       ['Durée', row.durationMs != null ? `${formatNumber(row.durationMs)} ms` : '—'],
       ['Trame envoyée', row.sentFrame || '—'],
       ['Trame reçue', row.receivedFrame || '—'],
-      ['Data', row.data || '—'],
       ['Message', row.message || '—'],
     ];
     this.detailEl.classList.remove('hidden');
