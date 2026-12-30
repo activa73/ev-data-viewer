@@ -1860,6 +1860,10 @@ select {
   margin-top: 8px;
 }
 
+.save-dialog-overlay {
+  z-index: 340;
+}
+
 .save-dialog-card {
   width: min(440px, 100%);
 }

@@ -107,7 +107,7 @@ function openSaveDialog(options: SaveDialogOptions): Promise<SaveTextResult | nu
     };
     overlay.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
-      if (target === overlay || target.closest('[data-save-cancel]')) {
+      if (target.closest('[data-save-cancel]')) {
         cancel();
         return;
       }
