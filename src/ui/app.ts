@@ -472,6 +472,7 @@ export class App {
               <ul class="help-list">
                 <li><strong>Importer</strong> : fichier GPX nommé comme le CSV (<code>…_Continue.gpx</code>) ; le bloc GPS affiche le trajet, le départ (drapeau vert) et l’arrivée (damier).</li>
                 <li>Le point GPS suit le temps relatif des mesures et de l’audio ; <strong>cliquer sur le trajet</strong> positionne la lecture.</li>
+                <li><strong>Fond de carte</strong> : tuiles routières OpenStreetMap (nécessite Internet) ; case à décocher pour un rendu hors-ligne sur quadrillage, ou si les tuiles sont indisponibles.</li>
                 <li><strong>Offset</strong> : ajuster le calage GPS (mémorisé pour le couple CSV + GPX).</li>
               </ul>
             </section>

@@ -5,6 +5,7 @@ import {
   type GpxPosition,
   type GpxTrack,
 } from '../lib/gpx';
+import { visibleTiles } from '../lib/tiles';
 import { hexToRgba } from './palette';
 
 export interface GpsMapCallbacks {
@@ -24,6 +25,11 @@ interface GpsMapTheme {
 const PADDING = { left: 28, right: 24, top: 44, bottom: 38 };
 const HIT_RADIUS = 18;
 const MAX_RENDERED_POINTS = 1600;
+interface TileCacheEntry {
+  image: HTMLImageElement;
+  loaded: boolean;
+  failed: boolean;
+}
 const SCALE_CANDIDATES = [
   1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000,
   200000, 500000, 1000000,
@@ -81,6 +87,10 @@ export class GpsMap {
   private screenPoints: ScreenPoint[] = [];
   private width = 0;
   private height = 0;
+  private tileLayerEnabled = true;
+  private darkTheme = true;
+  private destroyed = false;
+  private readonly tileCache = new Map<string, TileCacheEntry>();
   private theme: GpsMapTheme = {
     bg: '#101722',
     grid: 'rgba(255,255,255,0.08)',
@@ -141,6 +151,12 @@ export class GpsMap {
     this.render();
   }
 
+  setTileLayer(enabled: boolean): void {
+    if (this.tileLayerEnabled === enabled) return;
+    this.tileLayerEnabled = enabled;
+    this.render();
+  }
+
   resize(): void {
     const rect = this.wrap.getBoundingClientRect();
     this.width = Math.max(1, rect.width);
@@ -153,10 +169,12 @@ export class GpsMap {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.resizeObserver?.disconnect();
     window.removeEventListener('resize', this.onWindowResize);
     this.canvas.remove();
     this.screenPoints = [];
+    this.tileCache.clear();
     this.track = null;
   }
 
@@ -172,6 +190,78 @@ export class GpsMap {
       muted: read('--muted', '#8a97ab'),
       accent: read('--accent', '#4ea1ff'),
     };
+    this.darkTheme = document.documentElement.dataset.theme !== 'light';
+  }
+
+  /**
+   * Dessine le fond de carte routier (tuiles OpenStreetMap standard) sous le
+   * trajet. Retourne false si aucune tuile n'est encore disponible (hors-ligne
+   * ou chargement en cours), auquel cas le quadrillage local est utilisé.
+   */
+  private drawTileLayer(params: {
+    centerX: number;
+    centerY: number;
+    originX: number;
+    originY: number;
+    scale: number;
+  }): boolean {
+    if (!this.tileLayerEnabled) return false;
+    const ctx = this.ctx;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const view = visibleTiles({
+      width: this.width,
+      height: this.height,
+      centerX: params.centerX,
+      centerY: params.centerY,
+      originX: params.originX,
+      originY: params.originY,
+      scale: params.scale,
+      tileSize: 256 / dpr,
+      maxTiles: 64,
+    });
+    let drawn = 0;
+    const supportsFilter = typeof ctx.filter === 'string';
+    const useFilter = this.darkTheme && supportsFilter;
+    ctx.save();
+    if (useFilter) {
+      ctx.filter = 'invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.95)';
+    }
+    for (const tile of view.tiles) {
+      const key = `${view.z}/${tile.x}/${tile.y}`;
+      let entry = this.tileCache.get(key);
+      if (!entry) {
+        const image = new Image();
+        image.crossOrigin = 'anonymous';
+        image.decoding = 'async';
+        entry = { image, loaded: false, failed: false };
+        const entryRef = entry;
+        image.addEventListener('load', () => {
+          entryRef.loaded = true;
+          if (!this.destroyed) this.render();
+        });
+        image.addEventListener('error', () => {
+          entryRef.failed = true;
+          if (!this.destroyed) this.render();
+        });
+        image.src = `https://tile.openstreetmap.org/${view.z}/${tile.x}/${tile.y}.png`;
+        this.tileCache.set(key, entry);
+        if (this.tileCache.size > 400) {
+          const oldest = this.tileCache.keys().next().value;
+          if (oldest) this.tileCache.delete(oldest);
+        }
+      }
+      if (entry.loaded && entry.image.naturalWidth > 0) {
+        const size = tile.size;
+        ctx.drawImage(entry.image, tile.screenX, tile.screenY, size + 0.5, size + 0.5);
+        drawn++;
+      }
+    }
+    ctx.restore();
+    if (drawn > 0 && this.darkTheme && !supportsFilter) {
+      ctx.fillStyle = 'rgba(10,16,28,0.5)';
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
+    return drawn > 0;
   }
 
   private findNearest(clientX: number, clientY: number): ScreenPoint | null {
@@ -303,44 +393,47 @@ export class GpsMap {
       y: originY - (mercatorY(lat) - centerY) * scale,
     });
 
-    // Quadrillage géographique : pas choisi pour garder des labels lisibles
-    // à l'écran, même quand le trajet est étroit dans une seule direction.
     const meanLat = (minLat + maxLat) / 2;
-    const metersPerDegreeProjected = mercatorX(1) - mercatorX(0);
-    const pxPerDegreeLon = metersPerDegreeProjected * scale;
-    const pxPerDegreeLat =
-      (metersPerDegreeProjected * scale) / Math.max(0.05, Math.cos(toRadians(meanLat)));
-    const latStep = niceStep(48 / pxPerDegreeLat);
-    const lonStep = niceStep(110 / pxPerDegreeLon);
-    ctx.save();
-    ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = this.theme.grid;
-    ctx.fillStyle = this.theme.muted;
-    ctx.textBaseline = 'middle';
-    const firstLon = Math.ceil((minLon - lonStep * 0.5) / lonStep) * lonStep;
-    for (let lon = firstLon; lon <= maxLon + lonStep * 0.5; lon += lonStep) {
-      const x = project(0, lon).x;
-      if (x < plotLeft - 1 || x > plotRight + 1) continue;
-      ctx.beginPath();
-      ctx.moveTo(x, plotTop);
-      ctx.lineTo(x, plotBottom);
-      ctx.stroke();
-      ctx.textAlign = 'center';
-      ctx.fillText(formatCoordinate(lon, 'lon', lonStep), x, this.height - 9);
+    const baseMapDrawn = this.drawTileLayer({ centerX, centerY, originX, originY, scale });
+
+    // Sans tuiles disponibles (hors-ligne ou fond désactivé), quadrillage local.
+    if (!baseMapDrawn) {
+      const metersPerDegreeProjected = mercatorX(1) - mercatorX(0);
+      const pxPerDegreeLon = metersPerDegreeProjected * scale;
+      const pxPerDegreeLat =
+        (metersPerDegreeProjected * scale) / Math.max(0.05, Math.cos(toRadians(meanLat)));
+      const latStep = niceStep(48 / pxPerDegreeLat);
+      const lonStep = niceStep(110 / pxPerDegreeLon);
+      ctx.save();
+      ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = this.theme.grid;
+      ctx.fillStyle = this.theme.muted;
+      ctx.textBaseline = 'middle';
+      const firstLon = Math.ceil((minLon - lonStep * 0.5) / lonStep) * lonStep;
+      for (let lon = firstLon; lon <= maxLon + lonStep * 0.5; lon += lonStep) {
+        const x = project(0, lon).x;
+        if (x < plotLeft - 1 || x > plotRight + 1) continue;
+        ctx.beginPath();
+        ctx.moveTo(x, plotTop);
+        ctx.lineTo(x, plotBottom);
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillText(formatCoordinate(lon, 'lon', lonStep), x, this.height - 9);
+      }
+      const firstLat = Math.ceil((minLat - latStep * 0.5) / latStep) * latStep;
+      for (let lat = firstLat; lat <= maxLat + latStep * 0.5; lat += latStep) {
+        const y = project(lat, 0).y;
+        if (y < plotTop - 1 || y > plotBottom + 1) continue;
+        ctx.beginPath();
+        ctx.moveTo(plotLeft, y);
+        ctx.lineTo(plotRight, y);
+        ctx.stroke();
+        ctx.textAlign = 'left';
+        ctx.fillText(formatCoordinate(lat, 'lat', latStep), 4, y - 1);
+      }
+      ctx.restore();
     }
-    const firstLat = Math.ceil((minLat - latStep * 0.5) / latStep) * latStep;
-    for (let lat = firstLat; lat <= maxLat + latStep * 0.5; lat += latStep) {
-      const y = project(lat, 0).y;
-      if (y < plotTop - 1 || y > plotBottom + 1) continue;
-      ctx.beginPath();
-      ctx.moveTo(plotLeft, y);
-      ctx.lineTo(plotRight, y);
-      ctx.stroke();
-      ctx.textAlign = 'left';
-      ctx.fillText(formatCoordinate(lat, 'lat', latStep), 4, y - 1);
-    }
-    ctx.restore();
 
     // Tracé du ou des segments, échantillonné si nécessaire.
     const step = Math.max(1, Math.floor(track.points.length / MAX_RENDERED_POINTS));
@@ -444,7 +537,14 @@ export class GpsMap {
     const barPx = Math.max(20, Math.min(plotWidth * 0.6, scaleDistance / metersPerPixel));
     const scaleX = plotLeft;
     const scaleY = this.height - 24;
+    const scaleLabel = formatScaleDistance(scaleDistance);
     ctx.save();
+    ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
+    if (baseMapDrawn) {
+      const labelWidth = ctx.measureText(scaleLabel).width;
+      ctx.fillStyle = this.darkTheme ? 'rgba(12,18,28,0.65)' : 'rgba(255,255,255,0.82)';
+      ctx.fillRect(scaleX - 4, scaleY - 10, barPx + labelWidth + 16, 19);
+    }
     ctx.strokeStyle = this.theme.muted;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -454,10 +554,9 @@ export class GpsMap {
     ctx.lineTo(scaleX + barPx, scaleY - 4);
     ctx.stroke();
     ctx.fillStyle = this.theme.muted;
-    ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(formatScaleDistance(scaleDistance), scaleX + barPx + 6, scaleY + 1);
+    ctx.fillText(scaleLabel, scaleX + barPx + 6, scaleY + 1);
     ctx.restore();
 
     // Flèche du nord.
@@ -482,5 +581,23 @@ export class GpsMap {
     ctx.textBaseline = 'top';
     ctx.fillText('N', northX, northY + 3);
     ctx.restore();
+
+    if (baseMapDrawn) {
+      const attribution = '© OpenStreetMap contributors';
+      ctx.save();
+      ctx.font = '8px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const paddingX = 5;
+      const textWidth = ctx.measureText(attribution).width;
+      const boxHeight = 14;
+      const boxX = this.width - textWidth - paddingX * 2 - 4;
+      const boxY = this.height - boxHeight - 3;
+      ctx.fillStyle = this.darkTheme ? 'rgba(12,18,28,0.65)' : 'rgba(255,255,255,0.82)';
+      ctx.fillRect(boxX, boxY, textWidth + paddingX * 2, boxHeight);
+      ctx.fillStyle = this.darkTheme ? '#c9d1d9' : '#3b4252';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(attribution, boxX + paddingX, boxY + boxHeight / 2 + 0.5);
+      ctx.restore();
+    }
   }
 }

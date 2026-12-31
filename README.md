@@ -7,8 +7,9 @@ Application web locale pour lire et analyser les fichiers générés par **EV Da
 - **capture continue** : CSV série + fichier audio et/ou trace GPS GPX associés, avec
   lecture synchronisée.
 
-Traitement **100 % local dans le navigateur** : aucun fichier n'est envoyé sur Internet,
-aucune dépendance réseau à l'exécution.
+Traitement **100 % local dans le navigateur** : aucun fichier n'est envoyé sur Internet.
+Seul le fond de carte routier optionnel du bloc GPS charge des tuiles OpenStreetMap
+en ligne ; il peut être désactivé pour un usage entièrement hors-ligne.
 
 ## Format reconnu
 
@@ -179,10 +180,16 @@ restent fixes.
 
 ### GPS et synchronisation
 
-- **Bloc GPS** (affiché dès qu'un fichier GPX est chargé) : carte hors-ligne du trajet
-  (fond quadrillé latitude/longitude, échelle, flèche du nord), drapeau vert au départ,
-  drapeau damier à l'arrivée, et point mobile représentant la position au temps
-  courant.
+- **Infos du fichier GPX en haut** dans le bandeau commun Data / Audio / GPS : nom du
+  fichier, taille, nombre de points, distance totale et durée (le bloc est cliquable
+  pour changer de GPX).
+- **Bloc GPS** (affiché dès qu'un fichier GPX est chargé) : carte du trajet avec
+  **fond de carte routier OpenStreetMap** (tuiles claires, assombries automatiquement
+  en thème sombre ; attribution OpenStreetMap en bas de carte), échelle métrique,
+  flèche du nord, drapeau vert au départ, drapeau damier à l'arrivée, et point mobile
+  représentant la position au temps courant. La case **Fond de carte** permet de
+  désactiver les tuiles ; hors-ligne ou fond désactivé, le trajet et les repères
+  restent affichés sur un quadrillage latitude/longitude local.
 - Le point GPS suit le **temps relatif maître** : il se déplace avec la lecture et les
   déplacements de la timeline, en même temps que les courbes et l'audio.
 - **Synchronisation** : les horodatages absolus du GPX sont comparés à ceux du CSV
@@ -346,6 +353,7 @@ flatpak override --user --filesystem=~/Documents com.brave.Browser
   synchronisation restent disponibles.
 - Un seul CSV série, un seul CSV de capture simple, un seul audio et un seul GPX sont
   chargés à la fois (le dernier fichier importé remplace le précédent du même type).
-- La carte GPS est un rendu Canvas hors-ligne (quadrillage et échelle, sans tuiles
-  routières externes) ; le trajet, les drapeaux et le point synchronisé ne nécessitent
-  aucune connexion réseau.
+- Le fond de carte routier du bloc GPS utilise les tuiles OpenStreetMap en ligne
+  (nécessite Internet, conformément à l'attribution affichée). Sans réseau ou avec la
+  case **Fond de carte** décochée, le trajet, les drapeaux et le point synchronisé
+  restent disponibles sur le quadrillage local.

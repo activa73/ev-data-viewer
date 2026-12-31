@@ -491,13 +491,18 @@ select {
 
 .dataset-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-bottom: 8px;
 }
 
-.dataset-row.no-audio {
-  grid-template-columns: minmax(0, 1fr);
+.dataset-row.has-audio,
+.dataset-row.has-gpx {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+}
+
+.dataset-row.has-audio.has-gpx {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
 }
 
 .dataset-block {
@@ -1475,6 +1480,11 @@ select {
   font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.gps-basemap-toggle {
+  color: var(--muted);
+  font-size: 11.5px;
 }
 
 .gps-layout {
@@ -3135,7 +3145,10 @@ body.col-resizing {
     grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
   }
 
-  .dataset-row {
+  .dataset-row,
+  .dataset-row.has-audio,
+  .dataset-row.has-gpx,
+  .dataset-row.has-audio.has-gpx {
     grid-template-columns: minmax(0, 1fr);
   }
 }

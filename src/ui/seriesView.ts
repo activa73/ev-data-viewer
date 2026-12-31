@@ -112,6 +112,7 @@ const FILTER_TITLES: Record<ColumnFilterKey, string> = {
 const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
 const CURVES_KEY_PREFIX = 'ev-data-viewer.curves.v1.';
 const UNIT_KEY_PREFIX = 'ev-data-viewer.unit.v1.';
+const GPS_BASEMAP_KEY = 'ev-data-viewer.gps-basemap-v1';
 const FORMULA_HELP_HTML = `
   <div class="ft-title">Formule — couple ECU/DID</div>
   <div class="ft-row"><strong>Variables :</strong> <code>raw</code> (valeur brute décimale) · <code>hex</code> (valeur hexadécimale)</div>
@@ -140,6 +141,20 @@ function readStoredItem(key: string): string | null {
     return storage.getItem(key);
   } catch {
     return null;
+  }
+}
+
+function loadGpsBaseMapEnabled(): boolean {
+  return readStoredItem(GPS_BASEMAP_KEY) !== '0';
+}
+
+function saveGpsBaseMapEnabled(enabled: boolean): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(GPS_BASEMAP_KEY, enabled ? '1' : '0');
+  } catch {
+    // Stockage indisponible.
   }
 }
 
@@ -339,6 +354,8 @@ export class SeriesView {
   private readonly syncHintEl: HTMLElement;
   private readonly syncControls: Array<HTMLButtonElement | HTMLInputElement>;
   private readonly gpsPanel: HTMLElement;
+  private readonly gpsStatsBlock: HTMLElement;
+  private readonly gpsBaseMapInput: HTMLInputElement;
   private readonly gpsMapWrap: HTMLElement;
   private readonly gpsTitleEl: HTMLElement;
   private readonly gpsPositionEl: HTMLElement;
@@ -399,6 +416,16 @@ export class SeriesView {
             <div class="stat-card"><span class="stat-label">Fichier</span><span class="stat-value stat-text" data-stat="audio-name" title="">—</span></div>
             <div class="stat-card"><span class="stat-label">Taille</span><span class="stat-value" data-stat="audio-size">—</span></div>
             <div class="stat-card"><span class="stat-label">Durée</span><span class="stat-value" data-stat="audio">—</span></div>
+          </div>
+        </div>
+        <div class="dataset-block hidden" data-gpx-block data-action="change-gpx" role="button" tabindex="0" title="Cliquer pour changer le fichier GPX">
+          <div class="dataset-title">GPS</div>
+          <div class="dataset-grid">
+            <div class="stat-card"><span class="stat-label">Fichier</span><span class="stat-value stat-text" data-gps-stat="file-name" title="">—</span></div>
+            <div class="stat-card"><span class="stat-label">Taille</span><span class="stat-value" data-gps-stat="file-size">—</span></div>
+            <div class="stat-card"><span class="stat-label">Points</span><span class="stat-value" data-gps-stat="points">—</span></div>
+            <div class="stat-card"><span class="stat-label">Distance</span><span class="stat-value" data-gps-stat="distance">—</span></div>
+            <div class="stat-card"><span class="stat-label">Durée</span><span class="stat-value" data-gps-stat="duration">—</span></div>
           </div>
         </div>
       </div>
@@ -476,6 +503,9 @@ export class SeriesView {
             <span class="gps-file-name" data-gps-title>—</span>
           </div>
           <div class="analysis-actions">
+            <label class="check-inline gps-basemap-toggle" title="Afficher le fond de carte routier OpenStreetMap (nécessite Internet ; décocher pour un rendu hors-ligne)">
+              <input type="checkbox" data-gps-basemap checked /> Fond de carte
+            </label>
             <button type="button" class="btn small" data-action="change-gpx" title="Importer ou remplacer le fichier GPX">Changer le GPX</button>
           </div>
         </div>
@@ -497,10 +527,6 @@ export class SeriesView {
           </div>
           <aside class="gps-sidebar">
             <div class="gps-stats">
-              <div class="stat-card"><span class="stat-label">Fichier GPX</span><span class="stat-value stat-text" data-gps-file>—</span></div>
-              <div class="stat-card"><span class="stat-label">Points</span><span class="stat-value" data-gps-points>—</span></div>
-              <div class="stat-card"><span class="stat-label">Distance</span><span class="stat-value" data-gps-total-distance>—</span></div>
-              <div class="stat-card"><span class="stat-label">Durée</span><span class="stat-value" data-gps-duration>—</span></div>
               <div class="stat-card"><span class="stat-label">Début</span><span class="stat-value stat-text" data-gps-start>—</span></div>
               <div class="stat-card"><span class="stat-label">Fin</span><span class="stat-value stat-text" data-gps-end>—</span></div>
             </div>
@@ -816,6 +842,9 @@ export class SeriesView {
       query<HTMLButtonElement>(container, '[data-action="export-sync"]'),
     ];
     this.gpsPanel = query<HTMLElement>(container, '[data-gps-panel]');
+    this.gpsStatsBlock = query<HTMLElement>(container, '[data-gpx-block]');
+    this.gpsBaseMapInput = query<HTMLInputElement>(container, '[data-gps-basemap]');
+    this.gpsBaseMapInput.checked = loadGpsBaseMapEnabled();
     this.gpsMapWrap = query<HTMLElement>(container, '[data-gps-map-wrap]');
     this.gpsTitleEl = query<HTMLElement>(container, '[data-gps-title]');
     this.gpsPositionEl = query<HTMLElement>(container, '[data-gps-position]');
@@ -848,6 +877,7 @@ export class SeriesView {
     this.unsubscribePlayer = this.player.on(() => this.handlePlayerEvent());
     this.bindEvents();
     this.initSeriesColumnResizing();
+    this.updateGpsHeader();
     this.updateAudioHeader();
     this.updateSyncUi();
     this.updateTimeLabels();
@@ -1154,6 +1184,10 @@ export class SeriesView {
         this.gpxOffsetInput.value = String(Math.round(this.gpxOffsetSec * 1000));
         this.gpxOffsetInput.blur();
       }
+    });
+    this.gpsBaseMapInput.addEventListener('change', () => {
+      this.gpsMap?.setTileLayer(this.gpsBaseMapInput.checked);
+      saveGpsBaseMapEnabled(this.gpsBaseMapInput.checked);
     });
     this.tableHeader.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-filter-button]');
@@ -1505,6 +1539,7 @@ export class SeriesView {
     if (this.gpx) {
       this.gpsMap?.setTrack(this.gpx.track, series.startMs);
       this.restoreGpxOffsetForPair();
+      this.updateGpsHeader();
       this.updateGpsUi();
     }
     this.syncFromPlayer();
@@ -1623,13 +1658,6 @@ export class SeriesView {
         const element = this.gpsPanel.querySelector<HTMLElement>(selector);
         if (element) element.textContent = text;
       };
-      setStat('[data-gps-file]', fileName);
-      setStat('[data-gps-points]', String(track.points.length));
-      setStat('[data-gps-total-distance]', this.formatGpsDistance(track.distanceMeters));
-      setStat(
-        '[data-gps-duration]',
-        track.hasTimestamps ? formatClock(track.durationSec) : '—',
-      );
       setStat(
         '[data-gps-start]',
         track.startTimeMs != null ? formatTimestampLocal(track.startTimeMs) : '—',
@@ -1645,7 +1673,9 @@ export class SeriesView {
           this.seekToMaster(gpxRelCsvSec - this.gpxOffsetSec);
         },
       });
+      this.gpsMap.setTileLayer(this.gpsBaseMapInput.checked);
       this.gpsMap.setTrack(track, this.series?.startMs ?? 0);
+      this.updateGpsHeader();
       this.updateGpsUi();
       this.syncGpsPosition();
       if (this.series && !gpxMatchesCsvName(fileName, this.series.fileName)) {
@@ -1672,6 +1702,28 @@ export class SeriesView {
     this.gpxOffsetInput.value = '0';
     this.gpsPanel.classList.add('hidden');
     for (const control of this.gpxControls) control.disabled = true;
+    this.updateGpsHeader();
+  }
+
+  private updateGpsHeader(): void {
+    const gpx = this.gpx;
+    const hasGpx = gpx != null;
+    this.gpsStatsBlock.classList.toggle('hidden', !hasGpx);
+    this.datasetRow.classList.toggle('has-gpx', hasGpx);
+    if (!gpx) return;
+    const set = (name: string, text: string, title?: string): void => {
+      const element = this.gpsStatsBlock.querySelector<HTMLElement>(
+        `[data-gps-stat="${name}"]`,
+      );
+      if (!element) return;
+      element.textContent = text;
+      if (title !== undefined) element.title = title;
+    };
+    set('file-name', gpx.name, gpx.name);
+    set('file-size', formatFileSize(gpx.size));
+    set('points', String(gpx.track.points.length));
+    set('distance', this.formatGpsDistance(gpx.track.distanceMeters));
+    set('duration', gpx.track.hasTimestamps ? formatClock(gpx.track.durationSec) : '—');
   }
 
   private updateGpsUi(): void {
@@ -2886,7 +2938,7 @@ export class SeriesView {
     this.syncPanel.classList.toggle('hidden', !hasAudio);
     this.playbackHintEl.classList.toggle('hidden', hasAudio);
     this.audioStatsBlock.classList.toggle('hidden', !hasAudio);
-    this.datasetRow.classList.toggle('no-audio', !hasAudio);
+    this.datasetRow.classList.toggle('has-audio', hasAudio);
     if (!hasAudio && !this.timelinePlaying) this.playBtn.classList.remove('playing');
   }
 
