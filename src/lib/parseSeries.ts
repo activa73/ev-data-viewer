@@ -1,3 +1,4 @@
+import { computeDisplayRange } from './chartMath';
 import { parseCsv } from './csv';
 import { parseIsoTimestamp } from './time';
 import {
@@ -142,6 +143,14 @@ function buildSeriesData(input: SeriesBuildInput): SeriesData {
     if (!parameter.hasNumeric) {
       parameter.min = 0;
       parameter.max = 0;
+      parameter.scaleMin = 0;
+      parameter.scaleMax = 0;
+    } else {
+      const range = computeDisplayRange(parameter.points.map((point) => point.value));
+      if (range) {
+        parameter.scaleMin = range.min;
+        parameter.scaleMax = range.max;
+      }
     }
     const intervals: number[] = [];
     for (let i = 1; i < parameter.points.length; i++) {

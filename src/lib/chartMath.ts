@@ -113,3 +113,90 @@ export function formatRawTick(value: number): string {
   if (Math.abs(value) >= 1000) return value.toFixed(0);
   return value.toPrecision(4).replace(/\.?0+$/, '');
 }
+
+export interface DisplayRange {
+  min: number;
+  max: number;
+  /** Vrai si au moins une valeur extrême a été exclue de l'échelle. */
+  trimmed: boolean;
+}
+
+function sortedQuantile(sorted: number[], q: number): number {
+  const position = (sorted.length - 1) * q;
+  const lower = Math.floor(position);
+  const upper = Math.ceil(position);
+  if (lower === upper) return sorted[lower];
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
+}
+
+/**
+ * Bornes robustes pour l'échelle d'un graphique.
+ *
+ * Les valeurs situées au-delà de clôtures de Tukey éloignées
+ * (`Q1 - 3·IQR`, `Q3 + 3·IQR`) sont ignorées afin qu'une valeur aberrante
+ * isolée (capteur non initialisé, sentinelle, trame corrompue) ne comprime pas
+ * toute la courbe sur une ligne. Les signaux à valeur majoritaire constante
+ * (ex. 0 avec quelques valeurs utiles) sont traités récursivement sur les
+ * valeurs différentes du médian. Une distribution naturelle (rampe, valeurs
+ * réparties) conserve ses bornes réelles.
+ */
+function robustBounds(sorted: number[]): { min: number; max: number } {
+  const count = sorted.length;
+  if (count === 0) return { min: 0, max: 0 };
+  const fullMin = sorted[0];
+  const fullMax = sorted[count - 1];
+  if (count < 4 || fullMin === fullMax) return { min: fullMin, max: fullMax };
+
+  const q1 = sortedQuantile(sorted, 0.25);
+  const q3 = sortedQuantile(sorted, 0.75);
+  const iqr = q3 - q1;
+  if (iqr > 0) {
+    const lowFence = q1 - 3 * iqr;
+    const highFence = q3 + 3 * iqr;
+    let low = 0;
+    while (low < count && sorted[low] < lowFence) low++;
+    let high = count - 1;
+    while (high >= 0 && sorted[high] > highFence) high--;
+    if (low <= high) return { min: sorted[low], max: sorted[high] };
+    return { min: fullMin, max: fullMax };
+  }
+
+  // Plus de la moitié des valeurs sont identiques (IQR nul) : on analyse
+  // séparément les valeurs différentes du médian avant de les recombiner.
+  const median = q1;
+  const rest: number[] = [];
+  for (const value of sorted) {
+    if (value !== median) rest.push(value);
+  }
+  if (rest.length === 0) return { min: median, max: median };
+  if (rest.length === 1) {
+    const outlier = rest[0];
+    const magnitude = Math.abs(median);
+    if (count >= 8 && magnitude > 0 && Math.abs(outlier - median) > 50 * magnitude) {
+      return { min: median, max: median };
+    }
+    return { min: Math.min(median, outlier), max: Math.max(median, outlier) };
+  }
+  const restRange = robustBounds(rest);
+  return {
+    min: Math.min(median, restRange.min),
+    max: Math.max(median, restRange.max),
+  };
+}
+
+export function computeDisplayRange(
+  values: Iterable<number | null | undefined>,
+): DisplayRange | null {
+  const finite: number[] = [];
+  for (const value of values) {
+    if (value != null && Number.isFinite(value)) finite.push(value);
+  }
+  if (finite.length === 0) return null;
+  finite.sort((a, b) => a - b);
+  const bounds = robustBounds(finite);
+  return {
+    min: bounds.min,
+    max: bounds.max,
+    trimmed: bounds.min !== finite[0] || bounds.max !== finite[finite.length - 1],
+  };
+}

@@ -46,8 +46,11 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
 
 - Graphique temporel Canvas multi-paramètres avec zoom molette, déplacement par
   glisser, double-clic pour la vue complète, survol avec valeurs et trames.
-- Échelle en valeurs réelles (min/max communs aux courbes affichées), sans
-  normalisation en pourcentage ; cases **brut** / **calc** par paramètre.
+- Échelle en valeurs réelles (bornes communes aux courbes affichées), sans
+  normalisation en pourcentage ; cases **brut** / **calc** par paramètre. Les
+  échelles Y utilise une plage robuste par courbe : les valeurs extrêmes
+  isolées (sentinelles, trames corrompues, pics uniques) n'écrasent plus la
+  courbe, tout en restant intactes dans le tableau et les info-bulles.
 - **Graphiques par unité des grandeurs calculées** (section repliable sous le
   graphique principal, deux colonnes sur écran large) : dès qu'au moins deux
   unités différentes sont affichées parmi les courbes **calculées**, un

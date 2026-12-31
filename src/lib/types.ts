@@ -49,6 +49,9 @@ export interface ParameterSeries {
   points: SeriesPoint[];
   min: number;
   max: number;
+  /** Bornes robustes utilisées pour l'échelle Y (valeurs extrêmes isolées exclues). */
+  scaleMin?: number;
+  scaleMax?: number;
   hasNumeric: boolean;
   meanIntervalMs: number | null;
   medianIntervalMs: number | null;

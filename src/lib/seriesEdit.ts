@@ -1,3 +1,4 @@
+import { computeDisplayRange } from './chartMath';
 import type { ParameterSeries, SeriesData, SeriesPoint, SeriesRow } from './types';
 
 function median(values: number[]): number | null {
@@ -67,6 +68,14 @@ export function removeSeriesRows(series: SeriesData, rowIndexes: Iterable<number
     if (!parameter.hasNumeric) {
       parameter.min = 0;
       parameter.max = 0;
+      parameter.scaleMin = 0;
+      parameter.scaleMax = 0;
+    } else {
+      const range = computeDisplayRange(parameter.points.map((point) => point.value));
+      if (range) {
+        parameter.scaleMin = range.min;
+        parameter.scaleMax = range.max;
+      }
     }
     const intervals: number[] = [];
     for (let i = 1; i < parameter.points.length; i++) {

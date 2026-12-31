@@ -8,6 +8,7 @@ import { decodeAudioPeaks } from '../audio/waveformLoader';
 import {
   clamp,
   clampViewport,
+  computeDisplayRange,
   lastIndexAtOrBefore,
   zoomViewport,
   type Viewport,
@@ -1789,17 +1790,22 @@ export class SeriesView {
       let min = Number.POSITIVE_INFINITY;
       let max = Number.NEGATIVE_INFINITY;
       let hasNumeric = false;
+      const numericValues: number[] = [];
       for (const point of points) {
         if (point.value == null) continue;
         hasNumeric = true;
+        numericValues.push(point.value);
         if (point.value < min) min = point.value;
         if (point.value > max) max = point.value;
       }
+      const displayRange = computeDisplayRange(numericValues);
       result.set(parameter.key, {
         ...parameter,
         points,
         min: hasNumeric ? min : 0,
         max: hasNumeric ? max : 0,
+        scaleMin: displayRange ? displayRange.min : 0,
+        scaleMax: displayRange ? displayRange.max : 0,
         hasNumeric,
       });
     }

@@ -499,8 +499,10 @@ export class TimeSeriesChart {
     let rawLo = Number.POSITIVE_INFINITY;
     let rawHi = Number.NEGATIVE_INFINITY;
     for (const curve of curves) {
-      if (curve.parameter.min < rawLo) rawLo = curve.parameter.min;
-      if (curve.parameter.max > rawHi) rawHi = curve.parameter.max;
+      const curveMin = curve.parameter.scaleMin ?? curve.parameter.min;
+      const curveMax = curve.parameter.scaleMax ?? curve.parameter.max;
+      if (curveMin < rawLo) rawLo = curveMin;
+      if (curveMax > rawHi) rawHi = curveMax;
     }
     if (!Number.isFinite(rawLo) || !Number.isFinite(rawHi)) {
       rawLo = 0;
