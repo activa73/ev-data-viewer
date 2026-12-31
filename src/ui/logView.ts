@@ -33,6 +33,7 @@ type LogFilterKey =
   | 'hex'
   | 'decimal'
   | 'computed'
+  | 'unit'
   | 'nrc'
   | 'duration'
   | 'sentFrame'
@@ -47,6 +48,7 @@ const LOG_FILTER_TITLES: Record<LogFilterKey, string> = {
   hex: 'Data brute (0x)',
   decimal: 'Data brute (0d)',
   computed: 'Data calculé',
+  unit: 'Unité',
   nrc: 'NRC',
   duration: 'Durée',
   sentFrame: 'Trame envoyée (0x)',
@@ -116,6 +118,7 @@ export class LogView {
     hex: new Set(),
     decimal: new Set(),
     computed: new Set(),
+    unit: new Set(),
     nrc: new Set(),
     duration: new Set(),
     sentFrame: new Set(),
@@ -131,6 +134,7 @@ export class LogView {
     hex: [],
     decimal: [],
     computed: [],
+    unit: [],
     nrc: [],
     duration: [],
     sentFrame: [],
@@ -207,7 +211,7 @@ export class LogView {
                 <th><span class="table-header-label">Data brute <span class="label-lower">(0d)</span></span><button type="button" class="header-filter-btn" data-log-filter-button="decimal" title="Filtrer par data brute (0d)" aria-label="Filtrer par data brute (0d)">▾</button></th>
                 <th><span class="table-header-label">Formule</span></th>
                 <th><span class="table-header-label">Data calculé</span><button type="button" class="header-filter-btn" data-log-filter-button="computed" title="Filtrer par data calculé" aria-label="Filtrer par data calculé">▾</button></th>
-                <th><span class="table-header-label">Unité</span></th>
+                <th><span class="table-header-label">Unité</span><button type="button" class="header-filter-btn" data-log-filter-button="unit" title="Filtrer par unité" aria-label="Filtrer par unité">▾</button></th>
                 <th><span class="table-header-label">Message</span><button type="button" class="header-filter-btn" data-log-filter-button="message" title="Filtrer par message" aria-label="Filtrer par message">▾</button></th>
               </tr>
             </thead>
@@ -658,6 +662,31 @@ export class LogView {
       const other = tr.querySelector<HTMLInputElement>('.unit-input');
       if (other && other !== input) other.value = value;
     }
+    this.refreshUnitFilterOptions();
+    if (this.columnFilters.unit.size > 0) this.updateFilters();
+  }
+
+  private refreshUnitFilterOptions(): void {
+    const data = this.data;
+    if (!data) return;
+    const map = new Map<string, string>();
+    for (const row of data.rows) {
+      const value = this.filterValue('unit', row);
+      if (!map.has(value)) map.set(value, this.filterLabel('unit', row));
+    }
+    const entries = [...map.entries()].sort((a, b) => {
+      if (a[0] === EMPTY_FILTER) return 1;
+      if (b[0] === EMPTY_FILTER) return -1;
+      return a[1].localeCompare(b[1], 'fr', { numeric: true, sensitivity: 'base' });
+    });
+    const previous = this.columnFilters.unit;
+    const allowed = new Set(entries.map(([value]) => value));
+    for (const value of [...previous]) if (!allowed.has(value)) previous.delete(value);
+    this.filterOptions.unit = entries;
+    const button = this.filterButtons.get('unit');
+    if (button) button.disabled = entries.length === 0;
+    if (this.filterPopoverKey === 'unit') this.closeFilterPopover();
+    this.refreshFilterButton('unit');
   }
 
   private filterValue(key: LogFilterKey, row: LogRow): string {
@@ -679,6 +708,11 @@ export class LogView {
       case 'computed': {
         const text = this.computeRowFormula(row).text;
         return text === '' ? EMPTY_FILTER : text;
+      }
+      case 'unit': {
+        const key = this.rowFormulaKey(row);
+        const unit = key ? (this.units.get(key) ?? '').trim() : '';
+        return unit === '' ? EMPTY_FILTER : unit;
       }
       case 'nrc':
         return row.nrc || EMPTY_FILTER;
@@ -712,6 +746,11 @@ export class LogView {
       case 'computed': {
         const text = this.computeRowFormula(row).text;
         return text === '' ? '—' : text;
+      }
+      case 'unit': {
+        const key = this.rowFormulaKey(row);
+        const unit = key ? (this.units.get(key) ?? '').trim() : '';
+        return unit === '' ? '—' : unit;
       }
       case 'nrc':
         return row.nrc || '—';

@@ -63,7 +63,8 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   principal, qui reste inchangé. Le curseur de lecture, le survol, le clic de
   positionnement ainsi que le zoom et le déplacement de la fenêtre temporelle
   sont synchronisés sur tous les graphiques ; l'état replié/déplié est mémorisé.
-- Tableau virtuel (jusqu'à 100 000 lignes) avec filtres type Excel : une flèche dans
+- Tableau virtuel (jusqu'à 100 000 lignes) avec filtres type Excel (y compris sur
+  la colonne **Unité**) : une flèche dans
   l'en-tête des colonnes (ECU, DID, Paramètre, Valeur brute, Hex, Trame brute, Valeur
   calculée) ouvre un menu avec recherche, « Tout sélectionner », cases à cocher et
   boutons OK / Annuler / Effacer ; les filtres actifs et leurs valeurs multiples sont

@@ -83,7 +83,8 @@ type ColumnFilterKey =
   | 'parameterKey'
   | 'rawValue'
   | 'hex'
-  | 'computed';
+  | 'computed'
+  | 'unit';
 const FILTER_TITLES: Record<ColumnFilterKey, string> = {
   ecu: 'ECU (0x)',
   did: 'DID (0x)',
@@ -91,6 +92,7 @@ const FILTER_TITLES: Record<ColumnFilterKey, string> = {
   rawValue: 'Data brute (0d)',
   hex: 'Data brute (0x)',
   computed: 'Data calculé',
+  unit: 'Unité',
 };
 const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
 const CURVES_KEY_PREFIX = 'ev-data-viewer.curves.v1.';
@@ -234,6 +236,7 @@ export class SeriesView {
     rawValue: new Set<string>(),
     hex: new Set<string>(),
     computed: new Set<string>(),
+    unit: new Set<string>(),
   };
   private readonly filterOptions: Record<ColumnFilterKey, Array<[string, string]>> = {
     ecu: [],
@@ -242,6 +245,7 @@ export class SeriesView {
     rawValue: [],
     hex: [],
     computed: [],
+    unit: [],
   };
   private readonly filterButtons = new Map<ColumnFilterKey, HTMLButtonElement>();
   private filterPopoverKey: ColumnFilterKey | null = null;
@@ -513,7 +517,7 @@ export class SeriesView {
             <div><span class="table-header-label">Data brute <span class="label-lower">(0d)</span></span><button type="button" class="header-filter-btn" data-filter-button="rawValue" title="Filtrer par data brute (0d)" aria-label="Filtrer par data brute (0d)">▾</button></div>
             <div class="formula-header" data-formula-help>Formule</div>
             <div><span class="table-header-label">Data calculé</span><button type="button" class="header-filter-btn" data-filter-button="computed" title="Filtrer par data calculé" aria-label="Filtrer par data calculé">▾</button></div>
-            <div>Unité</div>
+            <div><span class="table-header-label">Unité</span><button type="button" class="header-filter-btn" data-filter-button="unit" title="Filtrer par unité" aria-label="Filtrer par unité">▾</button></div>
           </div>
           <div class="table-spacer" data-table-spacer>
             <div class="table-rows" data-table-rows></div>
@@ -1244,6 +1248,7 @@ export class SeriesView {
     this.refreshChipStates();
     this.renderVirtualRows();
     this.applyChartData();
+    this.buildFilterOptions();
     this.updateFilters();
   }
 
@@ -2142,6 +2147,24 @@ export class SeriesView {
     );
 
     this.rebuildComputedFilterOptions();
+    this.rebuildUnitFilterOptions();
+  }
+
+  private rebuildUnitFilterOptions(): void {
+    const series = this.series;
+    if (!series) return;
+    const values = new Map<string, string>();
+    for (const parameter of series.parameters) {
+      const unit = (this.units.get(parameter.key) ?? '').trim();
+      const value = unit === '' ? EMPTY_FILTER : unit;
+      if (!values.has(value)) values.set(value, unit === '' ? '—' : unit);
+    }
+    const entries = [...values.entries()].sort((a, b) => {
+      if (a[0] === EMPTY_FILTER) return 1;
+      if (b[0] === EMPTY_FILTER) return -1;
+      return a[1].localeCompare(b[1], 'fr', { numeric: true, sensitivity: 'base' });
+    });
+    this.fillFilterOptions('unit', entries);
   }
 
   private rebuildComputedFilterOptions(): void {
@@ -2812,6 +2835,11 @@ export class SeriesView {
         const value = text === '' ? EMPTY_FILTER : text;
         if (!filters.computed.has(value)) return false;
       }
+      if (filters.unit.size > 0) {
+        const unit = (this.units.get(row.parameterKey) ?? '').trim();
+        const value = unit === '' ? EMPTY_FILTER : unit;
+        if (!filters.unit.has(value)) return false;
+      }
       return true;
     });
     this.filteredPosition = new Map(this.filteredRows.map((row, position) => [row.index, position]));
@@ -2956,6 +2984,8 @@ export class SeriesView {
       this.chartDataTimer = null;
       this.applyChartData();
     }, 150);
+    this.rebuildUnitFilterOptions();
+    if (this.columnFilters.unit.size > 0) this.updateFilters();
     this.scheduleUnitSave(parameterKey, value);
   }
 
