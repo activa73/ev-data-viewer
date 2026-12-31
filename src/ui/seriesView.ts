@@ -818,6 +818,10 @@ export class SeriesView {
           <div class="modal-body">
             <div class="pdf-options">
               <label class="pdf-option">
+                <input type="checkbox" data-pdf-option="charts" checked />
+                <span><strong>Graphiques</strong><small data-pdf-hint="Graphique principal, graphiques par unité et onde audio">Graphique principal, graphiques par unité et onde audio</small></span>
+              </label>
+              <label class="pdf-option">
                 <input type="checkbox" data-pdf-option="gps" checked />
                 <span><strong>GPS</strong><small data-pdf-hint="Trajet, drapeaux départ/arrivée, distance et durée">Trajet, drapeaux départ/arrivée, distance et durée</small></span>
               </label>
@@ -832,10 +836,6 @@ export class SeriesView {
               <label class="pdf-option">
                 <input type="checkbox" data-pdf-option="measures" checked />
                 <span><strong>Mesures</strong><small data-pdf-hint="Synthèse des données, valeurs moyennes et chronologie des changements">Synthèse des données, valeurs moyennes et chronologie des changements</small></span>
-              </label>
-              <label class="pdf-option">
-                <input type="checkbox" data-pdf-option="charts" checked />
-                <span><strong>Graphiques</strong><small data-pdf-hint="Graphique principal, graphiques par unité et onde audio">Graphique principal, graphiques par unité et onde audio</small></span>
               </label>
             </div>
             <div class="dialog-note" data-pdf-options-note></div>
