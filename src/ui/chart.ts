@@ -107,7 +107,6 @@ export class TimeSeriesChart {
   private rawKeys = new Set<string>();
   private calcKeys = new Set<string>();
   private parameterFilter: Set<string> | null = null;
-  private unitLabel = '';
   private domain: Viewport = { start: 0, end: 1 };
   private viewportState: Viewport = { start: 0, end: 1 };
   private playhead: number | null = null;
@@ -385,12 +384,6 @@ export class TimeSeriesChart {
     this.render();
   }
 
-  setUnitLabel(label: string): void {
-    if (this.unitLabel === label) return;
-    this.unitLabel = label;
-    this.render();
-  }
-
   /** Affiche le curseur de survol sans afficher d'info-bulle (synchronisation). */
   setHoverCursor(relSec: number | null): void {
     if (this.hoverRel === relSec) return;
@@ -519,17 +512,6 @@ export class TimeSeriesChart {
     }
     const yOfRaw = (value: number): number =>
       top + plotHeight - ((value - rawLo) / (rawHi - rawLo)) * plotHeight;
-
-    // Unité rappelée au-dessus de l'échelle Y (graphiques par unité).
-    if (this.unitLabel) {
-      ctx.save();
-      ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = this.theme.muted;
-      ctx.fillText(`Unité : ${this.unitLabel}`, left, 9);
-      ctx.restore();
-    }
 
     // Grille horizontale + graduations Y
     ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';

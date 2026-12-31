@@ -1876,7 +1876,6 @@ export class SeriesView {
     }
     chart.setVisibleCurves(new Set<string>(), this.calcKeys);
     chart.setParameterFilter(new Set(group.parameterKeys));
-    chart.setUnitLabel(group.unit);
     if (initialize) {
       chart.setDomain(this.domain.start, this.domain.end);
       chart.setViewport(this.viewport);

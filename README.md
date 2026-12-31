@@ -58,7 +58,7 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   graphique principal, deux colonnes sur écran large) : dès qu'au moins deux
   unités différentes sont affichées parmi les courbes **calculées**, un
   graphique par unité (`V`, `A`, `%`, **Sans unité**…) est ajouté avec sa propre
-  échelle Y et l'unité rappelée dans l'en-tête et sur l'axe. Les valeurs brutes
+  échelle Y et l'unité rappelée une seule fois dans l'en-tête du graphique. Les valeurs brutes
   ne sont pas réparties par unité et restent uniquement sur le graphique
   principal, qui reste inchangé. Le curseur de lecture, le survol, le clic de
   positionnement ainsi que le zoom et le déplacement de la fenêtre temporelle
