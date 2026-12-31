@@ -2751,10 +2751,18 @@ body.col-resizing {
   cursor: not-allowed;
 }
 
+.csp-card .active-filters {
+  flex: none;
+}
+
 .csp-table-wrap {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+}
+
+.csp-filter-popover {
+  z-index: 400;
 }
 
 .csp-table {
@@ -2784,6 +2792,21 @@ body.col-resizing {
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
+}
+
+.csp-th-inner {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.csp-th-inner.filtered .table-header-label {
+  color: var(--accent);
+}
+
+.csp-th-inner .header-filter-btn {
+  flex: 0 0 auto;
 }
 
 .csp-table th:nth-child(1) {

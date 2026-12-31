@@ -146,7 +146,9 @@ restent fixes.
   (préremplie d’après le code `UN` quand la correspondance est connue), statut et
   colonne **Exporter vers la bibliothèque** avec une case à cocher par ligne.
   Les lignes dont le couple `ECU-DID` possède déjà une formule sont surlignées et
-  leur formule actuelle est affichée.
+  leur formule actuelle est affichée. Chaque colonne dispose d’un filtre type Excel
+  (`▾` dans l’en-tête : recherche, cases à cocher, tout sélectionner, OK / Annuler /
+  Effacer) avec rappel des filtres actifs au-dessus du tableau.
 - La conversion traduit les octets Car Scanner en `byte(n)` (`A` = `byte(0)`, `B` =
   `byte(1)`, …, `AA` = `byte(26)`), `SIGNED(x)` en `signed8(x)`, `FLOAT32(A,B,C,D)`
   en `float32(byte(0), byte(1), byte(2), byte(3))` et les opérateurs bit à bit `@&`,

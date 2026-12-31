@@ -32,6 +32,66 @@ type Tab = 'series' | 'log';
 const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
 const UNIT_KEY_PREFIX = 'ev-data-viewer.unit.v1.';
 
+type CspFilterKey =
+  | 'key'
+  | 'name'
+  | 'command'
+  | 'baseFormula'
+  | 'convertedFormula'
+  | 'existing'
+  | 'unit'
+  | 'status';
+
+const CSP_FILTER_KEYS: CspFilterKey[] = [
+  'key',
+  'name',
+  'command',
+  'baseFormula',
+  'convertedFormula',
+  'existing',
+  'unit',
+  'status',
+];
+
+const CSP_FILTER_TITLES: Record<CspFilterKey, string> = {
+  key: 'ECU-DID',
+  name: 'Paramètre',
+  command: 'Commande',
+  baseFormula: 'Formule CSP',
+  convertedFormula: 'Formule convertie',
+  existing: 'Formule actuelle',
+  unit: 'Unité',
+  status: 'Statut',
+};
+
+const CSP_EMPTY_FILTER = '__empty__';
+
+function emptyCspFilters(): Record<CspFilterKey, Set<string>> {
+  return {
+    key: new Set<string>(),
+    name: new Set<string>(),
+    command: new Set<string>(),
+    baseFormula: new Set<string>(),
+    convertedFormula: new Set<string>(),
+    existing: new Set<string>(),
+    unit: new Set<string>(),
+    status: new Set<string>(),
+  };
+}
+
+function emptyCspFilterOptions(): Record<CspFilterKey, Array<[string, string]>> {
+  return {
+    key: [],
+    name: [],
+    command: [],
+    baseFormula: [],
+    convertedFormula: [],
+    existing: [],
+    unit: [],
+    status: [],
+  };
+}
+
 const DEMO_FILES: Array<{ name: string; type: string }> = [
   { name: '20261230-203828_Simple.csv', type: 'text/csv' },
   { name: '20261229-175116_OBDCaptureSeries.csv', type: 'text/csv' },
@@ -112,6 +172,13 @@ export class App {
   private readonly cspTableBody: HTMLElement;
   private readonly cspSummary: HTMLElement;
   private readonly cspExportBtn: HTMLButtonElement;
+  private readonly cspActiveFilters: HTMLElement;
+  private readonly cspFilterPopover: HTMLElement;
+  private readonly cspFilterPopoverTitle: HTMLElement;
+  private readonly cspFilterSearchWrap: HTMLElement;
+  private readonly cspFilterSearchInput: HTMLInputElement;
+  private readonly cspFilterSelectAll: HTMLInputElement;
+  private readonly cspFilterList: HTMLElement;
   private readonly settingsInputs: Record<string, HTMLInputElement>;
   private readonly ecuFileInput: HTMLInputElement;
   private readonly ecuFileLink: HTMLButtonElement;
@@ -138,6 +205,10 @@ export class App {
   private readonly cspUnits = new Map<number, string>();
   private readonly cspExistingFormulas = new Map<string, string>();
   private readonly cspChoices = new Map<number, CspFormulaChoice>();
+  private cspFilters: Record<CspFilterKey, Set<string>> = emptyCspFilters();
+  private cspFilterOptions: Record<CspFilterKey, Array<[string, string]>> =
+    emptyCspFilterOptions();
+  private cspFilterPopoverKey: CspFilterKey | null = null;
   private busyDepth = 0;
   private dragDepth = 0;
 
@@ -352,18 +423,19 @@ export class App {
               <button type="button" class="btn small primary" data-action="csp-export" data-csp-export disabled>Exporter</button>
             </div>
           </div>
+          <div class="active-filters hidden" data-csp-active-filters></div>
           <div class="csp-table-wrap">
             <table class="csp-table">
               <thead>
                 <tr>
-                  <th>ECU-DID</th>
-                  <th>Paramètre</th>
-                  <th>Commande</th>
-                  <th>Formule CSP</th>
-                  <th>Formule convertie</th>
-                  <th>Formule actuelle</th>
-                  <th>Unité</th>
-                  <th>Statut</th>
+                  <th><div class="csp-th-inner"><span class="table-header-label">ECU-DID</span><button type="button" class="header-filter-btn" data-csp-filter-button="key" title="Filtrer par ECU-DID" aria-label="Filtrer par ECU-DID">▾</button></div></th>
+                  <th><div class="csp-th-inner"><span class="table-header-label">Paramètre</span><button type="button" class="header-filter-btn" data-csp-filter-button="name" title="Filtrer par paramètre" aria-label="Filtrer par paramètre">▾</button></div></th>
+                  <th><div class="csp-th-inner"><span class="table-header-label">Commande</span><button type="button" class="header-filter-btn" data-csp-filter-button="command" title="Filtrer par commande" aria-label="Filtrer par commande">▾</button></div></th>
+                  <th><div class="csp-th-inner"><span class="table-header-label">Formule CSP</span><button type="button" class="header-filter-btn" data-csp-filter-button="baseFormula" title="Filtrer par formule CSP" aria-label="Filtrer par formule CSP">▾</button></div></th>
+                  <th><div class="csp-th-inner"><span class="table-header-label">Formule convertie</span><button type="button" class="header-filter-btn" data-csp-filter-button="convertedFormula" title="Filtrer par formule convertie" aria-label="Filtrer par formule convertie">▾</button></div></th>
+                  <th><div class="csp-th-inner"><span class="table-header-label">Formule actuelle</span><button type="button" class="header-filter-btn" data-csp-filter-button="existing" title="Filtrer par formule actuelle" aria-label="Filtrer par formule actuelle">▾</button></div></th>
+                  <th><div class="csp-th-inner"><span class="table-header-label">Unité</span><button type="button" class="header-filter-btn" data-csp-filter-button="unit" title="Filtrer par unité" aria-label="Filtrer par unité">▾</button></div></th>
+                  <th><div class="csp-th-inner"><span class="table-header-label">Statut</span><button type="button" class="header-filter-btn" data-csp-filter-button="status" title="Filtrer par statut" aria-label="Filtrer par statut">▾</button></div></th>
                   <th class="csp-check-col">Exporter vers la bibliothèque</th>
                 </tr>
               </thead>
@@ -374,6 +446,21 @@ export class App {
             <span class="csp-foot-note">Les formules déjà présentes restent inchangées par défaut ; choisissez « Remplacer par la convertie » pour les mettre à jour. Les unités saisies sont exportées avec les formules (les champs vides sont ignorés). En cas de doublon ECU-DID, la dernière ligne cochée est retenue.</span>
             <button type="button" class="btn small" data-action="close-csp">Fermer</button>
           </div>
+        </div>
+      </div>
+      <div class="filter-popover csp-filter-popover hidden" data-csp-filter-popover>
+        <div class="filter-popover-head">
+          <span class="filter-popover-title" data-csp-popover-title></span>
+          <button type="button" class="btn small icon-btn" data-csp-popover-close title="Fermer" aria-label="Fermer">${ICONS.close}</button>
+        </div>
+        <div class="filter-popover-search" data-csp-popover-search-wrap><input type="search" data-csp-popover-search placeholder="Rechercher une valeur…" /></div>
+        <label class="filter-option filter-select-all"><input type="checkbox" data-csp-filter-select-all /><span>Tout sélectionner</span></label>
+        <div class="filter-popover-list" data-csp-popover-list></div>
+        <div class="filter-popover-foot">
+          <button type="button" class="btn small" data-csp-popover-clear>Effacer</button>
+          <span class="filter-popover-spacer"></span>
+          <button type="button" class="btn small" data-csp-popover-cancel>Annuler</button>
+          <button type="button" class="btn small primary" data-csp-popover-ok>OK</button>
         </div>
       </div>
     `;
@@ -397,6 +484,13 @@ export class App {
     this.cspTableBody = query(root, '[data-csp-tbody]');
     this.cspSummary = query(root, '[data-csp-summary]');
     this.cspExportBtn = query(root, '[data-csp-export]');
+    this.cspActiveFilters = query(root, '[data-csp-active-filters]');
+    this.cspFilterPopover = query(root, '[data-csp-filter-popover]');
+    this.cspFilterPopoverTitle = query(root, '[data-csp-popover-title]');
+    this.cspFilterSearchWrap = query(root, '[data-csp-popover-search-wrap]');
+    this.cspFilterSearchInput = query(root, '[data-csp-popover-search]');
+    this.cspFilterSelectAll = query(root, '[data-csp-filter-select-all]');
+    this.cspFilterList = query(root, '[data-csp-popover-list]');
     this.settingsInputs = Object.fromEntries(
       [...root.querySelectorAll<HTMLInputElement>('[data-setting]')].map((input) => [
         input.dataset.setting ?? '',
@@ -523,6 +617,68 @@ export class App {
         }
       }
     });
+    this.cspOverlay.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
+        '[data-csp-filter-button]',
+      );
+      if (!button || button.disabled) return;
+      const key = button.dataset.cspFilterButton as CspFilterKey | undefined;
+      if (!key) return;
+      if (this.cspFilterPopoverKey === key) this.closeCspFilterPopover();
+      else this.openCspFilterPopover(key, button);
+    });
+    this.cspActiveFilters.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-csp-clear-filter]');
+      if (!button) return;
+      const key = button.dataset.cspClearFilter as CspFilterKey | undefined;
+      if (!key || !(key in this.cspFilters)) return;
+      this.cspFilters[key].clear();
+      if (this.cspFilterPopoverKey === key) this.closeCspFilterPopover();
+      this.refreshCspFilterButton(key);
+      this.applyCspFilters();
+    });
+    this.cspFilterPopover.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-csp-popover-close], [data-csp-popover-cancel]')) {
+        this.closeCspFilterPopover();
+        return;
+      }
+      if (target.closest('[data-csp-popover-clear]')) {
+        const key = this.cspFilterPopoverKey;
+        if (!key) return;
+        this.cspFilters[key].clear();
+        this.refreshCspFilterButton(key);
+        this.applyCspFilters();
+        this.closeCspFilterPopover();
+        return;
+      }
+      if (target.closest('[data-csp-popover-ok]')) this.applyCspFilterPopover();
+    });
+    this.cspFilterPopover.addEventListener('change', (event) => {
+      const target = event.target as HTMLInputElement;
+      if (target === this.cspFilterSelectAll) {
+        for (const option of this.visibleCspFilterInputs()) option.checked = target.checked;
+        this.updateCspSelectAllState();
+        return;
+      }
+      if (!target.matches('[data-csp-filter-option]')) return;
+      this.updateCspSelectAllState();
+    });
+    this.cspFilterSearchInput.addEventListener('input', () => {
+      const needle = this.cspFilterSearchInput.value.trim().toLowerCase();
+      for (const option of this.cspFilterList.querySelectorAll<HTMLElement>('.filter-option')) {
+        const haystack = option.dataset.search ?? '';
+        option.classList.toggle('hidden', needle !== '' && !haystack.includes(needle));
+      }
+      this.updateCspSelectAllState();
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (this.cspFilterPopoverKey == null) return;
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('[data-csp-filter-popover], [data-csp-filter-button]')) return;
+      this.closeCspFilterPopover();
+    });
     this.settingsOverlay.addEventListener('input', (event) => {
       const input = event.target as HTMLInputElement;
       const key = input.dataset.setting as keyof VehicleSettings | undefined;
@@ -543,6 +699,10 @@ export class App {
       void this.importFormulaLibrary(file);
     });
     window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && this.cspFilterPopoverKey != null) {
+        this.closeCspFilterPopover();
+        return;
+      }
       if (event.key === 'Escape' && !this.cspOverlay.classList.contains('hidden')) {
         this.closeCspModal();
         return;
@@ -788,6 +948,8 @@ export class App {
       this.cspUnits.clear();
       this.cspExistingFormulas.clear();
       this.cspChoices.clear();
+      this.cspFilters = emptyCspFilters();
+      this.closeCspFilterPopover();
       const existingKeys = new Set<string>();
       for (const entry of entries) {
         let existingUnit = '';
@@ -819,7 +981,9 @@ export class App {
           existingUnit.trim() !== '' ? existingUnit : proposedUnit,
         );
       }
+      this.buildCspFilterOptions();
       this.renderCspTable(entries);
+      this.renderCspActiveFilters();
       this.updateCspSelectionUi();
       this.cspOverlay.classList.remove('hidden');
     } catch (error) {
@@ -831,9 +995,231 @@ export class App {
     }
   }
 
+  private cspEntryFilterValue(entry: CspEntry, key: CspFilterKey): string {
+    switch (key) {
+      case 'key':
+        return entry.key;
+      case 'name':
+        return entry.name;
+      case 'command':
+        return entry.command;
+      case 'baseFormula':
+        return entry.baseFormula;
+      case 'convertedFormula':
+        return entry.convertedFormula ?? '';
+      case 'existing':
+        return entry.key ? (this.cspExistingFormulas.get(entry.key) ?? '') : '';
+      case 'unit':
+        return (this.cspUnits.get(entry.index) ?? '').trim();
+      case 'status':
+        return entry.exportable
+          ? 'Convertible'
+          : (entry.conversionError ?? 'Non convertible');
+    }
+  }
+
+  private matchesCspFilters(entry: CspEntry): boolean {
+    for (const key of CSP_FILTER_KEYS) {
+      const selected = this.cspFilters[key];
+      if (selected.size === 0) continue;
+      const raw = this.cspEntryFilterValue(entry, key);
+      const value = raw === '' ? CSP_EMPTY_FILTER : raw;
+      if (!selected.has(value)) return false;
+    }
+    return true;
+  }
+
+  private visibleCspEntries(): CspEntry[] {
+    return this.cspEntries.filter((entry) => this.matchesCspFilters(entry));
+  }
+
+  private buildCspFilterOptions(): void {
+    const maps: Record<CspFilterKey, Map<string, string>> = {
+      key: new Map(),
+      name: new Map(),
+      command: new Map(),
+      baseFormula: new Map(),
+      convertedFormula: new Map(),
+      existing: new Map(),
+      unit: new Map(),
+      status: new Map(),
+    };
+    for (const entry of this.cspEntries) {
+      for (const key of CSP_FILTER_KEYS) {
+        const raw = this.cspEntryFilterValue(entry, key);
+        const value = raw === '' ? CSP_EMPTY_FILTER : raw;
+        const label = raw === '' ? '—' : raw;
+        if (!maps[key].has(value)) maps[key].set(value, label);
+      }
+    }
+    for (const key of CSP_FILTER_KEYS) {
+      const entries = [...maps[key].entries()].sort((a, b) => {
+        if (a[0] === CSP_EMPTY_FILTER) return 1;
+        if (b[0] === CSP_EMPTY_FILTER) return -1;
+        return a[1].localeCompare(b[1], 'fr', { numeric: true, sensitivity: 'base' });
+      });
+      const allowed = new Set(entries.map(([value]) => value));
+      for (const value of [...this.cspFilters[key]]) {
+        if (!allowed.has(value)) this.cspFilters[key].delete(value);
+      }
+      this.cspFilterOptions[key] = entries;
+      const button = this.cspOverlay.querySelector<HTMLButtonElement>(
+        `[data-csp-filter-button="${key}"]`,
+      );
+      if (button) button.disabled = entries.length === 0;
+      this.refreshCspFilterButton(key);
+    }
+  }
+
+  private refreshCspFilterButton(key: CspFilterKey): void {
+    const button = this.cspOverlay.querySelector<HTMLButtonElement>(
+      `[data-csp-filter-button="${key}"]`,
+    );
+    if (!button) return;
+    const labelByValue = new Map(this.cspFilterOptions[key]);
+    const selectedLabels = [...this.cspFilters[key]].map(
+      (value) => labelByValue.get(value) ?? value,
+    );
+    const active = selectedLabels.length > 0;
+    button.classList.toggle('active', active);
+    button.parentElement?.classList.toggle('filtered', active);
+    button.title =
+      `${CSP_FILTER_TITLES[key]} : ` +
+      (active ? selectedLabels.join(', ') : 'toutes les valeurs');
+    button.setAttribute(
+      'aria-label',
+      `${CSP_FILTER_TITLES[key]} — ${active ? selectedLabels.join(', ') : 'toutes les valeurs'}`,
+    );
+  }
+
+  private visibleCspFilterInputs(): HTMLInputElement[] {
+    return Array.from(this.cspFilterList.querySelectorAll<HTMLElement>('.filter-option'))
+      .filter((option) => !option.classList.contains('hidden'))
+      .map((option) => option.querySelector<HTMLInputElement>('[data-csp-filter-option]'))
+      .filter((input): input is HTMLInputElement => input != null);
+  }
+
+  private updateCspSelectAllState(): void {
+    const visible = this.visibleCspFilterInputs();
+    const checked = visible.filter((input) => input.checked).length;
+    this.cspFilterSelectAll.checked = visible.length > 0 && checked === visible.length;
+    this.cspFilterSelectAll.indeterminate = checked > 0 && checked < visible.length;
+  }
+
+  private openCspFilterPopover(key: CspFilterKey, anchor: HTMLElement): void {
+    const entries = this.cspFilterOptions[key];
+    if (!entries || entries.length === 0) return;
+    if (this.cspFilterPopoverKey != null) this.closeCspFilterPopover();
+    this.cspFilterPopoverKey = key;
+    this.cspFilterPopoverTitle.textContent = `${CSP_FILTER_TITLES[key]} (${entries.length})`;
+    this.cspFilterSearchInput.value = '';
+    this.cspFilterSearchWrap.classList.toggle('hidden', entries.length <= 6);
+    const selected = this.cspFilters[key];
+    this.cspFilterList.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (const [value, label] of entries) {
+      const option = document.createElement('label');
+      option.className = 'filter-option';
+      option.dataset.search = `${label} ${value}`.toLowerCase();
+      option.title = label;
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.dataset.cspFilterOption = '';
+      input.value = value;
+      input.checked = selected.has(value);
+      const text = document.createElement('span');
+      text.textContent = label;
+      option.append(input, text);
+      fragment.appendChild(option);
+    }
+    this.cspFilterList.appendChild(fragment);
+    this.updateCspSelectAllState();
+    this.cspFilterPopover.classList.remove('hidden');
+    const rect = anchor.getBoundingClientRect();
+    const popRect = this.cspFilterPopover.getBoundingClientRect();
+    let left = rect.left;
+    if (left + popRect.width > window.innerWidth - 8) {
+      left = window.innerWidth - popRect.width - 8;
+    }
+    let top = rect.bottom + 4;
+    if (top + popRect.height > window.innerHeight - 8) {
+      top = rect.top - popRect.height - 4;
+    }
+    this.cspFilterPopover.style.left = `${Math.max(8, left)}px`;
+    this.cspFilterPopover.style.top = `${Math.max(8, top)}px`;
+    if (!this.cspFilterSearchWrap.classList.contains('hidden')) {
+      this.cspFilterSearchInput.focus();
+    }
+  }
+
+  private applyCspFilterPopover(): void {
+    const key = this.cspFilterPopoverKey;
+    if (!key) return;
+    const selected = new Set(
+      Array.from(
+        this.cspFilterList.querySelectorAll<HTMLInputElement>(
+          '[data-csp-filter-option]:checked',
+        ),
+        (input) => input.value,
+      ),
+    );
+    this.cspFilters[key] = selected;
+    this.refreshCspFilterButton(key);
+    this.applyCspFilters();
+    this.closeCspFilterPopover();
+  }
+
+  private closeCspFilterPopover(): void {
+    if (this.cspFilterPopoverKey == null) return;
+    this.cspFilterPopoverKey = null;
+    this.cspFilterPopover.classList.add('hidden');
+  }
+
+  private applyCspFilters(): void {
+    const visible = this.visibleCspEntries();
+    this.renderCspTable(visible);
+    this.renderCspActiveFilters();
+    this.updateCspSelectionUi();
+  }
+
+  private renderCspActiveFilters(): void {
+    const chips: HTMLElement[] = [];
+    for (const key of CSP_FILTER_KEYS) {
+      const selected = this.cspFilters[key];
+      if (selected.size === 0) continue;
+      const labelByValue = new Map(this.cspFilterOptions[key]);
+      const labels = [...selected].map((value) => labelByValue.get(value) ?? value);
+      const display =
+        labels.length <= 3
+          ? labels.join(', ')
+          : `${labels.slice(0, 3).join(', ')} +${labels.length - 3}`;
+      const chip = document.createElement('span');
+      chip.className = 'active-filter-chip';
+      const text = document.createElement('span');
+      text.textContent = `${CSP_FILTER_TITLES[key]} : ${display}`;
+      text.title = `${CSP_FILTER_TITLES[key]} : ${labels.join(', ')}`;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'active-filter-remove';
+      remove.textContent = '×';
+      remove.title = 'Retirer ce filtre';
+      remove.dataset.cspClearFilter = key;
+      remove.setAttribute('aria-label', `Retirer le filtre ${CSP_FILTER_TITLES[key]}`);
+      chip.append(text, remove);
+      chips.push(chip);
+    }
+    if (chips.length === 0) {
+      this.cspActiveFilters.classList.add('hidden');
+      this.cspActiveFilters.replaceChildren();
+      return;
+    }
+    this.cspActiveFilters.classList.remove('hidden');
+    this.cspActiveFilters.replaceChildren(...chips);
+  }
+
   private renderCspTable(entries: CspEntry[]): void {
     const keyCounts = new Map<string, number>();
-    for (const entry of entries) {
+    for (const entry of this.cspEntries) {
       if (!entry.key) continue;
       keyCounts.set(entry.key, (keyCounts.get(entry.key) ?? 0) + 1);
     }
@@ -980,7 +1366,7 @@ export class App {
       checkbox.type = 'checkbox';
       checkbox.dataset.cspCheck = String(entry.index);
       checkbox.disabled = !entry.exportable;
-      checkbox.checked = false;
+      checkbox.checked = this.cspSelected.has(entry.index);
       checkbox.setAttribute(
         'aria-label',
         entry.exportable
@@ -997,11 +1383,13 @@ export class App {
   }
 
   private setCspSelection(select: boolean): void {
-    this.cspSelected.clear();
+    const visible = this.visibleCspEntries();
     if (select) {
-      for (const entry of this.cspEntries) {
+      for (const entry of visible) {
         if (entry.exportable) this.cspSelected.add(entry.index);
       }
+    } else {
+      for (const entry of visible) this.cspSelected.delete(entry.index);
     }
     for (const input of this.cspTableBody.querySelectorAll<HTMLInputElement>('[data-csp-check]')) {
       const entryIndex = Number(input.dataset.cspCheck);
@@ -1011,13 +1399,18 @@ export class App {
   }
 
   private updateCspSelectionUi(): void {
+    const visible = this.visibleCspEntries();
     const exportable = this.cspEntries.filter((entry) => entry.exportable);
     const selected = exportable.filter((entry) => this.cspSelected.has(entry.index)).length;
     const existing = this.cspEntries.filter(
       (entry) => entry.key !== '' && this.cspExistingFormulas.has(entry.key),
     ).length;
+    const filtered = visible.length !== this.cspEntries.length;
     this.cspSummary.textContent =
-      `${this.cspEntries.length} entrée(s) · ${exportable.length} convertible(s) · ` +
+      (filtered
+        ? `${visible.length} / ${this.cspEntries.length} entrée(s) affichée(s) · `
+        : `${this.cspEntries.length} entrée(s) · `) +
+      `${exportable.length} convertible(s) · ` +
       `${existing} déjà dans la bibliothèque · ${selected} sélectionnée(s)`;
     this.cspExportBtn.disabled = selected === 0;
   }
@@ -1066,12 +1459,17 @@ export class App {
   }
 
   private closeCspModal(): void {
+    this.closeCspFilterPopover();
     this.cspOverlay.classList.add('hidden');
     this.cspEntries = [];
     this.cspSelected.clear();
     this.cspUnits.clear();
     this.cspExistingFormulas.clear();
     this.cspChoices.clear();
+    this.cspFilters = emptyCspFilters();
+    this.cspFilterOptions = emptyCspFilterOptions();
+    this.cspActiveFilters.classList.add('hidden');
+    this.cspActiveFilters.replaceChildren();
     this.cspTableBody.replaceChildren();
   }
 
