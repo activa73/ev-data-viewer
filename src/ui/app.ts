@@ -10,6 +10,16 @@ import {
   type CspEntry,
   type CspFormulaChoice,
 } from '../lib/csp';
+import {
+  deleteFormulaLibraryEntry,
+  FORMULA_KEY_PREFIX,
+  normalizeLibraryKey,
+  readFormulaLibrary,
+  saveFormulaLibraryEntry,
+  splitLibraryKey,
+  UNIT_KEY_PREFIX,
+  type FormulaLibraryEntry,
+} from '../lib/formulaLibrary';
 import { isInterpretationReport } from '../lib/interpretation';
 import { isEcuDidKey } from '../lib/libraryKeys';
 import { parsePidsCsvFile } from '../lib/pidsCsv';
@@ -30,8 +40,36 @@ import { SeriesView } from './seriesView';
 
 type Tab = 'series' | 'log';
 
-const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
-const UNIT_KEY_PREFIX = 'ev-data-viewer.unit.v1.';
+type LibraryFilterKey = 'ecu' | 'did' | 'formula' | 'unit';
+
+const LIBRARY_FILTER_KEYS: LibraryFilterKey[] = ['ecu', 'did', 'formula', 'unit'];
+
+const LIBRARY_FILTER_TITLES: Record<LibraryFilterKey, string> = {
+  ecu: 'ECU',
+  did: 'DID',
+  formula: 'Formule',
+  unit: 'Unité',
+};
+
+const LIBRARY_EMPTY_FILTER = '__empty__';
+
+function emptyLibraryFilters(): Record<LibraryFilterKey, Set<string>> {
+  return {
+    ecu: new Set<string>(),
+    did: new Set<string>(),
+    formula: new Set<string>(),
+    unit: new Set<string>(),
+  };
+}
+
+function emptyLibraryFilterOptions(): Record<LibraryFilterKey, Array<[string, string]>> {
+  return {
+    ecu: [],
+    did: [],
+    formula: [],
+    unit: [],
+  };
+}
 
 type CspFilterKey =
   | 'key'
@@ -194,6 +232,21 @@ export class App {
   private readonly ecuCountEl: HTMLElement;
   private readonly changeEcuFileBtn: HTMLButtonElement;
   private readonly libraryInput: HTMLInputElement;
+  private readonly libraryOverlay: HTMLElement;
+  private readonly libraryTbody: HTMLElement;
+  private readonly librarySummary: HTMLElement;
+  private readonly libraryActiveFilters: HTMLElement;
+  private readonly librarySearchInput: HTMLInputElement;
+  private readonly libraryNewEcuInput: HTMLInputElement;
+  private readonly libraryNewDidInput: HTMLInputElement;
+  private readonly libraryNewFormulaInput: HTMLInputElement;
+  private readonly libraryNewUnitInput: HTMLInputElement;
+  private readonly libraryFilterPopover: HTMLElement;
+  private readonly libraryFilterPopoverTitle: HTMLElement;
+  private readonly libraryFilterSearchWrap: HTMLElement;
+  private readonly libraryFilterSearchInput: HTMLInputElement;
+  private readonly libraryFilterSelectAll: HTMLInputElement;
+  private readonly libraryFilterList: HTMLElement;
   private settings: VehicleSettings = loadVehicleSettings();
 
   private series: SeriesData | null = null;
@@ -216,6 +269,13 @@ export class App {
     emptyCspFilterOptions();
   private cspFilterPopoverKey: CspFilterKey | null = null;
   private cspPresenceMode: 'all' | 'existing' | 'missing' = 'all';
+  private libraryEntries: FormulaLibraryEntry[] = [];
+  private libraryFilters: Record<LibraryFilterKey, Set<string>> = emptyLibraryFilters();
+  private libraryFilterOptions: Record<LibraryFilterKey, Array<[string, string]>> =
+    emptyLibraryFilterOptions();
+  private libraryFilterPopoverKey: LibraryFilterKey | null = null;
+  private libraryRefreshTimer: number | null = null;
+  private libraryStorageWarned = false;
   private busyDepth = 0;
   private dragDepth = 0;
 
@@ -235,6 +295,7 @@ export class App {
         </div>
         <div class="header-actions">
           <button type="button" class="btn" data-action="demo" title="Charger les fichiers d'exemple inclus">Exemple</button>
+          <button type="button" class="btn" data-action="open-library" title="Ouvrir et modifier les formules et unités">Formules &amp; unités</button>
           <button type="button" class="btn" data-action="settings" title="Paramètres du véhicule et des calculateurs">Paramètres</button>
           <button type="button" class="btn primary" data-action="import">${ICONS.upload}<span>Importer</span></button>
           <button type="button" class="btn icon-only" data-action="help" title="Aide et raccourcis clavier" aria-label="Aide et raccourcis clavier">?</button>
@@ -330,10 +391,11 @@ export class App {
                 <span class="settings-label">Bibliothèque de formules et unités</span>
                 <div class="ecu-file-row">
                   <input type="file" hidden accept=".json,.csp,.csv,application/json,text/csv" data-library-input />
+                  <button type="button" class="btn small" data-action="open-library">Ouvrir et modifier</button>
                   <button type="button" class="btn small" data-action="export-library">Exporter la bibliothèque</button>
                   <button type="button" class="btn small" data-action="import-library">Importer une bibliothèque (.json, .csp ou .csv)</button>
                 </div>
-                <span class="settings-hint">Sauvegarde et restauration des formules et unités associées aux couples ECU/DID. Un fichier Car Scanner (.csp) ou une liste de PID CSV (type pids-29bit.csv) ouvre un tableau permettant de choisir les formules et unités à exporter vers la bibliothèque.</span>
+                <span class="settings-hint">Ouvrez la bibliothèque pour consulter et modifier en direct les formules et unités associées aux couples ECU/DID. Un fichier Car Scanner (.csp) ou une liste de PID CSV (type pids-29bit.csv) ouvre un tableau permettant de choisir les formules et unités à exporter vers la bibliothèque.</span>
               </div>
               <div class="settings-actions">
                 <span class="settings-saved" data-settings-saved>Enregistré localement</span>
@@ -478,6 +540,64 @@ export class App {
           <button type="button" class="btn small primary" data-csp-popover-ok>OK</button>
         </div>
       </div>
+      <div class="modal-overlay library-overlay hidden" data-library-overlay>
+        <div class="modal-card library-card" role="dialog" aria-modal="true" aria-labelledby="library-title">
+          <div class="modal-head">
+            <h3 id="library-title">Formules et unités</h3>
+            <button type="button" class="btn icon-btn" data-action="close-library" title="Fermer" aria-label="Fermer">${ICONS.close}</button>
+          </div>
+          <div class="library-toolbar">
+            <div class="library-toolbar-info">
+              <span data-library-summary></span>
+              <span class="csp-hint">Modifiez une formule ou une unité : l’enregistrement et l’application aux tableaux et graphiques ouverts sont immédiats.</span>
+            </div>
+            <div class="library-search">
+              <input type="search" data-library-search placeholder="Rechercher ECU, DID, formule, unité…" aria-label="Rechercher dans la bibliothèque" />
+            </div>
+          </div>
+          <div class="library-add-row">
+            <input type="text" data-library-new-ecu placeholder="ECU (ex. DA)" aria-label="ECU" autocomplete="off" spellcheck="false" />
+            <input type="text" data-library-new-did placeholder="DID (ex. 02D2)" aria-label="DID" autocomplete="off" spellcheck="false" />
+            <input type="text" data-library-new-formula placeholder="Formule (ex. (raw - 300) * 0.01)" aria-label="Formule" autocomplete="off" spellcheck="false" />
+            <input type="text" data-library-new-unit placeholder="Unité (ex. km/h)" aria-label="Unité" autocomplete="off" />
+            <button type="button" class="btn small primary" data-action="library-add">Ajouter</button>
+          </div>
+          <div class="active-filters hidden" data-library-active-filters></div>
+          <div class="library-table-wrap">
+            <table class="library-table">
+              <thead>
+                <tr>
+                  <th><div class="csp-th-inner"><span class="table-header-label">ECU</span><button type="button" class="header-filter-btn" data-library-filter-button="ecu" title="Filtrer par ECU" aria-label="Filtrer par ECU">▾</button></div></th>
+                  <th><div class="csp-th-inner"><span class="table-header-label">DID</span><button type="button" class="header-filter-btn" data-library-filter-button="did" title="Filtrer par DID" aria-label="Filtrer par DID">▾</button></div></th>
+                  <th><div class="csp-th-inner"><span class="table-header-label">Formule</span><button type="button" class="header-filter-btn" data-library-filter-button="formula" title="Filtrer par formule" aria-label="Filtrer par formule">▾</button></div></th>
+                  <th><div class="csp-th-inner"><span class="table-header-label">Unité</span><button type="button" class="header-filter-btn" data-library-filter-button="unit" title="Filtrer par unité" aria-label="Filtrer par unité">▾</button></div></th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody data-library-tbody></tbody>
+            </table>
+          </div>
+          <div class="modal-actions library-actions">
+            <span class="csp-foot-note">Les modifications sont appliquées en direct aux captures ouvertes et conservées localement. Utilisez « Exporter la bibliothèque » dans les paramètres pour sauvegarder un fichier JSON.</span>
+            <button type="button" class="btn small primary" data-action="close-library">Fermer</button>
+          </div>
+        </div>
+      </div>
+      <div class="filter-popover library-filter-popover hidden" data-library-filter-popover>
+        <div class="filter-popover-head">
+          <span class="filter-popover-title" data-library-popover-title></span>
+          <button type="button" class="btn small icon-btn" data-library-popover-close title="Fermer" aria-label="Fermer">${ICONS.close}</button>
+        </div>
+        <div class="filter-popover-search" data-library-popover-search-wrap><input type="search" data-library-popover-search placeholder="Rechercher une valeur…" /></div>
+        <label class="filter-option filter-select-all"><input type="checkbox" data-library-filter-select-all /><span>Tout sélectionner</span></label>
+        <div class="filter-popover-list" data-library-popover-list></div>
+        <div class="filter-popover-foot">
+          <button type="button" class="btn small" data-library-popover-clear>Effacer</button>
+          <span class="filter-popover-spacer"></span>
+          <button type="button" class="btn small" data-library-popover-cancel>Annuler</button>
+          <button type="button" class="btn small primary" data-library-popover-ok>OK</button>
+        </div>
+      </div>
     `;
 
     this.seriesMount = query(root, '[data-view="series"]');
@@ -521,6 +641,21 @@ export class App {
     this.ecuCountEl = query(root, '[data-ecu-count]');
     this.changeEcuFileBtn = query(root, '[data-action="change-ecu-file"]');
     this.libraryInput = query(root, '[data-library-input]');
+    this.libraryOverlay = query(root, '[data-library-overlay]');
+    this.libraryTbody = query(root, '[data-library-tbody]');
+    this.librarySummary = query(root, '[data-library-summary]');
+    this.libraryActiveFilters = query(root, '[data-library-active-filters]');
+    this.librarySearchInput = query(root, '[data-library-search]');
+    this.libraryNewEcuInput = query(root, '[data-library-new-ecu]');
+    this.libraryNewDidInput = query(root, '[data-library-new-did]');
+    this.libraryNewFormulaInput = query(root, '[data-library-new-formula]');
+    this.libraryNewUnitInput = query(root, '[data-library-new-unit]');
+    this.libraryFilterPopover = query(root, '[data-library-filter-popover]');
+    this.libraryFilterPopoverTitle = query(root, '[data-library-popover-title]');
+    this.libraryFilterSearchWrap = query(root, '[data-library-popover-search-wrap]');
+    this.libraryFilterSearchInput = query(root, '[data-library-popover-search]');
+    this.libraryFilterSelectAll = query(root, '[data-library-filter-select-all]');
+    this.libraryFilterList = query(root, '[data-library-popover-list]');
     this.populateSettingsForm();
 
     this.bindEvents();
@@ -572,6 +707,15 @@ export class App {
         case 'import-library':
           this.libraryInput.click();
           break;
+        case 'open-library':
+          this.openLibraryEditor();
+          break;
+        case 'close-library':
+          this.closeLibraryEditor();
+          break;
+        case 'library-add':
+          this.addLibraryEntry();
+          break;
         case 'close-csp':
           this.closeCspModal();
           break;
@@ -597,6 +741,58 @@ export class App {
     });
     this.cspOverlay.addEventListener('click', (event) => {
       if (event.target === this.cspOverlay) this.closeCspModal();
+    });
+    this.libraryOverlay.addEventListener('click', (event) => {
+      if (event.target === this.libraryOverlay) {
+        this.closeLibraryEditor();
+        return;
+      }
+      const target = event.target as HTMLElement;
+      const filterButton = target.closest<HTMLButtonElement>('[data-library-filter-button]');
+      if (filterButton && !filterButton.disabled) {
+        const key = filterButton.dataset.libraryFilterButton as LibraryFilterKey | undefined;
+        if (!key) return;
+        if (this.libraryFilterPopoverKey === key) this.closeLibraryFilterPopover();
+        else this.openLibraryFilterPopover(key, filterButton);
+        return;
+      }
+      const clearFilter = target.closest<HTMLElement>('[data-library-clear-filter]');
+      if (clearFilter) {
+        const key = clearFilter.dataset.libraryClearFilter as LibraryFilterKey | undefined;
+        if (!key || !(key in this.libraryFilters)) return;
+        this.libraryFilters[key].clear();
+        if (this.libraryFilterPopoverKey === key) this.closeLibraryFilterPopover();
+        this.refreshLibraryFilterButton(key);
+        this.applyLibraryFilters();
+        return;
+      }
+      const remove = target.closest<HTMLButtonElement>('[data-library-delete]');
+      if (remove) {
+        const key = remove.dataset.libraryDelete;
+        if (key) this.deleteLibraryEntry(key);
+      }
+    });
+    this.libraryOverlay.addEventListener('input', (event) => {
+      const input = event.target as HTMLInputElement;
+      if (input === this.librarySearchInput) {
+        this.applyLibraryFilters();
+        return;
+      }
+      if (input.matches('[data-library-formula], [data-library-unit]')) {
+        this.handleLibraryCellInput(input);
+      }
+    });
+    this.libraryOverlay.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      const input = event.target as HTMLElement;
+      if (
+        input.matches(
+          '[data-library-new-ecu], [data-library-new-did], [data-library-new-formula], [data-library-new-unit]',
+        )
+      ) {
+        event.preventDefault();
+        this.addLibraryEntry();
+      }
     });
     this.cspOverlay.addEventListener('change', (event) => {
       const presence = (event.target as HTMLElement).closest<HTMLSelectElement>(
@@ -700,12 +896,56 @@ export class App {
       }
       this.updateCspSelectAllState();
     });
+    this.libraryFilterPopover.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-library-popover-close], [data-library-popover-cancel]')) {
+        this.closeLibraryFilterPopover();
+        return;
+      }
+      if (target.closest('[data-library-popover-clear]')) {
+        const key = this.libraryFilterPopoverKey;
+        if (!key) return;
+        this.libraryFilters[key].clear();
+        this.refreshLibraryFilterButton(key);
+        this.applyLibraryFilters();
+        this.closeLibraryFilterPopover();
+        return;
+      }
+      if (target.closest('[data-library-popover-ok]')) this.applyLibraryFilterPopover();
+    });
+    this.libraryFilterPopover.addEventListener('change', (event) => {
+      const target = event.target as HTMLInputElement;
+      if (target === this.libraryFilterSelectAll) {
+        for (const option of this.visibleLibraryFilterInputs()) option.checked = target.checked;
+        this.updateLibrarySelectAllState();
+        return;
+      }
+      if (!target.matches('[data-library-filter-option]')) return;
+      this.updateLibrarySelectAllState();
+    });
+    this.libraryFilterSearchInput.addEventListener('input', () => {
+      const needle = this.libraryFilterSearchInput.value.trim().toLowerCase();
+      for (const option of this.libraryFilterList.querySelectorAll<HTMLElement>('.filter-option')) {
+        const haystack = option.dataset.search ?? '';
+        option.classList.toggle('hidden', needle !== '' && !haystack.includes(needle));
+      }
+      this.updateLibrarySelectAllState();
+    });
     document.addEventListener('pointerdown', (event) => {
-      if (this.cspFilterPopoverKey == null) return;
       const target = event.target as HTMLElement | null;
       if (!target) return;
-      if (target.closest('[data-csp-filter-popover], [data-csp-filter-button]')) return;
-      this.closeCspFilterPopover();
+      if (
+        this.cspFilterPopoverKey != null &&
+        !target.closest('[data-csp-filter-popover], [data-csp-filter-button]')
+      ) {
+        this.closeCspFilterPopover();
+      }
+      if (
+        this.libraryFilterPopoverKey != null &&
+        !target.closest('[data-library-filter-popover], [data-library-filter-button]')
+      ) {
+        this.closeLibraryFilterPopover();
+      }
     });
     this.settingsOverlay.addEventListener('input', (event) => {
       const input = event.target as HTMLInputElement;
@@ -727,8 +967,16 @@ export class App {
       void this.importFormulaLibrary(file);
     });
     window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && this.libraryFilterPopoverKey != null) {
+        this.closeLibraryFilterPopover();
+        return;
+      }
       if (event.key === 'Escape' && this.cspFilterPopoverKey != null) {
         this.closeCspFilterPopover();
+        return;
+      }
+      if (event.key === 'Escape' && !this.libraryOverlay.classList.contains('hidden')) {
+        this.closeLibraryEditor();
         return;
       }
       if (event.key === 'Escape' && !this.cspOverlay.classList.contains('hidden')) {
@@ -743,7 +991,9 @@ export class App {
         if (
           event.key === '?' &&
           this.settingsOverlay.classList.contains('hidden') &&
-          this.helpOverlay.classList.contains('hidden')
+          this.helpOverlay.classList.contains('hidden') &&
+          this.libraryOverlay.classList.contains('hidden') &&
+          this.cspOverlay.classList.contains('hidden')
         ) {
           const target = event.target as HTMLElement | null;
           if (
@@ -1512,6 +1762,482 @@ export class App {
     this.cspActiveFilters.classList.add('hidden');
     this.cspActiveFilters.replaceChildren();
     this.cspTableBody.replaceChildren();
+  }
+
+  private getLibraryStorage(): Storage | null {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+
+  private warnLibraryStorage(): void {
+    if (this.libraryStorageWarned) return;
+    this.libraryStorageWarned = true;
+    this.toast(
+      'Stockage local indisponible : les modifications ne pourront pas être conservées.',
+      'error',
+      6500,
+    );
+  }
+
+  private openLibraryEditor(): void {
+    this.closeLibraryFilterPopover();
+    this.libraryEntries = readFormulaLibrary(this.getLibraryStorage());
+    this.libraryFilters = emptyLibraryFilters();
+    this.libraryFilterOptions = emptyLibraryFilterOptions();
+    this.librarySearchInput.value = '';
+    this.libraryNewEcuInput.value = '';
+    this.libraryNewDidInput.value = '';
+    this.libraryNewFormulaInput.value = '';
+    this.libraryNewUnitInput.value = '';
+    this.libraryStorageWarned = false;
+    this.renderLibraryTable();
+    this.libraryOverlay.classList.remove('hidden');
+    if (this.libraryEntries.length === 0) this.libraryNewEcuInput.focus();
+    else this.librarySearchInput.focus();
+  }
+
+  private closeLibraryEditor(): void {
+    this.flushLibraryRefresh();
+    this.closeLibraryFilterPopover();
+    this.libraryOverlay.classList.add('hidden');
+  }
+
+  private scheduleLibraryRefresh(): void {
+    if (this.libraryRefreshTimer != null) window.clearTimeout(this.libraryRefreshTimer);
+    this.libraryRefreshTimer = window.setTimeout(() => {
+      this.libraryRefreshTimer = null;
+      this.seriesView?.reloadFormulaLibrary();
+      this.logView?.reloadFormulaLibrary();
+    }, 120);
+  }
+
+  private flushLibraryRefresh(): void {
+    if (this.libraryRefreshTimer == null) return;
+    window.clearTimeout(this.libraryRefreshTimer);
+    this.libraryRefreshTimer = null;
+    this.seriesView?.reloadFormulaLibrary();
+    this.logView?.reloadFormulaLibrary();
+  }
+
+  private renderLibraryTable(): void {
+    const fragment = document.createDocumentFragment();
+    if (this.libraryEntries.length === 0) {
+      const row = document.createElement('tr');
+      row.className = 'library-empty-row';
+      row.dataset.libraryEmptyRow = '';
+      const cell = document.createElement('td');
+      cell.colSpan = 5;
+      cell.textContent =
+        'Aucune formule ni unité dans la bibliothèque. Ajoutez une entrée ci-dessus ou importez un fichier .json / .csp / .csv.';
+      row.appendChild(cell);
+      fragment.appendChild(row);
+      this.libraryTbody.replaceChildren(fragment);
+      this.buildLibraryFilterOptions();
+      this.applyLibraryFilters();
+      return;
+    }
+
+    for (const entry of this.libraryEntries) {
+      const row = document.createElement('tr');
+      row.dataset.libraryKey = entry.key;
+      const parts = splitLibraryKey(entry.key) ?? { ecu: entry.key, did: '' };
+
+      const ecuCell = document.createElement('td');
+      ecuCell.className = 'library-key-cell mono';
+      ecuCell.textContent = parts.ecu || '—';
+      ecuCell.title = parts.ecu;
+      row.appendChild(ecuCell);
+
+      const didCell = document.createElement('td');
+      didCell.className = 'library-key-cell mono';
+      didCell.textContent = parts.did || '—';
+      didCell.title = parts.did;
+      row.appendChild(didCell);
+
+      const formulaCell = document.createElement('td');
+      const formulaInput = document.createElement('input');
+      formulaInput.type = 'text';
+      formulaInput.className = 'library-cell-input library-formula-input mono';
+      formulaInput.dataset.libraryFormula = entry.key;
+      formulaInput.value = entry.formula;
+      formulaInput.placeholder = '—';
+      formulaInput.autocomplete = 'off';
+      formulaInput.spellcheck = false;
+      formulaInput.title = 'Modifier la formule';
+      formulaInput.setAttribute('aria-label', `Formule ${entry.key}`);
+      formulaCell.appendChild(formulaInput);
+      row.appendChild(formulaCell);
+
+      const unitCell = document.createElement('td');
+      const unitInput = document.createElement('input');
+      unitInput.type = 'text';
+      unitInput.className = 'library-cell-input';
+      unitInput.dataset.libraryUnit = entry.key;
+      unitInput.value = entry.unit;
+      unitInput.placeholder = '—';
+      unitInput.autocomplete = 'off';
+      unitInput.title = 'Modifier l’unité';
+      unitInput.setAttribute('aria-label', `Unité ${entry.key}`);
+      unitCell.appendChild(unitInput);
+      row.appendChild(unitCell);
+
+      const actionCell = document.createElement('td');
+      const deleteButton = document.createElement('button');
+      deleteButton.type = 'button';
+      deleteButton.className = 'btn small danger library-delete-btn';
+      deleteButton.dataset.libraryDelete = entry.key;
+      deleteButton.textContent = 'Supprimer';
+      deleteButton.title = `Supprimer ${entry.key} de la bibliothèque`;
+      deleteButton.setAttribute('aria-label', `Supprimer ${entry.key}`);
+      actionCell.appendChild(deleteButton);
+      row.appendChild(actionCell);
+
+      fragment.appendChild(row);
+    }
+    this.libraryTbody.replaceChildren(fragment);
+    this.buildLibraryFilterOptions();
+    this.applyLibraryFilters();
+  }
+
+  private libraryEntryParts(entry: FormulaLibraryEntry): { ecu: string; did: string } {
+    const parts = splitLibraryKey(entry.key);
+    return parts ?? { ecu: entry.key, did: '' };
+  }
+
+  private libraryEntryFilterValue(entry: FormulaLibraryEntry, key: LibraryFilterKey): string {
+    if (key === 'formula') return entry.formula.trim();
+    if (key === 'unit') return entry.unit.trim();
+    const parts = this.libraryEntryParts(entry);
+    return key === 'ecu' ? parts.ecu : parts.did;
+  }
+
+  private matchesLibraryFilters(entry: FormulaLibraryEntry): boolean {
+    for (const key of LIBRARY_FILTER_KEYS) {
+      const selected = this.libraryFilters[key];
+      if (selected.size === 0) continue;
+      const raw = this.libraryEntryFilterValue(entry, key);
+      const value = raw === '' ? LIBRARY_EMPTY_FILTER : raw;
+      if (!selected.has(value)) return false;
+    }
+    const needle = this.librarySearchInput.value.trim().toLowerCase();
+    if (needle === '') return true;
+    const parts = this.libraryEntryParts(entry);
+    const haystack = [
+      entry.key,
+      parts.ecu,
+      parts.did,
+      entry.formula,
+      entry.unit,
+    ]
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(needle);
+  }
+
+  private buildLibraryFilterOptions(): void {
+    const maps: Record<LibraryFilterKey, Map<string, string>> = {
+      ecu: new Map(),
+      did: new Map(),
+      formula: new Map(),
+      unit: new Map(),
+    };
+    for (const entry of this.libraryEntries) {
+      for (const key of LIBRARY_FILTER_KEYS) {
+        const raw = this.libraryEntryFilterValue(entry, key);
+        const value = raw === '' ? LIBRARY_EMPTY_FILTER : raw;
+        const label = raw === '' ? '—' : raw;
+        if (!maps[key].has(value)) maps[key].set(value, label);
+      }
+    }
+    for (const key of LIBRARY_FILTER_KEYS) {
+      const entries = [...maps[key].entries()].sort((a, b) => {
+        if (a[0] === LIBRARY_EMPTY_FILTER) return 1;
+        if (b[0] === LIBRARY_EMPTY_FILTER) return -1;
+        return a[1].localeCompare(b[1], 'fr', { numeric: true, sensitivity: 'base' });
+      });
+      const allowed = new Set(entries.map(([value]) => value));
+      for (const value of [...this.libraryFilters[key]]) {
+        if (!allowed.has(value)) this.libraryFilters[key].delete(value);
+      }
+      this.libraryFilterOptions[key] = entries;
+      const button = this.libraryOverlay.querySelector<HTMLButtonElement>(
+        `[data-library-filter-button="${key}"]`,
+      );
+      if (button) button.disabled = entries.length === 0;
+      this.refreshLibraryFilterButton(key);
+    }
+  }
+
+  private refreshLibraryFilterButton(key: LibraryFilterKey): void {
+    const button = this.libraryOverlay.querySelector<HTMLButtonElement>(
+      `[data-library-filter-button="${key}"]`,
+    );
+    if (!button) return;
+    const labelByValue = new Map(this.libraryFilterOptions[key]);
+    const selectedLabels = [...this.libraryFilters[key]].map(
+      (value) => labelByValue.get(value) ?? value,
+    );
+    const active = selectedLabels.length > 0;
+    button.classList.toggle('active', active);
+    button.parentElement?.classList.toggle('filtered', active);
+    button.title =
+      `${LIBRARY_FILTER_TITLES[key]} : ` +
+      (active ? selectedLabels.join(', ') : 'toutes les valeurs');
+    button.setAttribute(
+      'aria-label',
+      `${LIBRARY_FILTER_TITLES[key]} — ${active ? selectedLabels.join(', ') : 'toutes les valeurs'}`,
+    );
+  }
+
+  private applyLibraryFilters(): void {
+    const byKey = new Map(this.libraryEntries.map((entry) => [entry.key, entry]));
+    let visible = 0;
+    for (const row of this.libraryTbody.querySelectorAll<HTMLTableRowElement>(
+      'tr[data-library-key]',
+    )) {
+      const key = row.dataset.libraryKey ?? '';
+      const entry = byKey.get(key);
+      const show = entry ? this.matchesLibraryFilters(entry) : false;
+      row.classList.toggle('hidden', !show);
+      if (show) visible++;
+    }
+    this.updateLibraryEmptyState(visible);
+    this.renderLibraryActiveFilters();
+    this.updateLibrarySummary(visible);
+  }
+
+  private updateLibraryEmptyState(visible: number): void {
+    if (this.libraryEntries.length === 0) return;
+    let row = this.libraryTbody.querySelector<HTMLTableRowElement>(
+      'tr[data-library-empty-row]',
+    );
+    if (visible === 0) {
+      if (!row) {
+        row = document.createElement('tr');
+        row.className = 'library-empty-row';
+        row.dataset.libraryEmptyRow = '';
+        const cell = document.createElement('td');
+        cell.colSpan = 5;
+        row.appendChild(cell);
+        this.libraryTbody.appendChild(row);
+      }
+      row.classList.remove('hidden');
+      const cell = row.querySelector('td');
+      if (cell) cell.textContent = 'Aucune entrée ne correspond aux filtres.';
+    } else if (row) {
+      row.remove();
+    }
+  }
+
+  private updateLibrarySummary(visible = this.libraryEntries.length): void {
+    const entries = this.libraryEntries;
+    const formulaCount = entries.filter((entry) => entry.formula.trim() !== '').length;
+    const unitCount = entries.filter((entry) => entry.unit.trim() !== '').length;
+    let text = `${entries.length} entrée(s) · ${formulaCount} formule(s) · ${unitCount} unité(s)`;
+    if (visible !== entries.length) text += ` · ${visible} affichée(s)`;
+    this.librarySummary.textContent = text;
+  }
+
+  private renderLibraryActiveFilters(): void {
+    const chips: HTMLElement[] = [];
+    for (const key of LIBRARY_FILTER_KEYS) {
+      const selected = this.libraryFilters[key];
+      if (selected.size === 0) continue;
+      const labelByValue = new Map(this.libraryFilterOptions[key]);
+      const labels = [...selected].map((value) => labelByValue.get(value) ?? value);
+      const display =
+        labels.length <= 3
+          ? labels.join(', ')
+          : `${labels.slice(0, 3).join(', ')} +${labels.length - 3}`;
+      const chip = document.createElement('span');
+      chip.className = 'active-filter-chip';
+      const text = document.createElement('span');
+      text.textContent = `${LIBRARY_FILTER_TITLES[key]} : ${display}`;
+      text.title = `${LIBRARY_FILTER_TITLES[key]} : ${labels.join(', ')}`;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'active-filter-remove';
+      remove.textContent = '×';
+      remove.title = 'Retirer ce filtre';
+      remove.dataset.libraryClearFilter = key;
+      remove.setAttribute('aria-label', `Retirer le filtre ${LIBRARY_FILTER_TITLES[key]}`);
+      chip.append(text, remove);
+      chips.push(chip);
+    }
+    if (chips.length === 0) {
+      this.libraryActiveFilters.classList.add('hidden');
+      this.libraryActiveFilters.replaceChildren();
+      return;
+    }
+    this.libraryActiveFilters.classList.remove('hidden');
+    this.libraryActiveFilters.replaceChildren(...chips);
+  }
+
+  private visibleLibraryFilterInputs(): HTMLInputElement[] {
+    return Array.from(this.libraryFilterList.querySelectorAll<HTMLElement>('.filter-option'))
+      .filter((option) => !option.classList.contains('hidden'))
+      .map((option) => option.querySelector<HTMLInputElement>('[data-library-filter-option]'))
+      .filter((input): input is HTMLInputElement => input != null);
+  }
+
+  private updateLibrarySelectAllState(): void {
+    const visible = this.visibleLibraryFilterInputs();
+    const checked = visible.filter((input) => input.checked).length;
+    this.libraryFilterSelectAll.checked = visible.length > 0 && checked === visible.length;
+    this.libraryFilterSelectAll.indeterminate = checked > 0 && checked < visible.length;
+  }
+
+  private openLibraryFilterPopover(key: LibraryFilterKey, anchor: HTMLElement): void {
+    const entries = this.libraryFilterOptions[key];
+    if (!entries || entries.length === 0) return;
+    if (this.libraryFilterPopoverKey != null) this.closeLibraryFilterPopover();
+    this.libraryFilterPopoverKey = key;
+    this.libraryFilterPopoverTitle.textContent = `${LIBRARY_FILTER_TITLES[key]} (${entries.length})`;
+    this.libraryFilterSearchInput.value = '';
+    this.libraryFilterSearchWrap.classList.toggle('hidden', entries.length <= 6);
+    const selected = this.libraryFilters[key];
+    this.libraryFilterList.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (const [value, label] of entries) {
+      const option = document.createElement('label');
+      option.className = 'filter-option';
+      option.dataset.search = `${label} ${value}`.toLowerCase();
+      option.title = label;
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.dataset.libraryFilterOption = '';
+      input.value = value;
+      input.checked = selected.has(value);
+      const text = document.createElement('span');
+      text.textContent = label;
+      option.append(input, text);
+      fragment.appendChild(option);
+    }
+    this.libraryFilterList.appendChild(fragment);
+    this.updateLibrarySelectAllState();
+    this.libraryFilterPopover.classList.remove('hidden');
+    const rect = anchor.getBoundingClientRect();
+    const popRect = this.libraryFilterPopover.getBoundingClientRect();
+    let left = rect.left;
+    if (left + popRect.width > window.innerWidth - 8) {
+      left = window.innerWidth - popRect.width - 8;
+    }
+    let top = rect.bottom + 4;
+    if (top + popRect.height > window.innerHeight - 8) {
+      top = rect.top - popRect.height - 4;
+    }
+    this.libraryFilterPopover.style.left = `${Math.max(8, left)}px`;
+    this.libraryFilterPopover.style.top = `${Math.max(8, top)}px`;
+    if (!this.libraryFilterSearchWrap.classList.contains('hidden')) {
+      this.libraryFilterSearchInput.focus();
+    }
+  }
+
+  private applyLibraryFilterPopover(): void {
+    const key = this.libraryFilterPopoverKey;
+    if (!key) return;
+    const selected = new Set(
+      Array.from(
+        this.libraryFilterList.querySelectorAll<HTMLInputElement>(
+          '[data-library-filter-option]:checked',
+        ),
+        (input) => input.value,
+      ),
+    );
+    this.libraryFilters[key] = selected;
+    this.refreshLibraryFilterButton(key);
+    this.applyLibraryFilters();
+    this.closeLibraryFilterPopover();
+  }
+
+  private closeLibraryFilterPopover(): void {
+    if (this.libraryFilterPopoverKey == null) return;
+    this.libraryFilterPopoverKey = null;
+    this.libraryFilterPopover.classList.add('hidden');
+  }
+
+  private handleLibraryCellInput(input: HTMLInputElement): void {
+    const formulaKey = input.dataset.libraryFormula;
+    const unitKey = input.dataset.libraryUnit;
+    const key = formulaKey ?? unitKey;
+    if (!key) return;
+    const entry = this.libraryEntries.find((item) => item.key === key);
+    if (!entry) return;
+    if (formulaKey != null) entry.formula = input.value;
+    else entry.unit = input.value;
+    if (
+      !saveFormulaLibraryEntry(this.getLibraryStorage(), key, {
+        formula: entry.formula,
+        unit: entry.unit,
+      })
+    ) {
+      this.warnLibraryStorage();
+    }
+    this.buildLibraryFilterOptions();
+    this.applyLibraryFilters();
+    this.scheduleLibraryRefresh();
+  }
+
+  private addLibraryEntry(): void {
+    const ecu = this.libraryNewEcuInput.value.trim();
+    const did = this.libraryNewDidInput.value.trim();
+    const formula = this.libraryNewFormulaInput.value;
+    const unit = this.libraryNewUnitInput.value;
+    if (ecu === '' || did === '') {
+      this.toast('Renseignez l’ECU et le DID (ex. DA et 02D2).', 'error');
+      this.libraryNewEcuInput.focus();
+      return;
+    }
+    const key = normalizeLibraryKey(`${ecu}-${did}`);
+    if (!key) {
+      this.toast('Clé ECU-DID invalide : utilisez par exemple DA et 02D2.', 'error');
+      return;
+    }
+    if (this.libraryEntries.some((entry) => entry.key === key)) {
+      this.toast(`L’entrée ${key} existe déjà dans la bibliothèque.`, 'info');
+      return;
+    }
+    if (formula.trim() === '' && unit.trim() === '') {
+      this.toast('Renseignez au moins une formule ou une unité.', 'error');
+      this.libraryNewFormulaInput.focus();
+      return;
+    }
+    if (
+      !saveFormulaLibraryEntry(this.getLibraryStorage(), key, {
+        formula,
+        unit,
+      })
+    ) {
+      this.warnLibraryStorage();
+      return;
+    }
+    this.libraryEntries = [
+      ...this.libraryEntries,
+      { key, formula, unit },
+    ].sort((a, b) => a.key.localeCompare(b.key, 'fr', { numeric: true, sensitivity: 'base' }));
+    this.libraryNewEcuInput.value = '';
+    this.libraryNewDidInput.value = '';
+    this.libraryNewFormulaInput.value = '';
+    this.libraryNewUnitInput.value = '';
+    this.renderLibraryTable();
+    this.scheduleLibraryRefresh();
+    this.toast(`Entrée ajoutée : ${key}`, 'success');
+    this.libraryNewEcuInput.focus();
+  }
+
+  private deleteLibraryEntry(key: string): void {
+    if (!this.libraryEntries.some((entry) => entry.key === key)) return;
+    if (!deleteFormulaLibraryEntry(this.getLibraryStorage(), key)) {
+      this.warnLibraryStorage();
+      return;
+    }
+    this.libraryEntries = this.libraryEntries.filter((entry) => entry.key !== key);
+    this.renderLibraryTable();
+    this.scheduleLibraryRefresh();
+    this.toast(`Entrée supprimée : ${key}`, 'info');
   }
 
   private openEcuViewer(): void {

@@ -151,6 +151,13 @@ restent fixes.
 
 ### Bibliothèque de formules et import Car Scanner (`.csp`) / PID CSV
 
+- Le bouton **Formules & unités** de l’en-tête (ou **Ouvrir et modifier** dans
+  **Paramètres → Bibliothèque de formules et unités**) ouvre la bibliothèque dans
+  un tableau éditable avec les colonnes **ECU**, **DID**, **Formule** et **Unité**.
+  Chaque colonne dispose d’un filtre type Excel et la recherche filtre les lignes.
+  Toute modification d’une formule ou d’une unité est enregistrée immédiatement et
+  appliquée en direct aux captures ouvertes (tableaux et graphiques) ; il est
+  possible d’ajouter une entrée `ECU` + `DID` ou de supprimer une ligne.
 - Dans **Paramètres → Bibliothèque de formules et unités**, le bouton
   **Importer une bibliothèque** accepte les sauvegardes JSON de l'application, les
   fichiers `.csp` de **Car Scanner ELM OBD2** (tableau JSON, BOM UTF-8 toléré) et
