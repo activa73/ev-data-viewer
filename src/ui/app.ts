@@ -3,6 +3,7 @@ import { detectCsvKind, dragHasFiles, isAudioFileName } from '../lib/detect';
 import { saveTextWithPicker } from '../lib/fileSave';
 import { formatFileSize, formatOffsetMs } from '../lib/format';
 import { isInterpretationReport } from '../lib/interpretation';
+import { isEcuDidKey } from '../lib/libraryKeys';
 import { parseCsvOffThread } from '../lib/parseClient';
 import { parseSyncSidecar, type SyncSidecar } from '../lib/sync';
 import type { LogData, SeriesData } from '../lib/types';
@@ -28,6 +29,26 @@ const DEMO_FILES: Array<{ name: string; type: string }> = [
   { name: '20261229-175116_OBDCaptureSeries.csv', type: 'text/csv' },
   { name: '20261229-175116_OBDCaptureSeries.m4a', type: 'audio/mp4' },
 ];
+
+function purgeLegacyLibraryKeys(): void {
+  try {
+    const stale: string[] = [];
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index);
+      if (!key) continue;
+      const prefix = key.startsWith(FORMULA_KEY_PREFIX)
+        ? FORMULA_KEY_PREFIX
+        : key.startsWith(UNIT_KEY_PREFIX)
+          ? UNIT_KEY_PREFIX
+          : null;
+      if (!prefix) continue;
+      if (!isEcuDidKey(key.slice(prefix.length))) stale.push(key);
+    }
+    for (const key of stale) localStorage.removeItem(key);
+  } catch {
+    // stockage indisponible
+  }
+}
 
 function isCsvCandidate(file: File): boolean {
   return /\.csv$/i.test(file.name) || file.type.includes('csv');
@@ -101,6 +122,7 @@ export class App {
 
   constructor(root: HTMLElement) {
     this.root = root;
+    purgeLegacyLibraryKeys();
     root.innerHTML = `
       <header class="app-header">
         <div class="brand">
@@ -548,6 +570,7 @@ export class App {
   }
 
   private async exportFormulaLibrary(): Promise<void> {
+    purgeLegacyLibraryKeys();
     const formulas: Record<string, string> = {};
     const units: Record<string, string> = {};
     try {
@@ -555,9 +578,15 @@ export class App {
         const key = localStorage.key(index);
         if (!key) continue;
         if (key.startsWith(FORMULA_KEY_PREFIX)) {
-          formulas[key.slice(FORMULA_KEY_PREFIX.length)] = localStorage.getItem(key) ?? '';
+          const libraryKey = key.slice(FORMULA_KEY_PREFIX.length);
+          if (isEcuDidKey(libraryKey)) {
+            formulas[libraryKey] = localStorage.getItem(key) ?? '';
+          }
         } else if (key.startsWith(UNIT_KEY_PREFIX)) {
-          units[key.slice(UNIT_KEY_PREFIX.length)] = localStorage.getItem(key) ?? '';
+          const libraryKey = key.slice(UNIT_KEY_PREFIX.length);
+          if (isEcuDidKey(libraryKey)) {
+            units[libraryKey] = localStorage.getItem(key) ?? '';
+          }
         }
       }
     } catch {
@@ -605,6 +634,7 @@ export class App {
       const apply = (value: unknown, prefix: string) => {
         if (!value || typeof value !== 'object') return;
         for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+          if (!isEcuDidKey(key)) continue;
           if (typeof entry === 'string') {
             localStorage.setItem(prefix + key, entry);
             count++;
