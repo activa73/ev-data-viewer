@@ -1475,6 +1475,49 @@ select {
   flex: 0 0 auto;
 }
 
+.analysis-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.analysis-collapse-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.analysis-collapse-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.analysis-collapse-toggle:hover .analysis-collapse-icon,
+.analysis-collapse-toggle:hover .analysis-section-title {
+  color: var(--accent);
+}
+
+.analysis-collapse-toggle:hover .analysis-collapse-icon {
+  border-color: var(--accent);
+}
+
 .analysis-section-title {
   font-size: 12px;
   font-weight: 650;

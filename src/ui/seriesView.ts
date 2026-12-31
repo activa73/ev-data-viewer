@@ -85,6 +85,7 @@ type ColumnFilterKey =
   | 'hex'
   | 'computed'
   | 'unit';
+type AnalysisSectionKind = 'transcript' | 'interpretation';
 const FILTER_TITLES: Record<ColumnFilterKey, string> = {
   ecu: 'ECU (0x)',
   did: 'DID (0x)',
@@ -292,6 +293,10 @@ export class SeriesView {
   private readonly transcriptEl: HTMLElement;
   private readonly interpretationWrap: HTMLElement;
   private readonly interpretationEl: HTMLTextAreaElement;
+  private readonly transcriptToggleBtn: HTMLButtonElement;
+  private readonly transcriptBody: HTMLElement;
+  private readonly interpretationToggleBtn: HTMLButtonElement;
+  private readonly interpretationBody: HTMLElement;
   private currentTranscript: TranscriptSegment[] = [];
   private currentInterpretation = '';
   private audioPeaks: Float32Array | null = null;
@@ -464,7 +469,10 @@ export class SeriesView {
           <section class="analysis-section">
             <div class="analysis-section-head">
               <div class="analysis-section-title-group">
-                <span class="analysis-section-title">Transcription</span>
+                <button type="button" class="analysis-collapse-toggle" data-action="toggle-transcript" aria-expanded="true" aria-controls="analysis-transcript-body" aria-label="Replier la section Transcription" title="Replier la section Transcription">
+                  <span class="analysis-collapse-icon" aria-hidden="true">−</span>
+                  <span class="analysis-section-title">Transcription</span>
+                </button>
               </div>
               <div class="analysis-actions">
                 <label class="analysis-model">Qualité
@@ -478,25 +486,32 @@ export class SeriesView {
                 <button type="button" class="btn small" data-action="export-transcript" disabled title="Exporter le transcript à côté des fichiers CSV et audio">Export Transcription</button>
               </div>
             </div>
-            <div class="analysis-status" data-transcript-status>Chargez un fichier audio pour lancer la transcription.</div>
-            <div class="transcript-search-wrap hidden" data-transcript-search-wrap>
-              <input type="search" class="transcript-search" data-transcript-search placeholder="Rechercher dans le transcript…" aria-label="Rechercher dans le transcript" />
-              <span class="transcript-search-count" data-transcript-search-count></span>
+            <div class="analysis-section-body" id="analysis-transcript-body" data-transcript-body>
+              <div class="analysis-status" data-transcript-status>Chargez un fichier audio pour lancer la transcription.</div>
+              <div class="transcript-search-wrap hidden" data-transcript-search-wrap>
+                <input type="search" class="transcript-search" data-transcript-search placeholder="Rechercher dans le transcript…" aria-label="Rechercher dans le transcript" />
+                <span class="transcript-search-count" data-transcript-search-count></span>
+              </div>
+              <div class="transcript hidden" data-transcript aria-label="Transcript par séquence"></div>
             </div>
-            <div class="transcript hidden" data-transcript aria-label="Transcript par séquence"></div>
           </section>
           <section class="analysis-section">
             <div class="analysis-section-head">
               <div class="analysis-section-title-group">
-                <span class="analysis-section-title">Interprétation</span>
+                <button type="button" class="analysis-collapse-toggle" data-action="toggle-interpretation" aria-expanded="true" aria-controls="analysis-interpretation-body" aria-label="Replier la section Interprétation" title="Replier la section Interprétation">
+                  <span class="analysis-collapse-icon" aria-hidden="true">−</span>
+                  <span class="analysis-section-title">Interprétation</span>
+                </button>
               </div>
               <div class="analysis-actions">
                 <button type="button" class="btn small primary" data-action="interpret" disabled title="Interpréter le test à partir des données et du transcript">Interpréter</button>
                 <button type="button" class="btn small" data-action="export-interpretation" disabled title="Exporter le rapport d’interprétation">Export Interprétation</button>
               </div>
             </div>
-            <div class="interpretation-wrap hidden" data-interpretation-wrap>
-              <textarea class="interpretation-report" data-interpretation rows="4" spellcheck="false" aria-label="Interprétation éditable"></textarea>
+            <div class="analysis-section-body" id="analysis-interpretation-body" data-interpretation-body>
+              <div class="interpretation-wrap hidden" data-interpretation-wrap>
+                <textarea class="interpretation-report" data-interpretation rows="4" spellcheck="false" aria-label="Interprétation éditable"></textarea>
+              </div>
             </div>
           </section>
         </div>
@@ -611,6 +626,10 @@ export class SeriesView {
     this.transcriptEl = query(container, '[data-transcript]');
     this.interpretationWrap = query(container, '[data-interpretation-wrap]');
     this.interpretationEl = query<HTMLTextAreaElement>(container, '[data-interpretation]');
+    this.transcriptToggleBtn = query(container, '[data-action="toggle-transcript"]');
+    this.transcriptBody = query(container, '[data-transcript-body]');
+    this.interpretationToggleBtn = query(container, '[data-action="toggle-interpretation"]');
+    this.interpretationBody = query(container, '[data-interpretation-body]');
     this.interpretationEl.addEventListener('input', () => {
       this.currentInterpretation = this.interpretationEl.value;
       this.resizeInterpretation();
@@ -871,6 +890,12 @@ export class SeriesView {
           break;
         case 'interpret':
           this.interpretTest();
+          break;
+        case 'toggle-transcript':
+          this.toggleAnalysisSection('transcript');
+          break;
+        case 'toggle-interpretation':
+          this.toggleAnalysisSection('interpretation');
           break;
         case 'export-transcript':
           void this.exportTranscript();
@@ -2430,6 +2455,28 @@ export class SeriesView {
     if (!hasAudio && !this.timelinePlaying) this.playBtn.classList.remove('playing');
   }
 
+  private setAnalysisSectionCollapsed(
+    kind: AnalysisSectionKind,
+    collapsed: boolean,
+  ): void {
+    const isTranscript = kind === 'transcript';
+    const button = isTranscript ? this.transcriptToggleBtn : this.interpretationToggleBtn;
+    const body = isTranscript ? this.transcriptBody : this.interpretationBody;
+    body.classList.toggle('hidden', collapsed);
+    button.setAttribute('aria-expanded', String(!collapsed));
+    const icon = button.querySelector<HTMLElement>('.analysis-collapse-icon');
+    if (icon) icon.textContent = collapsed ? '+' : '−';
+    const sectionLabel = isTranscript ? 'Transcription' : 'Interprétation';
+    const action = collapsed ? 'Déplier' : 'Replier';
+    button.title = `${action} la section ${sectionLabel}`;
+    button.setAttribute('aria-label', button.title);
+  }
+
+  private toggleAnalysisSection(kind: AnalysisSectionKind): void {
+    const body = kind === 'transcript' ? this.transcriptBody : this.interpretationBody;
+    this.setAnalysisSectionCollapsed(kind, !body.classList.contains('hidden'));
+  }
+
   private resizeInterpretation(): void {
     const element = this.interpretationEl;
     element.style.height = 'auto';
@@ -2471,6 +2518,7 @@ export class SeriesView {
     this.interpretationWrap.classList.remove('hidden');
     this.exportInterpretationBtn.disabled = false;
     this.interpretationEl.title = fileName;
+    this.setAnalysisSectionCollapsed('interpretation', false);
     this.resizeInterpretation();
     return true;
   }
@@ -2528,6 +2576,7 @@ export class SeriesView {
     this.transcriptEl.classList.remove('hidden');
     this.transcriptSearchWrap.classList.remove('hidden');
     this.exportTranscriptBtn.disabled = segments.length === 0;
+    this.setAnalysisSectionCollapsed('transcript', false);
     this.updateActiveTranscriptSegment();
   }
 
@@ -2628,6 +2677,7 @@ export class SeriesView {
     this.interpretationEl.value = result.text;
     this.interpretationWrap.classList.remove('hidden');
     this.exportInterpretationBtn.disabled = false;
+    this.setAnalysisSectionCollapsed('interpretation', false);
     this.resizeInterpretation();
     if (notify) this.callbacks.onToast('Interprétation générée.', 'success');
     if (scroll) {

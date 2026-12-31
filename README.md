@@ -67,6 +67,12 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   tous les graphiques ; chaque graphique dispose sur son bord droit d'un
   sélecteur compact à cases à cocher (`ECU-DID`) avec ascenseur et case « Tout »
   pour masquer ou afficher ses courbes ; l'état replié/déplié est mémorisé.
+- **Transcription et interprétation** : le rapport d'interprétation éditable est
+  affiché en texte intégral (tous les paramètres, un tableau texte aligné des
+  valeurs moyennes analogiques avec en-têtes de colonnes, tous les changements
+  et toutes les annonces sans troncature) ; les volets **Transcription** et
+  **Interprétation** se replient et se déplient avec le bouton `+` / `−` placé
+  devant leur titre.
 - **Rapport PDF** : en annexe, le graphique principal des valeurs brutes et un
   graphique par unité pour les courbes calculées (échelle Y propre à chaque
   unité), ainsi que l'onde audio si un fichier audio est chargé.
