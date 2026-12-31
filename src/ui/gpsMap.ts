@@ -1,4 +1,5 @@
 import {
+  gpxBoundsForTimeWindow,
   mercatorX,
   mercatorY,
   type GpxPoint,
@@ -11,6 +12,12 @@ import { hexToRgba } from './palette';
 export interface GpsMapCallbacks {
   /** Temps relatif CSV (par rapport au début du CSV) du point GPX cliqué. */
   onSeek?: (gpxRelCsvSec: number) => void;
+  /**
+   * Molette sur la carte : zoom temporel autour du point survolé.
+   * `centerMasterSec` est le temps relatif CSV (offset GPX déjà retiré) ou null.
+   */
+  onZoom?: (factor: number, centerMasterSec: number | null) => void;
+  onResetViewport?: () => void;
 }
 
 interface GpsMapTheme {
@@ -93,6 +100,8 @@ export class GpsMap {
 
   private track: GpxTrack | null = null;
   private seriesStartMs = 0;
+  private gpxOffsetSec = 0;
+  private timeWindow: { startSec: number; endSec: number } | null = null;
   private position: GpxPosition | null = null;
   private screenPoints: ScreenPoint[] = [];
   private width = 0;
@@ -137,6 +146,28 @@ export class GpsMap {
     this.canvas.addEventListener('pointerleave', () => {
       this.canvas.classList.remove('near-track');
     });
+    this.canvas.addEventListener(
+      'wheel',
+      (event) => {
+        if (!this.track) return;
+        event.preventDefault();
+        let centerMasterSec: number | null = null;
+        const hit = this.findNearest(event.clientX, event.clientY, 60);
+        if (hit) {
+          const point = this.track.points[hit.index];
+          if (point && point.timeMs != null) {
+            centerMasterSec =
+              (point.timeMs - this.seriesStartMs) / 1000 - this.gpxOffsetSec;
+          }
+        }
+        const factor = event.deltaY > 0 ? 1.25 : 0.8;
+        this.callbacks.onZoom?.(factor, centerMasterSec);
+      },
+      { passive: false },
+    );
+    this.canvas.addEventListener('dblclick', () => {
+      if (this.track) this.callbacks.onResetViewport?.();
+    });
     this.resizeObserver =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.resize()) : null;
     this.resizeObserver?.observe(this.wrap);
@@ -148,8 +179,27 @@ export class GpsMap {
   setTrack(track: GpxTrack | null, seriesStartMs: number): void {
     this.track = track;
     this.seriesStartMs = seriesStartMs;
+    this.timeWindow = null;
     this.position = null;
     this.screenPoints = [];
+    this.render();
+  }
+
+  /**
+   * Fenêtre temporelle CSV (temps relatif maître) à afficher sur la carte.
+   * `null` affiche l'intégralité du trajet. La carte se recadre
+   * automatiquement sur l'emprise GPS de la fenêtre.
+   */
+  setTimeWindow(
+    startSec: number | null,
+    endSec: number | null,
+    offsetSec = 0,
+  ): void {
+    this.gpxOffsetSec = offsetSec;
+    this.timeWindow =
+      startSec != null && endSec != null && endSec > startSec
+        ? { startSec, endSec }
+        : null;
     this.render();
   }
 
@@ -293,11 +343,13 @@ export class GpsMap {
     const savedTheme = this.theme;
     const savedDark = this.darkTheme;
     const savedScreenPoints = this.screenPoints;
+    const savedTimeWindow = this.timeWindow;
     this.ctx = exportCtx;
     this.width = EXPORT_WIDTH;
     this.height = EXPORT_HEIGHT;
     this.theme = LIGHT_MAP_THEME;
     this.darkTheme = false;
+    this.timeWindow = null;
     try {
       this.render();
       const deadline = performance.now() + 5000;
@@ -325,17 +377,22 @@ export class GpsMap {
       this.theme = savedTheme;
       this.darkTheme = savedDark;
       this.screenPoints = savedScreenPoints;
+      this.timeWindow = savedTimeWindow;
       if (!this.destroyed) this.render();
     }
   }
 
-  private findNearest(clientX: number, clientY: number): ScreenPoint | null {
+  private findNearest(
+    clientX: number,
+    clientY: number,
+    radius = HIT_RADIUS,
+  ): ScreenPoint | null {
     if (this.screenPoints.length === 0) return null;
     const rect = this.canvas.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
     let best: ScreenPoint | null = null;
-    let bestDist = HIT_RADIUS;
+    let bestDist = radius;
     for (const point of this.screenPoints) {
       const dist = Math.hypot(point.x - x, point.y - y);
       if (dist <= bestDist) {
@@ -418,11 +475,28 @@ export class GpsMap {
     let maxLat = Number.NEGATIVE_INFINITY;
     let minLon = Number.POSITIVE_INFINITY;
     let maxLon = Number.NEGATIVE_INFINITY;
-    for (const point of track.points) {
-      if (point.lat < minLat) minLat = point.lat;
-      if (point.lat > maxLat) maxLat = point.lat;
-      if (point.lon < minLon) minLon = point.lon;
-      if (point.lon > maxLon) maxLon = point.lon;
+    let windowBounds: ReturnType<typeof gpxBoundsForTimeWindow> = null;
+    if (this.timeWindow && track.hasTimestamps) {
+      const startMs =
+        this.seriesStartMs +
+        (this.timeWindow.startSec + this.gpxOffsetSec) * 1000;
+      const endMs =
+        this.seriesStartMs +
+        (this.timeWindow.endSec + this.gpxOffsetSec) * 1000;
+      windowBounds = gpxBoundsForTimeWindow(track, startMs, endMs);
+    }
+    if (windowBounds) {
+      minLat = windowBounds.minLat;
+      maxLat = windowBounds.maxLat;
+      minLon = windowBounds.minLon;
+      maxLon = windowBounds.maxLon;
+    } else {
+      for (const point of track.points) {
+        if (point.lat < minLat) minLat = point.lat;
+        if (point.lat > maxLat) maxLat = point.lat;
+        if (point.lon < minLon) minLon = point.lon;
+        if (point.lon > maxLon) maxLon = point.lon;
+      }
     }
     let minX = mercatorX(minLon);
     let maxX = mercatorX(maxLon);

@@ -1,4 +1,10 @@
-import { PLOT_PADDING, clamp, type Viewport } from '../lib/chartMath';
+import {
+  PLOT_PADDING,
+  clamp,
+  panViewport,
+  zoomViewport,
+  type Viewport,
+} from '../lib/chartMath';
 import type { AudioTrack } from '../audio/audioPlayer';
 
 /** Marges verticales réduites pour dilater l'onde en hauteur, sans élargir la zone. */
@@ -11,6 +17,16 @@ const WAVEFORM_PADDING = {
 
 export interface WaveformCallbacks {
   onSeek?: (audioSec: number) => void;
+  onViewportChange?: (viewport: Viewport) => void;
+  onResetViewport?: () => void;
+}
+
+interface WaveformDrag {
+  pointerId: number;
+  startX: number;
+  startViewport: Viewport;
+  moved: boolean;
+  mode: 'seek' | 'pan';
 }
 
 interface WaveformTheme {
@@ -33,10 +49,11 @@ export class WaveformView {
   private peaks: Float32Array | null = null;
   private duration = 0;
   private offset = 0;
+  private domain: Viewport = { start: 0, end: 1 };
   private viewportState: Viewport = { start: 0, end: 1 };
   private playheadAudio: number | null = null;
   private statusText: string | null = null;
-  private seeking = false;
+  private drag: WaveformDrag | null = null;
   private width = 0;
   private height = 0;
   private theme: WaveformTheme = {
@@ -51,6 +68,8 @@ export class WaveformView {
     this.callbacks = callbacks;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'waveform-canvas';
+    this.canvas.title =
+      'Molette : zoom synchronisé · glisser : déplacer · clic : lecture · double-clic : vue complète';
     this.statusEl = document.createElement('div');
     this.statusEl.className = 'waveform-status';
     this.wrap.append(this.canvas, this.statusEl);
@@ -80,50 +99,121 @@ export class WaveformView {
     return Math.abs(clientX - x) <= 9;
   }
 
+  private relFromClientX(clientX: number): number | null {
+    const rect = this.canvas.getBoundingClientRect();
+    const plotWidth = rect.width - WAVEFORM_PADDING.left - WAVEFORM_PADDING.right;
+    if (plotWidth <= 0) return null;
+    const ratio = clamp(
+      (clientX - rect.left - WAVEFORM_PADDING.left) / plotWidth,
+      0,
+      1,
+    );
+    const span = this.viewportState.end - this.viewportState.start;
+    return this.viewportState.start + ratio * span;
+  }
+
   private bindEvents(): void {
     const seekAt = (clientX: number): void => {
       if (!this.track || this.duration <= 0) return;
-      const rect = this.canvas.getBoundingClientRect();
-      const plotWidth = rect.width - WAVEFORM_PADDING.left - WAVEFORM_PADDING.right;
-      if (plotWidth <= 0) return;
-      const ratio = clamp(
-        (clientX - rect.left - WAVEFORM_PADDING.left) / plotWidth,
-        0,
-        1,
-      );
-      const span = this.viewportState.end - this.viewportState.start;
-      const csvRel = this.viewportState.start + ratio * span;
+      const csvRel = this.relFromClientX(clientX);
+      if (csvRel == null) return;
       const audioSec = clamp(csvRel + this.offset, 0, this.duration);
       this.callbacks.onSeek?.(audioSec);
     };
     this.canvas.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !this.track) return;
-      this.seeking = true;
-      this.canvas.classList.add('seeking');
-      this.canvas.classList.remove('near-cursor');
+      const seekMode = this.isNearCursor(event.clientX);
       this.canvas.setPointerCapture(event.pointerId);
-      seekAt(event.clientX);
+      this.drag = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startViewport: { ...this.viewportState },
+        moved: false,
+        mode: seekMode ? 'seek' : 'pan',
+      };
+      if (seekMode) {
+        this.canvas.classList.add('seeking');
+        this.canvas.classList.remove('near-cursor');
+        seekAt(event.clientX);
+      }
     });
     this.canvas.addEventListener('pointermove', (event) => {
-      if (this.seeking) {
-        seekAt(event.clientX);
+      if (this.drag) {
+        if (this.drag.mode === 'seek') {
+            this.drag.moved = true;
+          seekAt(event.clientX);
+          return;
+        }
+        const dx = event.clientX - this.drag.startX;
+        if (Math.abs(dx) > 3) {
+          this.drag.moved = true;
+          this.canvas.classList.add('dragging');
+        }
+        if (this.drag.moved) {
+          const rect = this.canvas.getBoundingClientRect();
+          const plotWidth = Math.max(
+            1,
+            rect.width - WAVEFORM_PADDING.left - WAVEFORM_PADDING.right,
+          );
+          const span = this.drag.startViewport.end - this.drag.startViewport.start;
+          const delta = (-dx / plotWidth) * span;
+          const next = panViewport(
+            this.drag.startViewport,
+            delta,
+            this.domain.start,
+            this.domain.end,
+          );
+          this.callbacks.onViewportChange?.(next);
+        }
         return;
       }
       this.canvas.classList.toggle('near-cursor', this.isNearCursor(event.clientX));
     });
     const stop = (event: PointerEvent) => {
-      if (!this.seeking) return;
-      this.seeking = false;
-      this.canvas.classList.remove('seeking');
+      if (!this.drag) return;
+      const drag = this.drag;
+      this.drag = null;
+      this.canvas.classList.remove('seeking', 'dragging');
       this.canvas.classList.toggle('near-cursor', this.isNearCursor(event.clientX));
+      if (this.canvas.hasPointerCapture(drag.pointerId)) {
+        this.canvas.releasePointerCapture(drag.pointerId);
+      }
+      if (!drag.moved && drag.mode !== 'seek') seekAt(event.clientX);
+    };
+    this.canvas.addEventListener('pointerup', stop);
+    this.canvas.addEventListener('pointercancel', (event) => {
+      if (!this.drag) return;
+      this.drag = null;
+      this.canvas.classList.remove('seeking', 'dragging');
       if (this.canvas.hasPointerCapture(event.pointerId)) {
         this.canvas.releasePointerCapture(event.pointerId);
       }
-    };
-    this.canvas.addEventListener('pointerup', stop);
-    this.canvas.addEventListener('pointercancel', stop);
+    });
     this.canvas.addEventListener('pointerleave', () => {
-      if (!this.seeking) this.canvas.classList.remove('near-cursor');
+      if (!this.drag) this.canvas.classList.remove('near-cursor');
+    });
+    this.canvas.addEventListener(
+      'wheel',
+      (event) => {
+        if (!this.track) return;
+        event.preventDefault();
+        const center =
+          this.relFromClientX(event.clientX) ??
+          (this.viewportState.start + this.viewportState.end) / 2;
+        const factor = event.deltaY > 0 ? 1.25 : 0.8;
+        const next = zoomViewport(
+          this.viewportState,
+          factor,
+          center,
+          this.domain.start,
+          this.domain.end,
+        );
+        this.callbacks.onViewportChange?.(next);
+      },
+      { passive: false },
+    );
+    this.canvas.addEventListener('dblclick', () => {
+      if (this.track) this.callbacks.onResetViewport?.();
     });
   }
 
@@ -159,6 +249,10 @@ export class WaveformView {
     this.statusText = text;
     this.updateStatus();
     this.render();
+  }
+
+  setDomain(start: number, end: number): void {
+    this.domain = { start, end };
   }
 
   setViewport(viewport: Viewport): void {

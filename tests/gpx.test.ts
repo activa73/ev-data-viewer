@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  gpxBoundsForTimeWindow,
   gpxMatchesCsvName,
   gpxPositionAt,
   haversineMeters,
@@ -99,6 +100,31 @@ describe('gpxPositionAt', () => {
     expect(start?.lat).toBe(48.85);
     expect(end?.lat).toBe(48.87);
     expect(end?.distanceMeters).toBeCloseTo(track.distanceMeters, 6);
+  });
+});
+
+describe('gpxBoundsForTimeWindow', () => {
+  const track = parseGpx(
+    `<gpx><trk><trkseg>
+      <trkpt lat="45.000" lon="6.000"><time>2026-01-01T00:00:00Z</time></trkpt>
+      <trkpt lat="45.002" lon="6.002"><time>2026-01-01T00:00:10Z</time></trkpt>
+      <trkpt lat="45.004" lon="6.004"><time>2026-01-01T00:00:20Z</time></trkpt>
+    </trkseg></trk></gpx>`,
+  );
+  const start = Date.UTC(2026, 0, 1, 0, 0, 0);
+
+  it('recadre sur les points et bornes interpolées de la fenêtre', () => {
+    const bounds = gpxBoundsForTimeWindow(track, start + 5000, start + 15000);
+    expect(bounds).not.toBeNull();
+    expect(bounds?.minLat).toBeCloseTo(45.001, 6);
+    expect(bounds?.maxLat).toBeCloseTo(45.003, 6);
+    expect(bounds?.minLon).toBeCloseTo(6.001, 6);
+    expect(bounds?.maxLon).toBeCloseTo(6.003, 6);
+  });
+
+  it('retourne null hors de la plage horodatée', () => {
+    expect(gpxBoundsForTimeWindow(track, start - 10000, start - 5000)).toBeNull();
+    expect(gpxBoundsForTimeWindow(track, start + 30000, start + 40000)).toBeNull();
   });
 });
 

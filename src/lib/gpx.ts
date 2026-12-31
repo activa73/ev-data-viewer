@@ -269,6 +269,51 @@ export function gpxPositionAt(track: GpxTrack, targetMs: number): GpxPosition | 
   };
 }
 
+export interface GpxBounds {
+  minLat: number;
+  maxLat: number;
+  minLon: number;
+  maxLon: number;
+  pointCount: number;
+}
+
+/**
+ * Emprise géographique de la trace sur une fenêtre temporelle (ms epoch).
+ * Inclut les positions interpolées aux bornes. Retourne null si la fenêtre
+ * ne recoupe pas la plage horodatée du GPX.
+ */
+export function gpxBoundsForTimeWindow(
+  track: GpxTrack,
+  startMs: number,
+  endMs: number,
+): GpxBounds | null {
+  if (!track.hasTimestamps || endMs < startMs) return null;
+  let minLat = Number.POSITIVE_INFINITY;
+  let maxLat = Number.NEGATIVE_INFINITY;
+  let minLon = Number.POSITIVE_INFINITY;
+  let maxLon = Number.NEGATIVE_INFINITY;
+  let pointCount = 0;
+  const add = (lat: number, lon: number): void => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+    pointCount++;
+  };
+  const start = gpxPositionAt(track, startMs);
+  if (start) add(start.lat, start.lon);
+  const end = gpxPositionAt(track, endMs);
+  if (end) add(end.lat, end.lon);
+  for (const point of track.timedPoints) {
+    if (point.timeMs < startMs) continue;
+    if (point.timeMs > endMs) break;
+    add(point.lat, point.lon);
+  }
+  if (pointCount === 0) return null;
+  return { minLat, maxLat, minLon, maxLon, pointCount };
+}
+
 /** Vérifie que le GPX porte le même nom de base que le CSV. */
 export function gpxMatchesCsvName(gpxFileName: string, csvFileName: string): boolean {
   const gpxBase = gpxFileName.replace(/\.gpx$/i, '').toLowerCase();
