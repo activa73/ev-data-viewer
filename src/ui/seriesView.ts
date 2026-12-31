@@ -1464,6 +1464,7 @@ export class SeriesView {
   private restartPlayback(): void {
     const durationSec = (this.series?.durationMs ?? 0) / 1000;
     if (durationSec <= 0) return;
+    if (this.timelinePlaying) this.togglePlayback();
     this.seekToMaster(0);
   }
 
