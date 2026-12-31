@@ -625,7 +625,20 @@ select {
   font-size: 13.5px;
 }
 
-/* ---------- Parameters chips ---------- */
+/* ---------- Charts panel / parameters chips ---------- */
+
+.charts-head {
+  padding: 8px 14px;
+}
+
+.charts-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.charts-body .analysis-section-head {
+  padding: 8px 14px 0;
+}
 
 .chart-layout {
   display: grid;
@@ -635,12 +648,6 @@ select {
 
 .chart-main {
   min-width: 0;
-}
-
-.chart-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  padding: 8px 14px 0;
 }
 
 .param-sidebar {
@@ -982,35 +989,12 @@ select {
 
 /* ---------- Unit charts ---------- */
 
-.unit-charts-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--border-soft);
-}
-
-.unit-charts-heading {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-}
-
-.unit-charts-title {
-  font-size: 13px;
-  font-weight: 600;
-}
-
 .unit-charts-sub {
-  padding-left: 22px;
+  padding: 0 14px;
   color: var(--muted);
   font-size: 11px;
 }
 
-.unit-charts-toggle,
 .unit-chart-toggle {
   display: inline-flex;
   align-items: center;
@@ -1039,13 +1023,11 @@ select {
   line-height: 1;
 }
 
-.unit-charts-toggle:hover .unit-chart-collapse-icon,
 .unit-chart-toggle:hover .unit-chart-collapse-icon {
   color: var(--accent);
   border-color: var(--accent);
 }
 
-.unit-charts-toggle:hover .unit-charts-title,
 .unit-chart-toggle:hover .unit-chart-title {
   color: var(--text);
 }
@@ -1054,7 +1036,7 @@ select {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  padding: 10px 14px 12px;
+  padding: 4px 14px 12px;
 }
 
 .unit-chart-card {

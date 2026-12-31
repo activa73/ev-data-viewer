@@ -54,21 +54,23 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   `data` composés uniquement d'octets `FF` sont exclus de l'échelle Y, et les
   courbes calculées comportant peu de points (dont un seul) affichent des
   marqueurs pour rester visibles.
-- **Graphiques par unité des grandeurs calculées** (section repliable sous le
-  graphique principal, deux colonnes sur écran large) : le graphique principal
-  n'affiche que les valeurs brutes ; les courbes **calculées** sont tracées
-  uniquement dans un graphique par unité (`V`, `A`, `%`, **Sans unité**…), avec
-  sa propre échelle Y et l'unité rappelée une seule fois dans l'en-tête du
-  graphique. Un graphique d'unité est ajouté dès qu'une courbe calculée est
-  sélectionnée, même si une seule unité est présente. Les valeurs brutes ne
-  sont pas réparties par unité et restent uniquement sur le graphique
-  principal. Le curseur de lecture, le survol, le clic de positionnement ainsi
-  que le zoom et le déplacement de la fenêtre temporelle sont synchronisés sur
-  tous les graphiques ; chaque graphique dispose sur son bord droit d'un
-  sélecteur compact à cases à cocher (`ECU-DID`) avec ascenseur et case « Tout »
-  pour masquer ou afficher ses courbes ; l'état replié/déplié de la section est
-  mémorisé et chaque graphique d'unité peut aussi être replié individuellement
-  avec le bouton `+` / `−` placé devant son titre.
+- **Panneau Graphiques** : il regroupe deux sous-sections repliables avec un
+  bouton `+` / `−` devant leur titre, comme **Analyse** : **Graphique brut**
+  (graphique principal, zoom et sélecteur de paramètres) et **Graphiques par
+  unité** (deux colonnes sur écran large). Le graphique brut n'affiche que les
+  valeurs brutes ; les courbes **calculées** sont tracées uniquement dans un
+  graphique par unité (`V`, `A`, `%`, **Sans unité**…), avec sa propre échelle Y
+  et l'unité rappelée une seule fois dans l'en-tête du graphique. Un graphique
+  d'unité est ajouté dès qu'une courbe calculée est sélectionnée, même si une
+  seule unité est présente. Les valeurs brutes ne sont pas réparties par unité
+  et restent uniquement sur le graphique brut. Le curseur de lecture, le
+  survol, le clic de positionnement ainsi que le zoom et le déplacement de la
+  fenêtre temporelle sont synchronisés sur tous les graphiques ; chaque
+  graphique dispose sur son bord droit d'un sélecteur compact à cases à cocher
+  (`ECU-DID`) avec ascenseur et case « Tout » pour masquer ou afficher ses
+  courbes ; l'état replié/déplié de la sous-section par unité est mémorisé et
+  chaque graphique d'unité peut aussi être replié individuellement avec le
+  bouton `+` / `−` placé devant son titre.
 - **Transcription et interprétation** : le rapport d'interprétation éditable est
   affiché en texte intégral (tous les paramètres, un tableau texte aligné des
   valeurs moyennes analogiques avec en-têtes de colonnes, tous les changements

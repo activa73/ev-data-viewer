@@ -125,6 +125,7 @@ export class TimeSeriesChart {
   private rawKeys = new Set<string>();
   private calcKeys = new Set<string>();
   private parameterFilter: Set<string> | null = null;
+  private rowFilterActive = false;
   private domain: Viewport = { start: 0, end: 1 };
   private viewportState: Viewport = { start: 0, end: 1 };
   private playhead: number | null = null;
@@ -528,6 +529,13 @@ export class TimeSeriesChart {
     this.render();
   }
 
+  /** Indique que les filtres du tableau restreignent les points affichés. */
+  setRowFilterActive(active: boolean): void {
+    if (this.rowFilterActive === active) return;
+    this.rowFilterActive = active;
+    this.render();
+  }
+
   /** Affiche le curseur de survol sans afficher d'info-bulle (synchronisation). */
   setHoverCursor(relSec: number | null): void {
     if (this.hoverRel === relSec) return;
@@ -605,11 +613,18 @@ export class TimeSeriesChart {
 
     const curves = this.buildDisplayCurves();
     if (curves.length === 0) {
-      this.drawMessage(
-        this.parameterFilter
-          ? 'Aucune courbe dans cette unité'
-          : 'Sélectionnez au moins une courbe (brut ou calculé)',
-      );
+      if (this.parameterFilter) {
+        this.drawMessage('Aucune courbe dans cette unité');
+      } else if (
+        this.rowFilterActive &&
+        series.parameters.some(
+          (parameter) => this.rawKeys.has(parameter.key) || this.calcKeys.has(parameter.key),
+        )
+      ) {
+        this.drawMessage('Aucune mesure ne correspond aux filtres du tableau');
+      } else {
+        this.drawMessage('Sélectionnez au moins une courbe brute');
+      }
       return;
     }
 

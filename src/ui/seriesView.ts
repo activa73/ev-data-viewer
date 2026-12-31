@@ -211,8 +211,11 @@ export class SeriesView {
   private readonly unitChartsGrid: HTMLElement;
   private readonly unitChartsToggleBtn: HTMLButtonElement;
   private readonly unitChartsToggleIcon: HTMLElement;
+  private readonly mainChartToggleBtn: HTMLButtonElement;
+  private readonly mainChartBody: HTMLElement;
   private readonly unitCharts = new Map<string, UnitChartEntry>();
   private readonly collapsedUnitCharts = new Set<string>();
+  private mainChartCollapsed = false;
   private unitChartsCollapsed = loadUnitChartsCollapsed();
   private computedParameters = new Map<string, ParameterSeries>();
   /** Série restreinte aux lignes visibles par les filtres du tableau. */
@@ -374,35 +377,54 @@ export class SeriesView {
         </div>
       </div>
       <div class="warnings hidden" data-warnings></div>
-      <section class="panel chart-panel">
-        <div class="chart-layout">
-          <div class="chart-main">
-            <div class="chart-toolbar">
-              <div class="btn-group chart-actions">
-                <button type="button" class="btn icon-btn" data-action="zoom-out" title="Dézoomer">−</button>
-                <button type="button" class="btn icon-btn" data-action="zoom-in" title="Zoomer">+</button>
-                <button type="button" class="btn" data-action="zoom-reset" title="Vue complète (double-clic sur le graphique)">Vue complète</button>
+      <section class="panel charts-panel">
+        <div class="panel-head charts-head">
+          <h3>Graphiques</h3>
+        </div>
+        <div class="charts-body">
+          <section class="analysis-section">
+            <div class="analysis-section-head">
+              <div class="analysis-section-title-group">
+                <button type="button" class="analysis-collapse-toggle" data-action="toggle-main-chart" aria-expanded="true" aria-controls="main-chart-body" aria-label="Replier le graphique brut" title="Replier le graphique brut">
+                  <span class="analysis-collapse-icon" aria-hidden="true">−</span>
+                  <span class="analysis-section-title">Graphique brut</span>
+                </button>
+              </div>
+              <div class="analysis-actions">
+                <div class="btn-group chart-actions">
+                  <button type="button" class="btn icon-btn" data-action="zoom-out" title="Dézoomer">−</button>
+                  <button type="button" class="btn icon-btn" data-action="zoom-in" title="Zoomer">+</button>
+                  <button type="button" class="btn small" data-action="zoom-reset" title="Vue complète (double-clic sur le graphique)">Vue complète</button>
+                </div>
               </div>
             </div>
-            <div class="chart-wrap" data-chart-wrap></div>
-            <div class="chart-hint">Molette : zoom · glisser : déplacer · clic : positionner la lecture · clic droit sur une courbe : la masquer · double-clic : vue complète</div>
-          </div>
-          <aside class="param-sidebar">
-            <div class="param-chips" data-param-chips></div>
-          </aside>
+            <div class="analysis-section-body" id="main-chart-body" data-main-chart-body>
+              <div class="chart-layout">
+                <div class="chart-main">
+                  <div class="chart-wrap" data-chart-wrap></div>
+                  <div class="chart-hint">Molette : zoom · glisser : déplacer · clic : positionner la lecture · clic droit sur une courbe : la masquer · double-clic : vue complète</div>
+                </div>
+                <aside class="param-sidebar">
+                  <div class="param-chips" data-param-chips></div>
+                </aside>
+              </div>
+            </div>
+          </section>
+          <section class="analysis-section hidden" data-unit-charts-panel>
+            <div class="analysis-section-head">
+              <div class="analysis-section-title-group">
+                <button type="button" class="analysis-collapse-toggle" data-action="toggle-unit-charts" aria-expanded="true" aria-controls="unit-charts-grid" aria-label="Replier les graphiques par unité" title="Replier les graphiques par unité">
+                  <span class="analysis-collapse-icon" data-unit-charts-toggle-icon aria-hidden="true">−</span>
+                  <span class="analysis-section-title">Graphiques par unité</span>
+                </button>
+              </div>
+            </div>
+            <div class="analysis-section-body">
+              <span class="unit-charts-sub">Une échelle par unité · curseur synchronisé · clic droit sur une courbe : la masquer</span>
+              <div class="unit-charts-grid" id="unit-charts-grid" data-unit-charts-grid></div>
+            </div>
+          </section>
         </div>
-      </section>
-      <section class="panel unit-charts-panel hidden" data-unit-charts-panel>
-        <div class="unit-charts-header">
-          <div class="unit-charts-heading">
-            <button type="button" class="unit-charts-toggle" data-action="toggle-unit-charts" aria-expanded="true" aria-controls="unit-charts-grid" aria-label="Replier les graphiques par unité" title="Replier les graphiques par unité">
-              <span class="unit-chart-collapse-icon" data-unit-charts-toggle-icon aria-hidden="true">−</span>
-              <span class="unit-charts-title">Graphiques par unité</span>
-            </button>
-            <span class="unit-charts-sub">Une échelle par unité · curseur synchronisé · clic droit sur une courbe : la masquer</span>
-          </div>
-        </div>
-        <div class="unit-charts-grid" id="unit-charts-grid" data-unit-charts-grid></div>
       </section>
       <section class="panel audio-panel">
         <div class="audio-layout">
@@ -700,6 +722,11 @@ export class SeriesView {
       '[data-action="toggle-unit-charts"]',
     );
     this.unitChartsToggleIcon = query<HTMLElement>(container, '[data-unit-charts-toggle-icon]');
+    this.mainChartToggleBtn = query<HTMLButtonElement>(
+      container,
+      '[data-action="toggle-main-chart"]',
+    );
+    this.mainChartBody = query<HTMLElement>(container, '[data-main-chart-body]');
 
     this.syncControls = [
       ...container.querySelectorAll<HTMLButtonElement>('[data-nudge]'),
@@ -730,6 +757,7 @@ export class SeriesView {
     this.updateAudioHeader();
     this.updateSyncUi();
     this.updateTimeLabels();
+    this.applyMainChartCollapsedUi();
   }
 
   private initSeriesColumnResizing(): void {
@@ -887,6 +915,9 @@ export class SeriesView {
           break;
         case 'toggle-unit-charts':
           this.toggleUnitCharts();
+          break;
+        case 'toggle-main-chart':
+          this.toggleMainChart();
           break;
         case 'play':
           this.togglePlayback();
@@ -2007,6 +2038,7 @@ export class SeriesView {
     this.chartSeries = chartSeries;
     this.computedParameters = computed;
     this.chartFiltersActive = hasActiveFilters;
+    this.chart.setRowFilterActive(hasActiveFilters);
     this.chart.setData(chartSeries);
     this.chart.setComputedData(computed);
     // Le graphique principal n'affiche que les valeurs brutes ; les courbes
@@ -2035,6 +2067,27 @@ export class SeriesView {
     }
     this.unitCharts.clear();
     this.unitChartsGrid.replaceChildren();
+  }
+
+  private applyMainChartCollapsedUi(): void {
+    const collapsed = this.mainChartCollapsed;
+    this.mainChartBody.classList.toggle('hidden', collapsed);
+    this.mainChartToggleBtn.setAttribute('aria-expanded', String(!collapsed));
+    const icon = this.mainChartToggleBtn.querySelector<HTMLElement>(
+      '.analysis-collapse-icon',
+    );
+    if (icon) icon.textContent = collapsed ? '+' : '−';
+    const label = collapsed ? 'Déplier le graphique brut' : 'Replier le graphique brut';
+    this.mainChartToggleBtn.title = label;
+    this.mainChartToggleBtn.setAttribute('aria-label', label);
+  }
+
+  private toggleMainChart(): void {
+    this.mainChartCollapsed = !this.mainChartCollapsed;
+    this.applyMainChartCollapsedUi();
+    if (!this.mainChartCollapsed) {
+      requestAnimationFrame(() => this.chart.resize());
+    }
   }
 
   private applyUnitChartsCollapsedUi(): void {
