@@ -649,6 +649,14 @@ export class SeriesView {
     this.chipsEl.addEventListener('change', (event) => {
       const target = event.target as HTMLInputElement;
       if (!target.matches('input[type="checkbox"]') || !this.series) return;
+      if (target.classList.contains('chip-raw-all')) {
+        this.setAllRawCurves(target.checked);
+        return;
+      }
+      if (target.classList.contains('chip-calc-all')) {
+        this.setAllCalcCurves(target.checked);
+        return;
+      }
       const key = target.dataset.key ?? '';
       if (!key) return;
       if (target.classList.contains('chip-calc-toggle')) {
@@ -1522,8 +1530,8 @@ export class SeriesView {
       '<th class="param-color-cell"></th>' +
       '<th>ECU/DID</th>' +
       '<th>Paramètre</th>' +
-      '<th class="param-check-head" title="Afficher la valeur brute (trait plein)"><span class="line-swatch solid"></span> Brut</th>' +
-      '<th class="param-check-head" title="Afficher la valeur calculée (trait pointillé)"><span class="line-swatch dashed"></span> Calc</th>' +
+      '<th class="param-check-head" title="Afficher la valeur brute (trait plein)"><label class="param-head-label" title="Tout sélectionner / désélectionner les courbes brutes"><input type="checkbox" class="chip-raw-all" aria-label="Tout sélectionner ou désélectionner les courbes brutes" /><span class="line-swatch solid"></span> Brut</label></th>' +
+      '<th class="param-check-head" title="Afficher la valeur calculée (trait pointillé)"><label class="param-head-label" title="Tout sélectionner / désélectionner les courbes calculées"><input type="checkbox" class="chip-calc-all" aria-label="Tout sélectionner ou désélectionner les courbes calculées" /><span class="line-swatch dashed"></span> Calc</label></th>' +
       '</tr></thead>';
     const tbody = document.createElement('tbody');
     series.parameters.forEach((parameter, index) => {
@@ -1589,9 +1597,55 @@ export class SeriesView {
     this.refreshChipStates();
   }
 
+  private setAllRawCurves(checked: boolean): void {
+    const series = this.series;
+    if (!series) return;
+    for (const parameter of series.parameters) {
+      if (checked) this.rawKeys.add(parameter.key);
+      else this.rawKeys.delete(parameter.key);
+      this.persistCurveSelection(parameter.key);
+    }
+    this.refreshChipStates();
+    this.chart.setVisibleCurves(this.rawKeys, this.calcKeys);
+  }
+
+  private setAllCalcCurves(checked: boolean): void {
+    const series = this.series;
+    if (!series) return;
+    for (const parameter of series.parameters) {
+      if ((this.formulas.get(parameter.key) ?? '').trim() === '') continue;
+      if (checked) this.calcKeys.add(parameter.key);
+      else this.calcKeys.delete(parameter.key);
+      this.persistCurveSelection(parameter.key);
+    }
+    this.refreshChipStates();
+    this.applyChartData();
+  }
+
   private refreshChipStates(): void {
     const series = this.series;
     if (!series) return;
+    let rawSelected = 0;
+    let calcEligible = 0;
+    let calcSelected = 0;
+    for (const parameter of series.parameters) {
+      if (this.rawKeys.has(parameter.key)) rawSelected += 1;
+      if ((this.formulas.get(parameter.key) ?? '').trim() !== '') {
+        calcEligible += 1;
+        if (this.calcKeys.has(parameter.key)) calcSelected += 1;
+      }
+    }
+    const rawAll = this.chipsEl.querySelector<HTMLInputElement>('.chip-raw-all');
+    if (rawAll) {
+      rawAll.checked = series.parameters.length > 0 && rawSelected === series.parameters.length;
+      rawAll.indeterminate = rawSelected > 0 && rawSelected < series.parameters.length;
+    }
+    const calcAll = this.chipsEl.querySelector<HTMLInputElement>('.chip-calc-all');
+    if (calcAll) {
+      calcAll.disabled = calcEligible === 0;
+      calcAll.checked = calcEligible > 0 && calcSelected === calcEligible;
+      calcAll.indeterminate = calcSelected > 0 && calcSelected < calcEligible;
+    }
     for (const row of this.chipsEl.querySelectorAll<HTMLElement>('.param-row')) {
       const key = row.dataset.key ?? '';
       if (!key) continue;
