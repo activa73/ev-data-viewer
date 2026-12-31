@@ -18,6 +18,8 @@ export interface ChartCallbacks {
   onViewportChange?: (viewport: Viewport) => void;
   onResetViewport?: () => void;
   onHover?: (relSec: number | null, source: TimeSeriesChart) => void;
+  /** Clic droit sur le tracé d'une courbe (désélection). */
+  onCurveRightClick?: (key: string, kind: 'raw' | 'calc') => void;
 }
 
 interface ChartTheme {
@@ -61,6 +63,22 @@ function upperBound(points: SeriesPoint[], targetMs: number): number {
     else high = mid;
   }
   return low;
+}
+
+function distancePointToSegment(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lengthSq = dx * dx + dy * dy;
+  if (lengthSq === 0) return Math.hypot(px - ax, py - ay);
+  const t = clamp(((px - ax) * dx + (py - ay) * dy) / lengthSq, 0, 1);
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
 function nearestPointIndex(points: SeriesPoint[], targetMs: number): number {
@@ -267,6 +285,132 @@ export class TimeSeriesChart {
     this.canvas.addEventListener('dblclick', () => {
       if (this.series) this.callbacks.onResetViewport?.();
     });
+    this.canvas.addEventListener('contextmenu', (event) => {
+      if (!this.series || !this.callbacks.onCurveRightClick) return;
+      const curve = this.findCurveAt(event.clientX, event.clientY);
+      if (!curve) return;
+      event.preventDefault();
+      this.callbacks.onCurveRightClick(curve.parameter.key, curve.kind);
+    });
+  }
+
+  private buildDisplayCurves(): DisplayCurve[] {
+    const series = this.series;
+    const curves: DisplayCurve[] = [];
+    if (!series) return curves;
+    series.parameters.forEach((parameter, index) => {
+      if (this.parameterFilter && !this.parameterFilter.has(parameter.key)) return;
+      if (this.rawKeys.has(parameter.key) && parameter.hasNumeric) {
+        curves.push({ parameter, kind: 'raw', colorIndex: index });
+      }
+      if (this.calcKeys.has(parameter.key)) {
+        const computed = this.computedByKey.get(parameter.key);
+        if (computed?.hasNumeric) {
+          curves.push({ parameter: computed, kind: 'calc', colorIndex: index });
+        }
+      }
+    });
+    return curves;
+  }
+
+  private computeYRange(curves: readonly DisplayCurve[]): { lo: number; hi: number } {
+    let rawLo = Number.POSITIVE_INFINITY;
+    let rawHi = Number.NEGATIVE_INFINITY;
+    for (const curve of curves) {
+      const curveMin = curve.parameter.scaleMin ?? curve.parameter.min;
+      const curveMax = curve.parameter.scaleMax ?? curve.parameter.max;
+      if (curveMin < rawLo) rawLo = curveMin;
+      if (curveMax > rawHi) rawHi = curveMax;
+    }
+    if (!Number.isFinite(rawLo) || !Number.isFinite(rawHi)) {
+      rawLo = 0;
+      rawHi = 1;
+    }
+    if (rawLo === rawHi) {
+      const pad = Math.max(1, Math.abs(rawLo) * 0.1);
+      rawLo -= pad;
+      rawHi += pad;
+    } else {
+      const pad = (rawHi - rawLo) * 0.08;
+      rawLo -= pad;
+      rawHi += pad;
+    }
+    return { lo: rawLo, hi: rawHi };
+  }
+
+  /** Courbe affichée la plus proche d'un point de l'écran, dans un rayon de 10 px. */
+  private findCurveAt(clientX: number, clientY: number): DisplayCurve | null {
+    const series = this.series;
+    if (!series || this.width <= 1 || this.height <= 1) return null;
+    const { left, right, top, bottom } = PLOT_PADDING;
+    const plotWidth = this.width - left - right;
+    const plotHeight = this.height - top - bottom;
+    if (plotWidth <= 10 || plotHeight <= 10) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const threshold = 10;
+    if (
+      x < left - threshold ||
+      x > left + plotWidth + threshold ||
+      y < top - threshold ||
+      y > top + plotHeight + threshold
+    ) {
+      return null;
+    }
+    const curves = this.buildDisplayCurves();
+    if (curves.length === 0) return null;
+    const viewport = this.viewportState;
+    const span = viewport.end - viewport.start;
+    if (span <= 0) return null;
+    const { lo, hi } = this.computeYRange(curves);
+    const yOf = (value: number): number =>
+      top + plotHeight - ((value - lo) / (hi - lo)) * plotHeight;
+    const xOfRel = (rel: number): number =>
+      left + ((rel - viewport.start) / span) * plotWidth;
+    const startMs = series.startMs + viewport.start * 1000;
+    const endMs = series.startMs + viewport.end * 1000;
+    let best: DisplayCurve | null = null;
+    let bestDistance = threshold;
+    for (const curve of curves) {
+      const points = curve.parameter.points;
+      if (points.length === 0) continue;
+      const first = lowerBound(points, startMs);
+      const last = upperBound(points, endMs);
+      const i0 = Math.max(0, first - 1);
+      const i1 = Math.min(points.length, last + 1);
+      let previous: { x: number; y: number } | null = null;
+      for (let i = i0; i < i1; i++) {
+        const point = points[i];
+        if (point.value == null) {
+          previous = null;
+          continue;
+        }
+        const px = xOfRel((point.timestampMs - series.startMs) / 1000);
+        const py = yOf(point.value);
+        const distanceToPoint = Math.hypot(x - px, y - py);
+        if (distanceToPoint < bestDistance) {
+          bestDistance = distanceToPoint;
+          best = curve;
+        }
+        if (previous) {
+          const distanceToSegment = distancePointToSegment(
+            x,
+            y,
+            previous.x,
+            previous.y,
+            px,
+            py,
+          );
+          if (distanceToSegment < bestDistance) {
+            bestDistance = distanceToSegment;
+            best = curve;
+          }
+        }
+        previous = { x: px, y: py };
+      }
+    }
+    return best;
   }
 
   private relFromClientX(clientX: number): number | null {
@@ -459,19 +603,7 @@ export class TimeSeriesChart {
     const plotHeight = this.height - top - bottom;
     if (plotWidth <= 10 || plotHeight <= 10) return;
 
-    const curves: DisplayCurve[] = [];
-    series.parameters.forEach((parameter, index) => {
-      if (this.parameterFilter && !this.parameterFilter.has(parameter.key)) return;
-      if (this.rawKeys.has(parameter.key) && parameter.hasNumeric) {
-        curves.push({ parameter, kind: 'raw', colorIndex: index });
-      }
-      if (this.calcKeys.has(parameter.key)) {
-        const computed = this.computedByKey.get(parameter.key);
-        if (computed?.hasNumeric) {
-          curves.push({ parameter: computed, kind: 'calc', colorIndex: index });
-        }
-      }
-    });
+    const curves = this.buildDisplayCurves();
     if (curves.length === 0) {
       this.drawMessage(
         this.parameterFilter
@@ -489,27 +621,7 @@ export class TimeSeriesChart {
 
     // Échelle en valeurs réelles : min/max communs à toutes les courbes
     // affichées, sans normalisation en pourcentage.
-    let rawLo = Number.POSITIVE_INFINITY;
-    let rawHi = Number.NEGATIVE_INFINITY;
-    for (const curve of curves) {
-      const curveMin = curve.parameter.scaleMin ?? curve.parameter.min;
-      const curveMax = curve.parameter.scaleMax ?? curve.parameter.max;
-      if (curveMin < rawLo) rawLo = curveMin;
-      if (curveMax > rawHi) rawHi = curveMax;
-    }
-    if (!Number.isFinite(rawLo) || !Number.isFinite(rawHi)) {
-      rawLo = 0;
-      rawHi = 1;
-    }
-    if (rawLo === rawHi) {
-      const pad = Math.max(1, Math.abs(rawLo) * 0.1);
-      rawLo -= pad;
-      rawHi += pad;
-    } else {
-      const pad = (rawHi - rawLo) * 0.08;
-      rawLo -= pad;
-      rawHi += pad;
-    }
+    const { lo: rawLo, hi: rawHi } = this.computeYRange(curves);
     const yOfRaw = (value: number): number =>
       top + plotHeight - ((value - rawLo) / (rawHi - rawLo)) * plotHeight;
 

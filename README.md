@@ -67,6 +67,10 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   tous les graphiques ; chaque graphique dispose sur son bord droit d'un
   sélecteur compact à cases à cocher (`ECU-DID`) avec ascenseur et case « Tout »
   pour masquer ou afficher ses courbes ; l'état replié/déplié est mémorisé.
+- **Masquage par clic droit** : un clic droit sur le tracé d'une courbe
+  (graphique principal ou graphique par unité) la désélectionne, comme un clic
+  droit sur sa ligne dans le sélecteur du graphique par unité ; la case
+  correspondante est décochée.
 - Tableau virtuel (jusqu'à 100 000 lignes) avec filtres type Excel (y compris sur
   la colonne **Unité**) : une flèche dans
   l'en-tête des colonnes (ECU, DID, Paramètre, Valeur brute, Hex, Trame brute, Valeur

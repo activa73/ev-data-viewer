@@ -370,7 +370,7 @@ export class SeriesView {
               </div>
             </div>
             <div class="chart-wrap" data-chart-wrap></div>
-            <div class="chart-hint">Molette : zoom · glisser : déplacer · clic : positionner la lecture · double-clic : vue complète</div>
+            <div class="chart-hint">Molette : zoom · glisser : déplacer · clic : positionner la lecture · clic droit sur une courbe : la masquer · double-clic : vue complète</div>
           </div>
           <aside class="param-sidebar">
             <div class="param-chips" data-param-chips></div>
@@ -381,7 +381,7 @@ export class SeriesView {
         <div class="unit-charts-header">
           <div class="unit-charts-heading">
             <span class="unit-charts-title">Graphiques par unité</span>
-            <span class="unit-charts-sub">Une échelle par unité · curseur temporel synchronisé</span>
+            <span class="unit-charts-sub">Une échelle par unité · curseur synchronisé · clic droit sur une courbe : la masquer</span>
           </div>
           <button type="button" class="btn small" data-action="toggle-unit-charts" aria-expanded="true">
             <span data-unit-charts-toggle-label>Masquer</span>
@@ -659,6 +659,9 @@ export class SeriesView {
       onViewportChange: (viewport) => this.setViewport(viewport),
       onResetViewport: () => this.resetViewport(),
       onHover: (rel, source) => this.syncOtherChartsHover(rel, source),
+      onCurveRightClick: (key, kind) => {
+        if (kind === 'raw') this.deselectRawCurve(key);
+      },
     });
     this.waveform = new WaveformView(query(container, '[data-waveform-wrap]'), {
       onSeek: (audioSec) => {
@@ -773,6 +776,18 @@ export class SeriesView {
       if (input.checked) entry.selectedKeys.add(key);
       else entry.selectedKeys.delete(key);
       this.applyUnitChartSelection(entry);
+    });
+    this.unitChartsGrid.addEventListener('contextmenu', (event) => {
+      const label = (event.target as HTMLElement).closest<HTMLElement>('.unit-chart-curve');
+      if (!label || label.classList.contains('unit-chart-curve-all')) return;
+      const key = label.querySelector<HTMLInputElement>('[data-unit-curve-key]')?.dataset
+        .unitCurveKey;
+      const card = label.closest<HTMLElement>('.unit-chart-card');
+      const groupId = card?.dataset.unitGroup;
+      const entry = groupId ? this.unitCharts.get(groupId) : undefined;
+      if (!entry || !key) return;
+      event.preventDefault();
+      this.deselectUnitChartCurve(entry, key);
     });
     this.chipsEl.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
@@ -1945,7 +1960,7 @@ export class SeriesView {
     for (const key of entry.group.parameterKeys) {
       const label = document.createElement('label');
       label.className = 'unit-chart-curve';
-      label.title = key;
+      label.title = `${key} — clic droit pour masquer`;
       const input = document.createElement('input');
       input.type = 'checkbox';
       input.dataset.unitCurveKey = key;
@@ -1974,6 +1989,23 @@ export class SeriesView {
     }
   }
 
+  private deselectRawCurve(parameterKey: string): void {
+    if (!this.rawKeys.delete(parameterKey)) return;
+    this.persistCurveSelection(parameterKey);
+    this.refreshChipStates();
+    this.refreshChartVisibility();
+  }
+
+  private deselectUnitChartCurve(entry: UnitChartEntry, parameterKey: string): void {
+    if (!entry.selectedKeys.delete(parameterKey)) return;
+    for (const box of entry.curvesEl.querySelectorAll<HTMLInputElement>(
+      '[data-unit-curve-key]',
+    )) {
+      if (box.dataset.unitCurveKey === parameterKey) box.checked = false;
+    }
+    this.applyUnitChartSelection(entry);
+  }
+
   private createUnitChartEntry(group: UnitCurveGroup): UnitChartEntry {
     const card = document.createElement('div');
     card.className = 'unit-chart-card';
@@ -1994,11 +2026,15 @@ export class SeriesView {
     body.append(wrap, curves);
     card.append(head, body);
     this.unitChartsGrid.appendChild(card);
+    let chartEntry: UnitChartEntry | undefined;
     const chart = new TimeSeriesChart(wrap, {
       onSeek: (rel) => this.handleChartSeek(rel),
       onViewportChange: (viewport) => this.setViewport(viewport),
       onResetViewport: () => this.resetViewport(),
       onHover: (rel, source) => this.syncOtherChartsHover(rel, source),
+      onCurveRightClick: (key) => {
+        if (chartEntry) this.deselectUnitChartCurve(chartEntry, key);
+      },
     });
     const entry: UnitChartEntry = {
       group,
@@ -2010,6 +2046,7 @@ export class SeriesView {
       chart,
       selectedKeys: new Set(group.parameterKeys),
     };
+    chartEntry = entry;
     this.applyUnitChartState(entry, group, true, true);
     return entry;
   }
