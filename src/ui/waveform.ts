@@ -1,5 +1,8 @@
-import { PLOT_PADDING, clamp, type Viewport } from '../lib/chartMath';
+import { clamp, type Viewport } from '../lib/chartMath';
 import type { AudioTrack } from '../audio/audioPlayer';
+
+/** Marges réduites pour maximiser la surface de l'onde dans le cadre. */
+const WAVEFORM_PADDING = { left: 8, right: 8, top: 4, bottom: 4 } as const;
 
 export interface WaveformCallbacks {
   onSeek?: (audioSec: number) => void;
@@ -62,12 +65,13 @@ export class WaveformView {
   private isNearCursor(clientX: number): boolean {
     if (!this.track || this.playheadAudio == null) return false;
     const rect = this.canvas.getBoundingClientRect();
-    const plotWidth = rect.width - PLOT_PADDING.left - PLOT_PADDING.right;
+    const plotWidth = rect.width - WAVEFORM_PADDING.left - WAVEFORM_PADDING.right;
     if (plotWidth <= 0) return false;
     const span = this.viewportState.end - this.viewportState.start;
     if (span <= 0) return false;
     const rel = this.playheadAudio - this.offset;
-    const x = rect.left + PLOT_PADDING.left + ((rel - this.viewportState.start) / span) * plotWidth;
+    const x =
+      rect.left + WAVEFORM_PADDING.left + ((rel - this.viewportState.start) / span) * plotWidth;
     return Math.abs(clientX - x) <= 9;
   }
 
@@ -75,9 +79,13 @@ export class WaveformView {
     const seekAt = (clientX: number): void => {
       if (!this.track || this.duration <= 0) return;
       const rect = this.canvas.getBoundingClientRect();
-      const plotWidth = rect.width - PLOT_PADDING.left - PLOT_PADDING.right;
+      const plotWidth = rect.width - WAVEFORM_PADDING.left - WAVEFORM_PADDING.right;
       if (plotWidth <= 0) return;
-      const ratio = clamp((clientX - rect.left - PLOT_PADDING.left) / plotWidth, 0, 1);
+      const ratio = clamp(
+        (clientX - rect.left - WAVEFORM_PADDING.left) / plotWidth,
+        0,
+        1,
+      );
       const span = this.viewportState.end - this.viewportState.start;
       const csvRel = this.viewportState.start + ratio * span;
       const audioSec = clamp(csvRel + this.offset, 0, this.duration);
@@ -206,7 +214,7 @@ export class WaveformView {
     const ctx = this.ctx;
     if (this.width <= 1 || this.height <= 1) return;
     ctx.clearRect(0, 0, this.width, this.height);
-    const { left, right, top, bottom } = PLOT_PADDING;
+    const { left, right, top, bottom } = WAVEFORM_PADDING;
     const plotWidth = this.width - left - right;
     const plotHeight = this.height - top - bottom;
     if (plotWidth <= 10 || plotHeight <= 10) return;

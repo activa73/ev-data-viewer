@@ -1165,23 +1165,34 @@ select {
 
 /* ---------- Audio & transport ---------- */
 
-.audio-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  align-items: stretch;
-}
-
 .audio-main {
   min-width: 0;
 }
 
-.audio-sidebar {
-  padding: 8px 12px;
-  gap: 6px;
+.audio-head-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 14px;
+  margin-left: auto;
+  min-width: 0;
 }
 
-.audio-sidebar .transport-options {
+.audio-volume {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.audio-volume input[type='range'] {
+  width: 110px;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 .playback-body {
@@ -1328,10 +1339,6 @@ select {
   gap: 10px;
   color: var(--muted);
   font-size: 12px;
-}
-
-.audio-sidebar .transport-options {
-  padding: 2px 0;
 }
 
 .field-inline {
@@ -3030,8 +3037,7 @@ body.col-resizing {
 /* ---------- Responsive ---------- */
 
 @media (max-width: 760px) {
-  .chart-layout,
-  .audio-layout {
+  .chart-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
