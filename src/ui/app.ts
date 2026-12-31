@@ -2,6 +2,7 @@ import { AudioPlayer } from '../audio/audioPlayer';
 import { detectCsvKind, dragHasFiles, isAudioFileName } from '../lib/detect';
 import { saveTextWithPicker } from '../lib/fileSave';
 import { formatFileSize, formatOffsetMs } from '../lib/format';
+import { parseGpx } from '../lib/gpx';
 import {
   buildCspLibraryFormulas,
   buildCspLibraryUnits,
@@ -36,7 +37,7 @@ import {
 } from '../lib/vehicleSettings';
 import { ICONS, escapeHtml, query } from './dom';
 import { LogView } from './logView';
-import { SeriesView } from './seriesView';
+import { SeriesView, type GpxFileData } from './seriesView';
 
 type Tab = 'series' | 'log';
 
@@ -177,6 +178,10 @@ function isTranscriptCandidate(file: File): boolean {
   return /\.txt$/i.test(file.name) && !/\.csv\.txt$/i.test(file.name);
 }
 
+function isGpxCandidate(file: File): boolean {
+  return /\.gpx$/i.test(file.name) || file.type === 'application/gpx+xml';
+}
+
 function describeReadError(error: unknown): string {
   const name =
     error && typeof error === 'object' && 'name' in error
@@ -252,6 +257,7 @@ export class App {
   private series: SeriesData | null = null;
   private log: LogData | null = null;
   private audioFile: File | null = null;
+  private gpxFile: GpxFileData | null = null;
   private seriesView: SeriesView | null = null;
   private logView: LogView | null = null;
   private activeTab: Tab | null = null;
@@ -290,7 +296,7 @@ export class App {
           </div>
           <div class="brand-text">
             <div class="brand-title">EV Data Viewer</div>
-            <div class="brand-sub">Captures OBD · CSV &amp; audio synchronisés</div>
+            <div class="brand-sub">Captures OBD · CSV, audio &amp; GPX synchronisés</div>
           </div>
         </div>
         <div class="header-actions">
@@ -311,12 +317,12 @@ export class App {
         <section class="empty-state" data-empty>
           <div class="empty-hero">
             <h1>Lisez vos captures OBD EV Data</h1>
-            <p>Captures simples, séries continues et fichier audio associé — analysés et synchronisés localement dans votre navigateur.</p>
+            <p>Captures simples, séries continues, audio et trace GPS (GPX) associés — analysés et synchronisés localement dans votre navigateur.</p>
             <div class="dropzone" data-dropzone>
               <div class="dropzone-icon" aria-hidden="true">${ICONS.upload}</div>
               <div class="dropzone-text">
                 <strong>Glissez-déposez vos fichiers ici</strong>
-                <span>CSV capture simple · CSV série continu · audio M4A / MP3 / WAV · synchro .sync.json</span>
+                <span>CSV capture simple · CSV série continu · audio M4A / MP3 / WAV · GPX 1.1 · synchro .sync.json</span>
               </div>
               <button type="button" class="btn primary" data-action="import-empty">Choisir des fichiers</button>
             </div>
@@ -331,8 +337,8 @@ export class App {
               </div>
               <div class="format-card">
                 <h3>Capture continue</h3>
-                <code>…_OBDCaptureSeries.csv</code> + <code>…_OBDCaptureAudio.m4a</code> + <code>…_OBDCaptureSeries.sync.json</code>
-                <p>Séries temporelles par paramètre (ECU + DID), trames, graphique zoomable et tableau virtuel, avec onde sonore, lecture synchronisée et calage manuel (offset / ancrage). Le fichier .sync.json exporté par « Exporter synchro » se dépose avec le CSV et l'audio pour restaurer automatiquement l'offset.</p>
+                <code>…_OBDCaptureSeries.csv</code> + <code>…_OBDCaptureAudio.m4a</code> + <code>…_OBDCaptureSeries.gpx</code> + <code>…_OBDCaptureSeries.sync.json</code>
+                <p>Séries temporelles par paramètre (ECU + DID), trames, graphique zoomable et tableau virtuel, avec onde sonore, trace GPS (départ, arrivée et position synchronisée), lecture synchronisée et calage manuel (offset / ancrage). Le fichier .sync.json exporté par « Exporter synchro » se dépose avec le CSV et l'audio pour restaurer automatiquement l'offset.</p>
               </div>
             </div>
             <p class="privacy-note">🔒 Aucun fichier n'est envoyé sur Internet — tout est traité localement dans le navigateur.</p>
@@ -343,8 +349,8 @@ export class App {
           <div class="view hidden" data-view="log"></div>
         </div>
       </main>
-      <input type="file" hidden multiple data-file-input accept=".csv,.json,.txt,.m4a,.mp3,.wav,.ogg,.aac,.flac,.opus,text/csv,text/plain,application/json,audio/*" />
-      <div class="drop-overlay hidden" data-drop-overlay><div class="drop-card">Déposez vos fichiers CSV, audio, synchro (.sync.json) et transcript (.txt)<small>Si le dépôt échoue (Brave Flatpak), utilisez le bouton Importer</small></div></div>
+      <input type="file" hidden multiple data-file-input accept=".csv,.json,.txt,.gpx,.m4a,.mp3,.wav,.ogg,.aac,.flac,.opus,text/csv,text/plain,application/json,application/gpx+xml,audio/*" />
+      <div class="drop-overlay hidden" data-drop-overlay><div class="drop-card">Déposez vos fichiers CSV, audio, GPX, synchro (.sync.json) et transcript (.txt)<small>Si le dépôt échoue (Brave Flatpak), utilisez le bouton Importer</small></div></div>
       <div class="toasts" data-toasts></div>
       <div class="busy-overlay hidden" data-busy><div class="busy-card"><div class="spinner"></div><span data-busy-text>Analyse des fichiers…</span></div></div>
       <div class="settings-overlay hidden" data-settings-overlay>
@@ -459,6 +465,14 @@ export class App {
                 <li><strong>▾ dans un en-tête</strong> : filtre type Excel (recherche, cases, tout sélectionner)</li>
                 <li><strong>Glisser le bord d’une colonne</strong> : ajuster sa largeur ; double-clic : réinitialiser</li>
                 <li>Les suppressions n’altèrent jamais les fichiers importés.</li>
+              </ul>
+            </section>
+            <section class="help-section">
+              <h4>GPS (GPX 1.1)</h4>
+              <ul class="help-list">
+                <li><strong>Importer</strong> : fichier GPX nommé comme le CSV (<code>…_Continue.gpx</code>) ; le bloc GPS affiche le trajet, le départ (drapeau vert) et l’arrivée (damier).</li>
+                <li>Le point GPS suit le temps relatif des mesures et de l’audio ; <strong>cliquer sur le trajet</strong> positionne la lecture.</li>
+                <li><strong>Offset</strong> : ajuster le calage GPS (mémorisé pour le couple CSV + GPX).</li>
               </ul>
             </section>
             <section class="help-section">
@@ -2355,6 +2369,9 @@ export class App {
       if (isTranscriptCandidate(file)) {
         return { file, kind: 'transcript' as const, text: file.text() };
       }
+      if (isGpxCandidate(file)) {
+        return { file, kind: 'gpx' as const, text: file.text() };
+      }
       if (!isCsvCandidate(file)) {
         return { file, kind: 'unsupported' as const };
       }
@@ -2363,6 +2380,7 @@ export class App {
     this.showBusy('Analyse des fichiers…');
     let added = 0;
     let pendingAudio: File | null = null;
+    let pendingGpx: GpxFileData | null = null;
     let pendingSeries: SeriesData | null = null;
     let pendingLog: LogData | null = null;
     let pendingSync: SyncSidecar | null = null;
@@ -2398,6 +2416,13 @@ export class App {
             added++;
             continue;
           }
+          if (entry.kind === 'gpx') {
+            const content = await entry.text;
+            parseGpx(content, file.name);
+            pendingGpx = { name: file.name, content, size: file.size };
+            added++;
+            continue;
+          }
           if (entry.kind === 'unsupported') {
             throw new Error('Type de fichier non pris en charge.');
           }
@@ -2420,6 +2445,17 @@ export class App {
         this.audioFile = pendingAudio;
         if (!pendingSeries && this.seriesView) {
           await this.seriesView.setAudio(pendingAudio);
+        }
+      }
+      if (pendingGpx) {
+        this.gpxFile = pendingGpx;
+        if (!pendingSeries && this.seriesView) {
+          const ok = this.seriesView.setGpx(
+            pendingGpx.name,
+            pendingGpx.content,
+            pendingGpx.size,
+          );
+          if (!ok) this.gpxFile = null;
         }
       }
       if (pendingLog) {
@@ -2449,7 +2485,15 @@ export class App {
           'Audio chargé. Ajoutez un CSV continu pour le synchroniser.',
           'info',
         );
-      } else if (added > 0 && !pendingSeries && !pendingLog) {
+      }
+      if (pendingGpx && !pendingSeries && !this.series) {
+        this.updateUi();
+        this.toast(
+          'GPX chargé. Ajoutez un CSV continu pour le synchroniser.',
+          'info',
+        );
+      }
+      if (added > 0 && !pendingSeries && !pendingLog) {
         this.updateUi();
       }
       if (added > 0) {
@@ -2557,6 +2601,7 @@ export class App {
       onRequestData: () => this.pickFiles('.csv,text/csv'),
       onRequestAudio: () =>
         this.pickFiles('.m4a,.mp3,.wav,.ogg,.aac,.flac,.opus,audio/*'),
+      onRequestGpx: () => this.pickFiles('.gpx,application/gpx+xml'),
       onToast: (message, kind) => this.toast(message, kind),
     });
     this.seriesView.setData(data);
@@ -2571,6 +2616,14 @@ export class App {
     if (this.audioFile) {
       await this.seriesView.setAudio(this.audioFile);
       this.tryApplyPendingSync();
+    }
+    if (this.gpxFile) {
+      const ok = this.seriesView.setGpx(
+        this.gpxFile.name,
+        this.gpxFile.content,
+        this.gpxFile.size,
+      );
+      if (!ok) this.gpxFile = null;
     }
     if (this.pendingTranscript) {
       const pending = this.pendingTranscript;
@@ -2616,6 +2669,9 @@ export class App {
     } else if (kind === 'audio') {
       this.audioFile = null;
       this.seriesView?.clearAudio();
+    } else if (kind === 'gpx') {
+      this.gpxFile = null;
+      this.seriesView?.clearGpx();
     }
     this.updateUi();
   }
@@ -2679,6 +2735,11 @@ export class App {
     if (this.audioFile) {
       chips.push(
         chip('audio', 'Audio', this.audioFile.name, formatFileSize(this.audioFile.size)),
+      );
+    }
+    if (this.gpxFile) {
+      chips.push(
+        chip('gpx', 'GPS', this.gpxFile.name, formatFileSize(this.gpxFile.size)),
       );
     }
     if (chips.length === 0) {

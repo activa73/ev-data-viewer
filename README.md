@@ -4,7 +4,8 @@ Application web locale pour lire et analyser les fichiers générés par **EV Da
 (captures OBD UDS `0x22`) :
 
 - **capture simple** : évènements de connexion et requêtes UDS ;
-- **capture continue** : CSV série + fichier audio associé, avec lecture synchronisée.
+- **capture continue** : CSV série + fichier audio et/ou trace GPS GPX associés, avec
+  lecture synchronisée.
 
 Traitement **100 % local dans le navigateur** : aucun fichier n'est envoyé sur Internet,
 aucune dépendance réseau à l'exécution.
@@ -39,6 +40,15 @@ Séparateur `;`, BOM UTF-8, 12 colonnes :
 ### Audio — `…_OBDCaptureAudio.m4a` (ou MP3 / WAV / OGG / FLAC…)
 
 Le fichier audio est associé au CSV continu ; son onde est décodée via Web Audio.
+
+### GPS — `…_Continue.gpx` (GPX 1.1 standard)
+
+Le fichier GPX est nommé comme le CSV continu avec l'extension `.gpx` (par exemple
+`20261229-175116_Continue.gpx` pour `20261229-175116_Continue.csv`). Il est importé
+séparément (bouton **Importer**, glisser-déposer ou bouton **Changer le GPX**) et
+associé au CSV affiché. Les points horodatés (`<trkpt><time>…</time>`) sont lus en
+UTC et alignés sur les horodatages du CSV ; les `<trkseg>` multiples ne sont pas
+reliés entre eux.
 
 ## Fonctionnalités
 
@@ -167,6 +177,25 @@ restent fixes.
   Le JSON est reconnu par glisser-déposer ou via **Importer** (`.json`). Les fichiers
   CSV et audio ne sont jamais modifiés.
 
+### GPS et synchronisation
+
+- **Bloc GPS** (affiché dès qu'un fichier GPX est chargé) : carte hors-ligne du trajet
+  (fond quadrillé latitude/longitude, échelle, flèche du nord), drapeau vert au départ,
+  drapeau damier à l'arrivée, et point mobile représentant la position au temps
+  courant.
+- Le point GPS suit le **temps relatif maître** : il se déplace avec la lecture et les
+  déplacements de la timeline, en même temps que les courbes et l'audio.
+- **Synchronisation** : les horodatages absolus du GPX sont comparés à ceux du CSV
+  (`tempsGPX = tempsCSV_relatif + offset`). L'offset GPS en millisecondes est réglable
+  (boutons ±10 ms / ±100 ms / ±1 s, saisie directe, remise à 0) et mémorisé dans le
+  `localStorage` pour le couple CSV + GPX.
+- **Clic sur le trajet** : place la lecture à l'instant du point GPX le plus proche
+  (même principe que le clic sur l'onde audio).
+- Informations affichées : coordonnées et altitude courantes, distance parcourue,
+  fichier GPX, nombre de points, distance totale, durée, heures de début et de fin.
+- Un GPX sans horodatage reste affiché (tracé, drapeaux) mais la synchronisation
+  temporelle est désactivée.
+
 ### Capture simple
 
 - Cartes de synthèse : entrées, requêtes UDS `0x22`, réponses positives, anomalies,
@@ -273,10 +302,10 @@ navigateur), mais l'import manuel de fichiers fonctionne.
 
 ```
 src/
-  lib/          parseurs CSV et .csp, horodatage, formules, export CSV, édition, synchro, onde, maths graphique
+  lib/          parseurs CSV, .csp et GPX, horodatage, formules, export CSV, édition, synchro, onde, maths graphique
   workers/      parsing CSV et calcul des pics audio hors thread principal
   audio/        lecteur audio HTML5 et décodage de l'onde
-  ui/           application, capture continue, capture simple, graphique Canvas, onde
+  ui/           application, capture continue, capture simple, graphique Canvas, onde, carte GPS
 tests/          tests unitaires Vitest + fixtures CSV réelles EV Data
 public/examples/ exemple chargeable depuis l'application (CSV simple, CSV série, audio)
 ```
@@ -315,5 +344,8 @@ flatpak override --user --filesystem=~/Documents com.brave.Browser
 - Les formats audio dépendent du support du navigateur (AAC/M4A OK sur Chromium,
   Firefox et Safari récents). Si le décodage de l'onde échoue, la lecture et la
   synchronisation restent disponibles.
-- Un seul CSV série, un seul CSV de capture simple et un seul audio sont chargés à
-  la fois (le dernier fichier importé remplace le précédent du même type).
+- Un seul CSV série, un seul CSV de capture simple, un seul audio et un seul GPX sont
+  chargés à la fois (le dernier fichier importé remplace le précédent du même type).
+- La carte GPS est un rendu Canvas hors-ligne (quadrillage et échelle, sans tuiles
+  routières externes) ; le trajet, les drapeaux et le point synchronisé ne nécessitent
+  aucune connexion réseau.
