@@ -12,11 +12,6 @@ export function audioSecToCsvRelSec(audioSec: number, offsetSec: number): number
   return audioSec - offsetSec;
 }
 
-/** Offset pour caler la ligne CSV (temps relatif) sur la position audio courante. */
-export function offsetForAnchor(audioSec: number, rowCsvRelSec: number): number {
-  return audioSec - rowCsvRelSec;
-}
-
 /** Offset qui centre l'audio sur la plage CSV (minimise l'écart max). */
 export function centeredOffset(csvDurationSec: number, audioDurationSec: number): number {
   return (audioDurationSec - csvDurationSec) / 2;

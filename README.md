@@ -137,18 +137,18 @@ reliés entre eux.
 ### Audio et synchronisation
 
 - **Panneau Synchronisation** commun à l'audio et au GPS, avec deux sous-blocs
-  affichés selon les fichiers chargés : **Synchro Data – Audio** et
-  **Synchro Data – GPS**. Le bouton **Export Synchronisation** de l'en-tête
-  enregistre un unique fichier `.sync.json` contenant l'offset audio et l'offset
-  GPS.
+  repliables (`+` / `−` devant leur titre) affichés uniquement si le fichier
+  correspondant est chargé : **Synchro Data – Audio** et **Synchro Data – GPS**.
+  Le bouton **Export Synchronisation** de l'en-tête enregistre un unique fichier
+  `.sync.json` contenant l'offset audio et l'offset GPS.
 - **Lecture** : boutons de transport standard centrés (début, reculer 5 s,
   lecture/pause, avancer 5 s, fin), temps relatif, vitesse et « Suivre le
   tableau ».
 - Lecteur avec onde sonore, clic/glisser pour se déplacer, vitesse 0,5× à 2×, volume.
 - Clic sur une ligne du tableau = saut audio à l'horodatage de la mesure.
 - Curseur synchronisé sur le graphique et l'onde pendant la lecture.
-- **Calage manuel** : offset en millisecondes (boutons ±10 ms / ±100 ms / ±1 s ou
-  saisie directe) et point d'ancrage **Caler ici**.
+- **Calage manuel** : offset audio en millisecondes (boutons ±10 ms / ±100 ms / ±1 s
+  ou saisie directe) dans le sous-bloc **Synchro Data – Audio**.
 - Offset mémorisé dans le `localStorage` pour chaque paire CSV + audio.
 
 > **Pourquoi un calage manuel ?** À l'export, EV Data nomme le CSV et l'audio avec
@@ -166,12 +166,11 @@ restent fixes.
 
 **Procédure de calage conseillée**
 
-1. Cliquez sur la ligne CSV à caler (l'audio se place à cet instant).
-2. Positionnez l'audio sur le bon moment en cliquant/glissant sur l'onde (ou avec
-   les flèches du clavier).
-3. Cliquez sur **Caler ici** : l'offset est recalculé pour que la ligne sélectionnée
-   corresponde à la position audio courante.
-4. Affinez avec les boutons ±10 ms / ±100 ms si besoin ; l'offset est sauvegardé.
+1. Positionnez la lecture sur un instant repère (ligne du tableau, onde audio ou
+   graphique).
+2. Ajustez l'offset audio avec les boutons ±10 ms / ±100 ms / ±1 s ou la saisie
+   directe jusqu'à ce que l'audio corresponde aux mesures.
+3. L'offset est sauvegardé automatiquement.
 
 **Sauvegarde de la synchronisation**
 

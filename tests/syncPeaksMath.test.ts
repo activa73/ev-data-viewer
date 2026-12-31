@@ -6,7 +6,6 @@ import {
   csvRelToAudioSec,
   loadStoredOffset,
   offsetFingerprintKey,
-  offsetForAnchor,
   offsetStorageKey,
   parseSyncSidecar,
   roundOffsetSec,
@@ -43,11 +42,6 @@ describe('synchronisation audio / CSV', () => {
     expect(csvRelToAudioSec(10, 0.155)).toBeCloseTo(10.155, 9);
     expect(audioSecToCsvRelSec(10.155, 0.155)).toBeCloseTo(10, 9);
     expect(audioSecToCsvRelSec(csvRelToAudioSec(3.2, -0.4), -0.4)).toBeCloseTo(3.2, 9);
-  });
-
-  it('cale une ligne sur la position audio courante', () => {
-    expect(offsetForAnchor(5.5, 5.0)).toBeCloseTo(0.5, 9);
-    expect(offsetForAnchor(0.2, 1.0)).toBeCloseTo(-0.8, 9);
   });
 
   it('centre l’audio sur la plage CSV (exemple réel)', () => {

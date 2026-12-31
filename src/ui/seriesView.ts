@@ -44,7 +44,6 @@ import {
   buildSyncSidecar,
   loadStoredOffset,
   offsetFingerprintKey,
-  offsetForAnchor,
   offsetStorageKey,
   roundOffsetSec,
   saveStoredOffset,
@@ -354,7 +353,6 @@ export class SeriesView {
   private readonly gpsPanel: HTMLElement;
   private readonly gpsStatsBlock: HTMLElement;
   private readonly gpsMapWrap: HTMLElement;
-  private readonly gpsTitleEl: HTMLElement;
   private readonly gpsPositionEl: HTMLElement;
   private readonly gpsElevationEl: HTMLElement;
   private readonly gpsDistanceEl: HTMLElement;
@@ -364,7 +362,6 @@ export class SeriesView {
   private gpsMap: GpsMap | null = null;
   private gpx: { name: string; size: number; track: GpxTrack } | null = null;
   private gpxOffsetSec = 0;
-  private readonly anchorBtn: HTMLButtonElement;
   private readonly activeFiltersEl: HTMLElement;
   private readonly tableScroll: HTMLElement;
   private readonly tableSpacer: HTMLElement;
@@ -477,6 +474,9 @@ export class SeriesView {
         </div>
       </section>
       <section class="panel audio-panel">
+        <div class="panel-head audio-head">
+          <h3>Audio</h3>
+        </div>
         <div class="audio-layout">
           <div class="audio-main">
             <div class="waveform-wrap" data-waveform-wrap></div>
@@ -497,7 +497,6 @@ export class SeriesView {
         <div class="panel-head gps-head">
           <div class="gps-head-main">
             <h3>GPS</h3>
-            <span class="gps-file-name" data-gps-title>—</span>
           </div>
           <div class="analysis-actions">
             <button type="button" class="btn small" data-action="change-gpx" title="Importer ou remplacer le fichier GPX">Changer le GPX</button>
@@ -555,9 +554,10 @@ export class SeriesView {
         </div>
       </section>
       <section class="panel sync-panel hidden" data-sync-panel>
-        <div class="sync-panel-head">
+        <div class="panel-head sync-panel-head">
           <div class="sync-head-main">
-            <div class="sync-title">Synchronisation <span class="muted">Audio ↔ CSV · GPS ↔ CSV</span></div>
+            <h3>Synchronisation</h3>
+            <span class="sync-sub">Audio ↔ CSV · GPS ↔ CSV</span>
           </div>
           <div class="analysis-actions">
             <button type="button" class="btn small" data-action="export-sync" disabled title="Enregistre un fichier .sync.json contenant les calages audio et GPS">Export Synchronisation</button>
@@ -565,40 +565,56 @@ export class SeriesView {
         </div>
         <div class="sync-body">
           <section class="sync-section" data-audio-sync-section>
-            <div class="sync-section-title">Synchro Data – Audio</div>
-            <div class="sync-controls">
-              <button type="button" class="btn small" data-nudge="-1000">−1 s</button>
-              <button type="button" class="btn small" data-nudge="-100">−100 ms</button>
-              <button type="button" class="btn small" data-nudge="-10">−10 ms</button>
-              <label class="offset-field">Offset
-                <input type="text" inputmode="decimal" data-offset-input value="0" aria-label="Offset audio en millisecondes" />
-                <span>ms</span>
-              </label>
-              <button type="button" class="btn small" data-nudge="10">+10 ms</button>
-              <button type="button" class="btn small" data-nudge="100">+100 ms</button>
-              <button type="button" class="btn small" data-nudge="1000">+1 s</button>
-              <span class="sync-sep"></span>
-              <button type="button" class="btn small primary" data-action="anchor" disabled title="Cale la ligne sélectionnée sur la position audio actuelle">Caler ici</button>
-              <button type="button" class="btn small" data-action="reset-offset" title="Remet l'offset à 0">0</button>
+            <div class="analysis-section-head">
+              <div class="analysis-section-title-group">
+                <button type="button" class="analysis-collapse-toggle" data-action="toggle-audio-sync" aria-expanded="true" aria-controls="sync-audio-body" aria-label="Replier Synchro Data – Audio" title="Replier Synchro Data – Audio">
+                  <span class="analysis-collapse-icon" aria-hidden="true">−</span>
+                  <span class="analysis-section-title">Synchro Data – Audio</span>
+                </button>
+              </div>
             </div>
-            <div class="sync-hint" data-sync-hint></div>
+            <div class="analysis-section-body" id="sync-audio-body">
+              <div class="sync-controls">
+                <button type="button" class="btn small" data-nudge="-1000">−1 s</button>
+                <button type="button" class="btn small" data-nudge="-100">−100 ms</button>
+                <button type="button" class="btn small" data-nudge="-10">−10 ms</button>
+                <label class="offset-field">Offset
+                  <input type="text" inputmode="decimal" data-offset-input value="0" aria-label="Offset audio en millisecondes" />
+                  <span>ms</span>
+                </label>
+                <button type="button" class="btn small" data-nudge="10">+10 ms</button>
+                <button type="button" class="btn small" data-nudge="100">+100 ms</button>
+                <button type="button" class="btn small" data-nudge="1000">+1 s</button>
+                <button type="button" class="btn small" data-action="reset-offset" title="Remet l'offset à 0">0</button>
+              </div>
+              <div class="sync-hint" data-sync-hint></div>
+            </div>
           </section>
           <section class="sync-section" data-gps-sync-section>
-            <div class="sync-section-title">Synchro Data – GPS</div>
-            <div class="sync-controls">
-              <button type="button" class="btn small" data-gpx-nudge="-1000">−1 s</button>
-              <button type="button" class="btn small" data-gpx-nudge="-100">−100 ms</button>
-              <button type="button" class="btn small" data-gpx-nudge="-10">−10 ms</button>
-              <label class="offset-field">Offset
-                <input type="text" inputmode="decimal" data-gpx-offset-input value="0" aria-label="Offset GPS en millisecondes" />
-                <span>ms</span>
-              </label>
-              <button type="button" class="btn small" data-gpx-nudge="10">+10 ms</button>
-              <button type="button" class="btn small" data-gpx-nudge="100">+100 ms</button>
-              <button type="button" class="btn small" data-gpx-nudge="1000">+1 s</button>
-              <button type="button" class="btn small" data-action="reset-gpx-offset" title="Remet l'offset GPS à 0">0</button>
+            <div class="analysis-section-head">
+              <div class="analysis-section-title-group">
+                <button type="button" class="analysis-collapse-toggle" data-action="toggle-gps-sync" aria-expanded="true" aria-controls="sync-gps-body" aria-label="Replier Synchro Data – GPS" title="Replier Synchro Data – GPS">
+                  <span class="analysis-collapse-icon" aria-hidden="true">−</span>
+                  <span class="analysis-section-title">Synchro Data – GPS</span>
+                </button>
+              </div>
             </div>
-            <div class="sync-hint" data-gps-hint></div>
+            <div class="analysis-section-body" id="sync-gps-body">
+              <div class="sync-controls">
+                <button type="button" class="btn small" data-gpx-nudge="-1000">−1 s</button>
+                <button type="button" class="btn small" data-gpx-nudge="-100">−100 ms</button>
+                <button type="button" class="btn small" data-gpx-nudge="-10">−10 ms</button>
+                <label class="offset-field">Offset
+                  <input type="text" inputmode="decimal" data-gpx-offset-input value="0" aria-label="Offset GPS en millisecondes" />
+                  <span>ms</span>
+                </label>
+                <button type="button" class="btn small" data-gpx-nudge="10">+10 ms</button>
+                <button type="button" class="btn small" data-gpx-nudge="100">+100 ms</button>
+                <button type="button" class="btn small" data-gpx-nudge="1000">+1 s</button>
+                <button type="button" class="btn small" data-action="reset-gpx-offset" title="Remet l'offset GPS à 0">0</button>
+              </div>
+              <div class="sync-hint" data-gps-hint></div>
+            </div>
           </section>
         </div>
       </section>
@@ -789,7 +805,6 @@ export class SeriesView {
     this.followInput = query(container, '[data-follow]');
     this.offsetInput = query(container, '[data-offset-input]');
     this.syncHintEl = query(container, '[data-sync-hint]');
-    this.anchorBtn = query(container, '[data-action="anchor"]');
     this.activeFiltersEl = query(container, '[data-active-filters]');
     this.tableScroll = query(container, '[data-table-scroll]');
     this.tableSpacer = query(container, '[data-table-spacer]');
@@ -835,7 +850,6 @@ export class SeriesView {
     this.gpsPanel = query<HTMLElement>(container, '[data-gps-panel]');
     this.gpsStatsBlock = query<HTMLElement>(container, '[data-gpx-block]');
     this.gpsMapWrap = query<HTMLElement>(container, '[data-gps-map-wrap]');
-    this.gpsTitleEl = query<HTMLElement>(container, '[data-gps-title]');
     this.gpsPositionEl = query<HTMLElement>(container, '[data-gps-position]');
     this.gpsElevationEl = query<HTMLElement>(container, '[data-gps-elevation]');
     this.gpsDistanceEl = query<HTMLElement>(container, '[data-gps-distance]');
@@ -1065,9 +1079,6 @@ export class SeriesView {
         case 'change-gpx':
           this.callbacks.onRequestGpx();
           break;
-        case 'anchor':
-          this.anchorSelectedRow();
-          break;
         case 'reset-offset':
           if (this.player.track) this.setOffset(0);
           break;
@@ -1106,6 +1117,12 @@ export class SeriesView {
           break;
         case 'toggle-interpretation':
           this.toggleAnalysisSection('interpretation');
+          break;
+        case 'toggle-audio-sync':
+          this.toggleSyncSection('audio');
+          break;
+        case 'toggle-gps-sync':
+          this.toggleSyncSection('gps');
           break;
         case 'export-transcript':
           void this.exportTranscript();
@@ -1640,8 +1657,6 @@ export class SeriesView {
       this.gpx = { name: fileName, size, track };
       this.gpxOffsetSec = 0;
       this.restoreGpxOffsetForPair();
-      this.gpsTitleEl.textContent = fileName;
-      this.gpsTitleEl.title = fileName;
       this.gpxOffsetInput.value = String(Math.round(this.gpxOffsetSec * 1000));
       this.gpsPanel.classList.remove('hidden');
       this.gpsMap = new GpsMap(this.gpsMapWrap, {
@@ -2075,23 +2090,6 @@ export class SeriesView {
       return;
     }
     this.setOffset(parsed);
-  }
-
-  private anchorSelectedRow(): void {
-    const series = this.series;
-    const track = this.player.track;
-    if (!series || !track || this.selectedRowIndex == null) return;
-    const row = series.rows[this.selectedRowIndex];
-    if (!row) return;
-    const rowRel = (row.timestampMs - series.startMs) / 1000;
-    const audioTime = this.player.currentTime;
-    const next = offsetForAnchor(audioTime, rowRel);
-    this.masterSec = rowRel;
-    this.setOffset(next);
-    this.callbacks.onToast(
-      `Ligne #${row.index + 1} calée sur ${formatClock(this.player.currentTime)} · offset ${formatOffsetMs(next)}`,
-      'success',
-    );
   }
 
   private readStoredCurveSelection(parameterKey: string): { raw: boolean; calc: boolean } | null {
@@ -2998,6 +2996,28 @@ export class SeriesView {
     this.setAnalysisSectionCollapsed(kind, !body.classList.contains('hidden'));
   }
 
+  private setSyncSectionCollapsed(kind: 'audio' | 'gps', collapsed: boolean): void {
+    const section = kind === 'audio' ? this.audioSyncSection : this.gpsSyncSection;
+    const button = section.querySelector<HTMLButtonElement>('.analysis-collapse-toggle');
+    const body = section.querySelector<HTMLElement>('.analysis-section-body');
+    if (!button || !body) return;
+    body.classList.toggle('hidden', collapsed);
+    button.setAttribute('aria-expanded', String(!collapsed));
+    const icon = button.querySelector<HTMLElement>('.analysis-collapse-icon');
+    if (icon) icon.textContent = collapsed ? '+' : '−';
+    const label = kind === 'audio' ? 'Synchro Data – Audio' : 'Synchro Data – GPS';
+    const action = collapsed ? 'Déplier' : 'Replier';
+    button.title = `${action} ${label}`;
+    button.setAttribute('aria-label', `${action} ${label}`);
+  }
+
+  private toggleSyncSection(kind: 'audio' | 'gps'): void {
+    const section = kind === 'audio' ? this.audioSyncSection : this.gpsSyncSection;
+    const body = section.querySelector<HTMLElement>('.analysis-section-body');
+    if (!body) return;
+    this.setSyncSectionCollapsed(kind, !body.classList.contains('hidden'));
+  }
+
   private resizeInterpretation(): void {
     const element = this.interpretationEl;
     element.style.height = 'auto';
@@ -3419,7 +3439,6 @@ export class SeriesView {
   private updateSyncUi(): void {
     const hasAudio = !!this.player.track;
     for (const control of this.syncControls) control.disabled = !hasAudio;
-    this.anchorBtn.disabled = !(hasAudio && this.selectedRowIndex != null);
     if (document.activeElement !== this.offsetInput) {
       this.offsetInput.value = hasAudio ? String(Math.round(this.offsetSec * 1000)) : '0';
     }
@@ -3427,15 +3446,14 @@ export class SeriesView {
       this.syncHintEl.textContent = '';
     } else if (this.selectedRowIndex == null) {
       this.syncHintEl.textContent =
-        'Sélectionnez une ligne du tableau, positionnez l’audio sur l’onde, puis « Caler ici » pour caler cette ligne. ' +
+        'Ajustez l’offset audio avec les boutons ou la saisie directe. ' +
         'L’offset est mémorisé automatiquement pour ce couple CSV + audio.';
     } else {
       const row = this.series?.rows[this.selectedRowIndex];
       const rel = row ? (row.timestampMs - (this.series?.startMs ?? 0)) / 1000 : 0;
       this.syncHintEl.textContent =
-        `Ligne #${this.selectedRowIndex + 1} sélectionnée (${formatRelative(rel)}) — ` +
-        'positionnez l’audio puis « Caler ici » pour caler cette ligne. ' +
-        'L’offset est mémorisé automatiquement pour ce couple CSV + audio.';
+        `Ligne #${this.selectedRowIndex + 1} sélectionnée (${formatRelative(rel)}). ` +
+        'Ajustez l’offset audio si nécessaire ; il est mémorisé automatiquement pour ce couple CSV + audio.';
     }
   }
 
