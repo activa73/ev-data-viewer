@@ -1660,8 +1660,13 @@ select {
   background: var(--bg-panel);
 }
 
-.active-filters-scope {
+.active-filters-clear {
   margin-left: auto;
+  padding: 2px 7px;
+  font-size: 11px;
+}
+
+.active-filters-scope {
   color: var(--muted);
   font-size: 11px;
 }

@@ -283,7 +283,6 @@ export class SeriesView {
   private readonly exportInterpretationBtn: HTMLButtonElement;
   private readonly exportPdfBtn: HTMLButtonElement;
   private readonly exportFilteredBtn: HTMLButtonElement;
-  private readonly clearAllFiltersBtn: HTMLButtonElement;
   private readonly exportSyncBtn: HTMLButtonElement;
   private readonly transcribeModelSelect: HTMLSelectElement;
   private readonly transcriptStatusEl: HTMLElement;
@@ -513,7 +512,6 @@ export class SeriesView {
             <button type="button" class="btn small danger hidden" data-action="delete-selected" title="Supprimer les mesures sélectionnées de l’affichage">Supprimer</button>
             <button type="button" class="btn small" data-action="export-filtered" disabled title="Exporter uniquement les mesures affichées après filtres">Export Mesures (filtrées)</button>
             <button type="button" class="btn small" data-action="export-csv" title="Exporter toutes les lignes et colonnes en CSV">Export Mesures</button>
-            <button type="button" class="btn small" data-action="clear-all-filters" disabled title="Retirer tous les filtres du tableau et des graphiques">Retirer tous les filtres</button>
           </div>
         </div>
         <div class="active-filters hidden" data-active-filters></div>
@@ -604,7 +602,6 @@ export class SeriesView {
     this.exportInterpretationBtn = query(container, '[data-action="export-interpretation"]');
     this.exportPdfBtn = query(container, '[data-action="export-pdf"]');
     this.exportFilteredBtn = query(container, '[data-action="export-filtered"]');
-    this.clearAllFiltersBtn = query(container, '[data-action="clear-all-filters"]');
     this.exportSyncBtn = query(container, '[data-action="export-sync"]');
     this.transcribeModelSelect = query(container, '[data-transcribe-model]');
     this.transcriptStatusEl = query(container, '[data-transcript-status]');
@@ -3052,10 +3049,6 @@ export class SeriesView {
     this.exportFilteredBtn.title = hasActiveFilters
       ? `Exporter les ${this.filteredRows.length} mesure(s) affichée(s) après filtres`
       : 'Aucun filtre actif';
-    this.clearAllFiltersBtn.disabled = !hasActiveFilters;
-    this.clearAllFiltersBtn.title = hasActiveFilters
-      ? 'Retirer tous les filtres du tableau et des graphiques'
-      : 'Aucun filtre actif';
     this.tableScroll.scrollTop = 0;
     this.renderVirtualRows();
     // Les filtres du tableau s'appliquent aussi aux graphiques. On ne
@@ -3110,10 +3103,16 @@ export class SeriesView {
       return;
     }
     this.activeFiltersEl.classList.remove('hidden');
+    const clearAll = document.createElement('button');
+    clearAll.type = 'button';
+    clearAll.className = 'btn small active-filters-clear';
+    clearAll.dataset.action = 'clear-all-filters';
+    clearAll.title = 'Retirer tous les filtres du tableau et des graphiques';
+    clearAll.textContent = 'Retirer tous les filtres';
     const scope = document.createElement('span');
     scope.className = 'active-filters-scope';
     scope.textContent = 'Filtres appliqués au tableau et aux courbes des graphiques';
-    this.activeFiltersEl.replaceChildren(...chips, scope);
+    this.activeFiltersEl.replaceChildren(...chips, clearAll, scope);
   }
 
   private computeCell(
