@@ -1630,6 +1630,19 @@ select {
   padding: 8px 14px;
 }
 
+.table-head-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.filter-scope-note {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .table-head-right {
   display: flex;
   align-items: center;
@@ -1645,6 +1658,12 @@ select {
   padding: 6px 14px;
   border-bottom: 1px solid var(--border-soft);
   background: var(--bg-panel);
+}
+
+.active-filters-scope {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .active-filter-chip {

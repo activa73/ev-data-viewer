@@ -503,7 +503,10 @@ export class SeriesView {
       </section>
       <section class="panel table-panel">
         <div class="panel-head table-head">
-          <h3>Mesures</h3>
+          <div class="table-head-title">
+            <h3>Mesures</h3>
+            <span class="filter-scope-note" title="Les filtres de ce tableau s’appliquent aussi aux courbes des graphiques (principal et par unité)">Les filtres s’appliquent aussi aux courbes des graphiques</span>
+          </div>
           <div class="table-head-right">
             <button type="button" class="btn small hidden" data-action="cancel-selection" title="Quitter le mode sélection">Annuler</button>
             <button type="button" class="btn small danger hidden" data-action="delete-selected" title="Supprimer les mesures sélectionnées de l’affichage">Supprimer</button>
@@ -3087,7 +3090,10 @@ export class SeriesView {
       return;
     }
     this.activeFiltersEl.classList.remove('hidden');
-    this.activeFiltersEl.replaceChildren(...chips);
+    const scope = document.createElement('span');
+    scope.className = 'active-filters-scope';
+    scope.textContent = 'Filtres appliqués au tableau et aux courbes des graphiques';
+    this.activeFiltersEl.replaceChildren(...chips, scope);
   }
 
   private computeCell(
