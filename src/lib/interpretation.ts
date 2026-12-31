@@ -58,6 +58,11 @@ export type MatchConfidence = 'high' | 'medium' | 'low';
 export interface DetectedTransition {
   timeSec: number;
   parameterKey: string;
+  /** Identifiant ECU/DID (ex. `0xDA/02D2`). */
+  parameterDid: string;
+  /** Nom du DID (paramètre). */
+  parameterName: string;
+  /** Libellé complet « ECU/DID Nom DID ». */
   parameterLabel: string;
   from: string;
   to: string;
@@ -86,6 +91,8 @@ export interface InterpretationMatch {
 
 export interface AnalogSummary {
   label: string;
+  parameterDid: string;
+  name: string;
   mean: number;
   min: number;
   max: number;
@@ -97,6 +104,8 @@ export interface AnalogImpact {
   timeSec: number;
   actionKind: ActionKind;
   actionSegment: string;
+  parameterDid: string;
+  parameterName: string;
   parameterLabel: string;
   unit: string;
   beforeMean: number;
@@ -115,6 +124,8 @@ export interface StateDuration {
 
 export interface StateSummary {
   label: string;
+  parameterDid: string;
+  name: string;
   states: StateDuration[];
 }
 
@@ -146,6 +157,8 @@ export interface MatchTableRow {
   segmentText: string;
   matched: boolean;
   negated: boolean;
+  parameterDid: string;
+  parameterName: string;
   parameterLabel: string;
   reactionTimeSec: number | null;
   deltaSec: number | null;
@@ -777,6 +790,8 @@ function computeLatencyStats(matches: InterpretationMatch[]): LatencyStat[] {
 }
 
 function computeStateSummary(
+  parameterDid: string,
+  name: string,
   label: string,
   samples: Array<{ timeSec: number; value: string }>,
   durationSec: number,
@@ -811,6 +826,8 @@ function computeStateSummary(
   if (states.size === 0) return null;
   return {
     label,
+    parameterDid,
+    name,
     states: [...states.values()].sort((a, b) => b.totalSec - a.totalSec),
   };
 }
@@ -818,7 +835,10 @@ function computeStateSummary(
 function computeAnalogImpacts(
   actions: DetectedAction[],
   numericSeriesByKey: Map<string, Array<{ timeSec: number; value: number }>>,
-  parameterMetaByKey: Map<string, { label: string; unit: string }>,
+  parameterMetaByKey: Map<
+    string,
+    { label: string; parameterDid: string; name: string; unit: string }
+  >,
   analogKeys: Set<string>,
 ): AnalogImpact[] {
   const impacts: AnalogImpact[] = [];
@@ -850,6 +870,8 @@ function computeAnalogImpacts(
         timeSec: action.timeSec,
         actionKind: action.kind,
         actionSegment: action.segmentText,
+        parameterDid: meta.parameterDid,
+        parameterName: meta.name,
         parameterLabel: meta.label,
         unit: meta.unit,
         beforeMean,
@@ -901,7 +923,10 @@ export function buildInterpretation(
   const parameterLabels: string[] = [];
   const analogSummaries: AnalogSummary[] = [];
   const numericSeriesByKey = new Map<string, Array<{ timeSec: number; value: number }>>();
-  const parameterMetaByKey = new Map<string, { label: string; unit: string }>();
+  const parameterMetaByKey = new Map<
+    string,
+    { label: string; parameterDid: string; name: string; unit: string }
+  >();
   const analogKeys = new Set<string>();
   const labelByKey = new Map<string, string>();
   const stateSummaries: StateSummary[] = [];
@@ -911,11 +936,13 @@ export function buildInterpretation(
     const rows = [...rawRows].sort((a, b) => a.timestampMs - b.timestampMs);
     const first = rows[0];
     const explicit = series.parameters.find((parameter) => parameter.key === key)?.name;
-    const label = `${first.ecu}/${first.did} ${first.parameterName || explicit || key}`;
+    const parameterDid = `${first.ecu}/${first.did}`;
+    const name = first.parameterName || explicit || key;
+    const label = `${parameterDid} ${name}`;
     const formula = (context.formulas?.[key] ?? '').trim();
     const unit = (context.units?.[key] ?? '').trim();
     labelByKey.set(key, label);
-    parameterMetaByKey.set(key, { label, unit });
+    parameterMetaByKey.set(key, { label, parameterDid, name, unit });
     if (formula) calculatedParameters++;
     parameterLabels.push(
       formula ? `${label} — calculé (${formula}${unit ? `, unité ${unit}` : ''})` : label,
@@ -959,6 +986,8 @@ export function buildInterpretation(
           transitions.push({
             timeSec,
             parameterKey: key,
+            parameterDid,
+            parameterName: name,
             parameterLabel: label,
             from: previous.value,
             to: value,
@@ -969,7 +998,13 @@ export function buildInterpretation(
       previous = { value, numeric };
     }
     numericSeriesByKey.set(key, numericSamples);
-    const states = computeStateSummary(label, stateSamples, durationSec);
+    const states = computeStateSummary(
+      parameterDid,
+      name,
+      label,
+      stateSamples,
+      durationSec,
+    );
     if (states) stateSummaries.push(states);
     if (numericValues.length >= 2) {
       const distinct = new Set(numericValues.map((entry) => Math.round(entry * 1e9) / 1e9));
@@ -980,6 +1015,8 @@ export function buildInterpretation(
         const total = numericValues.reduce((sum, entry) => sum + entry, 0);
         analogSummaries.push({
           label,
+          parameterDid,
+          name,
           mean: total / numericValues.length,
           min: Math.min(...numericValues),
           max: Math.max(...numericValues),
@@ -1317,11 +1354,12 @@ export function buildInterpretation(
   if (analogSummaries.length > 0) {
     lines.push('');
     lines.push('Valeurs moyennes (paramètres analogiques)');
-    const headers = ['Paramètre', 'Moyenne', 'Min', 'Max', 'Nb mesures'];
+    const headers = ['Paramètre', 'Nom DID', 'Moyenne', 'Min', 'Max', 'Nb mesures'];
     const rows = analogSummaries.map((summary) => {
       const suffix = summary.unit ? ` ${summary.unit}` : '';
       return [
-        summary.label,
+        summary.parameterDid,
+        summary.name,
         `${formatNumber(summary.mean)}${suffix}`,
         `${formatNumber(summary.min)}${suffix}`,
         `${formatNumber(summary.max)}${suffix}`,
@@ -1478,6 +1516,8 @@ export function buildInterpretation(
       segmentText: action.segmentText,
       matched: !!match && !action.negated,
       negated: action.negated,
+      parameterDid: match ? match.transition.parameterDid : '—',
+      parameterName: match ? match.transition.parameterName : '—',
       parameterLabel: match ? match.transition.parameterLabel : '—',
       reactionTimeSec: match ? match.transition.timeSec : null,
       deltaSec: match ? match.deltaSec : null,
@@ -1493,6 +1533,7 @@ export function buildInterpretation(
       'Action',
       'Extrait',
       'Paramètre',
+      'Nom DID',
       'Réaction',
       'Décalage',
       'Confiance',
@@ -1501,7 +1542,8 @@ export function buildInterpretation(
       formatClock(row.actionTimeSec),
       row.actionLabel,
       row.segmentText,
-      row.negated ? '— (négation)' : row.parameterLabel,
+      row.negated ? '— (négation)' : row.parameterDid,
+      row.negated ? '—' : row.parameterName,
       row.reactionTimeSec != null ? formatClock(row.reactionTimeSec) : '—',
       row.deltaSec != null ? formatSigned(row.deltaSec) : '—',
       row.negated ? '—' : row.confidence ? confidenceLabel(row.confidence) : 'à vérifier',

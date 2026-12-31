@@ -1250,7 +1250,7 @@ export async function buildPdfReport(input: PdfReportInput): Promise<Uint8Array>
         : 'Paramètres analogiques moyennés : aucun',
     ]);
     writer.table(
-      ['ECU/DID', 'Paramètre', 'Points', 'Formule', 'Unité'],
+      ['Paramètre', 'Nom DID', 'Points', 'Formule', 'Unité'],
       series.parameters.map((parameter) => [
         `${parameter.ecu}/${parameter.did}`,
         parameter.name,
@@ -1267,18 +1267,19 @@ export async function buildPdfReport(input: PdfReportInput): Promise<Uint8Array>
       writer.paragraph('Aucun paramètre analogique détecté.', { size: 9.5 });
     } else {
       writer.table(
-        ['Paramètre', 'Moyenne', 'Min', 'Max', 'Mesures'],
+        ['Paramètre', 'Nom DID', 'Moyenne', 'Min', 'Max', 'Mesures'],
         interpretation.analogSummaries.map((summary) => {
           const suffix = summary.unit ? ` ${summary.unit}` : '';
           return [
-            summary.label,
+            summary.parameterDid,
+            summary.name,
             `${formatNumber(summary.mean)}${suffix}`,
             `${formatNumber(summary.min)}${suffix}`,
             `${formatNumber(summary.max)}${suffix}`,
             String(summary.count),
           ];
         }),
-        [3, 1.1, 1, 1, 0.7],
+        [1.2, 2.3, 1, 0.9, 0.9, 0.6],
         { size: 8 },
       );
     }
@@ -1289,13 +1290,14 @@ export async function buildPdfReport(input: PdfReportInput): Promise<Uint8Array>
     } else {
       const maxTransitions = 150;
       writer.table(
-        ['Temps', 'Paramètre', 'Transition'],
+        ['Temps', 'Paramètre', 'Nom DID', 'Transition'],
         interpretation.transitions.slice(0, maxTransitions).map((transition) => [
           formatClock(transition.timeSec),
-          transition.parameterLabel,
+          transition.parameterDid,
+          transition.parameterName,
           `${transition.from} -> ${transition.to}`,
         ]),
-        [0.9, 3, 1.5],
+        [0.9, 1.2, 2.1, 1.3],
         { size: 8 },
       );
       if (interpretation.transitions.length > maxTransitions) {

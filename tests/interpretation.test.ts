@@ -137,7 +137,7 @@ describe('buildInterpretation', () => {
     expect(result.text).toContain('Paramètre');
     expect(result.text).toContain('Nb mesures');
     expect(result.text).toMatch(
-      /0xDA\/02D2 Feux de détresse allumés\s+4 %\s+0 %\s+10 %\s+5\b/,
+      /0xDA\/02D2\s+Feux de détresse allumés\s+4 %\s+0 %\s+10 %\s+5\b/,
     );
   });
 
@@ -167,7 +167,7 @@ describe('buildInterpretation', () => {
     });
     expect(analog.text).toContain('Valeurs moyennes (paramètres analogiques)');
     expect(analog.text).toMatch(
-      /0xDA\/02D2 Feux de détresse allumés\s+15 °C\s+0 °C\s+30 °C\s+4\b/,
+      /0xDA\/02D2\s+Feux de détresse allumés\s+15 °C\s+0 °C\s+30 °C\s+4\b/,
     );
   });
 
@@ -193,7 +193,7 @@ describe('buildInterpretation', () => {
     });
     expect(result.text).toContain('Valeurs moyennes (paramètres analogiques)');
     expect(result.text).toMatch(
-      /0xDA\/02D2 Feux de détresse allumés\s+1066 V\s+1066 V\s+1066 V\s+3\b/,
+      /0xDA\/02D2\s+Feux de détresse allumés\s+1066 V\s+1066 V\s+1066 V\s+3\b/,
     );
   });
 
@@ -228,11 +228,12 @@ describe('buildInterpretation', () => {
     const headerIndex = lines.findIndex((line) => line.startsWith('Paramètre'));
     expect(headerIndex).toBeGreaterThanOrEqual(0);
     const header = lines[headerIndex];
-    expect(lines[headerIndex + 1]).toMatch(/^-+\s+-+\s+-+\s+-+\s+-+$/);
+    expect(lines[headerIndex + 1]).toMatch(/^-+\s+-+\s+-+\s+-+\s+-+\s+-+$/);
     const row1 = lines[headerIndex + 2];
     const row2 = lines[headerIndex + 3];
-    expect(row1.startsWith('0xDA/0129 Température batterie')).toBe(true);
-    expect(row2.startsWith('0xDA/012A Tension réseau 12 V (V)')).toBe(true);
+    expect(row1.startsWith('0xDA/0129')).toBe(true);
+    expect(row2.startsWith('0xDA/012A')).toBe(true);
+    expect(header.indexOf('Nom DID')).toBeGreaterThan(header.indexOf('Paramètre'));
     const columns = ['Moyenne', 'Min', 'Max', 'Nb mesures'].map((title) =>
       header.indexOf(title),
     );
@@ -286,7 +287,7 @@ describe('buildInterpretation', () => {
     const result = buildInterpretation({ ...SERIES, rows, parameters }, [], { units });
     expect(result.analogSummaries).toHaveLength(count);
     expect(result.text).toContain('  · 0xDA/010E Paramètre 15');
-    expect(result.text).toMatch(/0xDA\/010E Paramètre 15\s+15 V\s+10 V\s+20 V\s+2\b/);
+    expect(result.text).toMatch(/0xDA\/010E\s+Paramètre 15\s+15 V\s+10 V\s+20 V\s+2\b/);
     expect(result.text).not.toContain('autre(s)');
   });
 
