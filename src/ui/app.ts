@@ -338,7 +338,7 @@ export class App {
               <div class="format-card">
                 <h3>Capture continue</h3>
                 <code>…_OBDCaptureSeries.csv</code> + <code>…_OBDCaptureAudio.m4a</code> + <code>…_OBDCaptureSeries.gpx</code> + <code>…_OBDCaptureSeries.sync.json</code>
-                <p>Séries temporelles par paramètre (ECU + DID), trames, graphique zoomable et tableau virtuel, avec onde sonore, trace GPS (départ, arrivée et position synchronisée), lecture synchronisée et calage manuel (offset / ancrage). Le fichier .sync.json exporté par « Exporter synchro » se dépose avec le CSV et l'audio pour restaurer automatiquement l'offset.</p>
+                <p>Séries temporelles par paramètre (ECU + DID), trames, graphique zoomable et tableau virtuel, avec onde sonore, trace GPS (départ, arrivée et position synchronisée), lecture synchronisée et calage manuel (offset / ancrage). Le fichier .sync.json exporté par « Export Synchronisation » se dépose avec le CSV, l'audio et le GPX pour restaurer automatiquement les offsets audio et GPS.</p>
               </div>
             </div>
             <p class="privacy-note">🔒 Aucun fichier n'est envoyé sur Internet — tout est traité localement dans le navigateur.</p>
@@ -472,8 +472,9 @@ export class App {
               <ul class="help-list">
                 <li><strong>Importer</strong> : fichier GPX nommé comme le CSV (<code>…_Continue.gpx</code>) ; le bloc GPS affiche le trajet, le départ (drapeau vert) et l’arrivée (damier).</li>
                 <li>Le point GPS suit le temps relatif des mesures et de l’audio ; <strong>cliquer sur le trajet</strong> positionne la lecture.</li>
-                <li><strong>Fond de carte</strong> : tuiles routières OpenStreetMap (nécessite Internet) ; case à décocher pour un rendu hors-ligne sur quadrillage, ou si les tuiles sont indisponibles.</li>
-                <li><strong>Offset</strong> : ajuster le calage GPS (mémorisé pour le couple CSV + GPX).</li>
+                <li><strong>Fond de carte</strong> : tuiles routières OpenStreetMap automatiques (nécessite Internet) ; si les tuiles sont indisponibles, repli automatique sur le quadrillage local.</li>
+                <li><strong>Offset</strong> : ajuster le calage GPS dans le panneau Synchronisation (mémorisé pour le couple CSV + GPX).</li>
+                <li><strong>Export Synchronisation</strong> : enregistre un fichier <code>.sync.json</code> contenant les calages audio et GPS.</li>
               </ul>
             </section>
             <section class="help-section">
@@ -481,6 +482,7 @@ export class App {
               <ul class="help-list">
                 <li><strong>Analyser</strong> : transcription audio puis interprétation</li>
                 <li><strong>Clic sur une séquence du transcript</strong> : aller à son temps relatif</li>
+                <li>Les volets Transcription et Interprétation sont repliés par défaut et s’ouvrent à la génération.</li>
                 <li>Le transcript et l’interprétation sont éditables ; exports en .txt / PDF.</li>
               </ul>
             </section>
@@ -2510,7 +2512,7 @@ export class App {
       this.pendingSync = sidecar;
       if (notifyWaiting) {
         this.toast(
-          'Synchro chargée — ajoutez le CSV continu et l’audio correspondants.',
+          'Synchro chargée — ajoutez le CSV continu et les fichiers audio / GPX correspondants.',
           'info',
           6000,
         );
@@ -2518,16 +2520,39 @@ export class App {
       return;
     }
     const result = this.seriesView.applySyncSidecar(sidecar);
-    if (result.ok) {
+    if (!result.ok) {
       this.pendingSync = null;
-      this.toast(`Synchro restaurée : ${formatOffsetMs(sidecar.offsetSec)}`, 'success');
+      this.toast(result.reason, 'error', 6500);
       return;
     }
-    if (result.code === 'no-audio') {
+    const appliedParts: string[] = [];
+    if (result.appliedAudio) {
+      appliedParts.push(`audio ${formatOffsetMs(result.audioOffsetSec ?? 0)}`);
+    }
+    if (result.appliedGps) {
+      appliedParts.push(`GPS ${formatOffsetMs(result.gpsOffsetSec ?? 0)}`);
+    }
+    if (appliedParts.length > 0) {
+      this.toast(`Synchro restaurée : ${appliedParts.join(' · ')}`, 'success');
+    }
+    const mismatched: string[] = [];
+    if (result.mismatchedAudio) mismatched.push("l'audio");
+    if (result.mismatchedGps) mismatched.push('le GPX');
+    if (mismatched.length > 0) {
+      this.toast(
+        `Synchro : ${mismatched.join(' et ')} ne correspond${mismatched.length > 1 ? 'ent' : ''} pas au fichier chargé.`,
+        'error',
+        6500,
+      );
+    }
+    const waiting: string[] = [];
+    if (result.waitingForAudio) waiting.push("l'audio");
+    if (result.waitingForGps) waiting.push('le GPX');
+    if (waiting.length > 0) {
       this.pendingSync = sidecar;
       if (notifyWaiting) {
         this.toast(
-          'Synchro chargée — ajoutez le fichier audio correspondant.',
+          `Synchro chargée — ajoutez ${waiting.join(' et ')} pour terminer la restauration.`,
           'info',
           6000,
         );
@@ -2535,17 +2560,15 @@ export class App {
       return;
     }
     this.pendingSync = null;
-    this.toast(result.reason, 'error', 6500);
+    if (appliedParts.length === 0 && mismatched.length === 0 && notifyWaiting) {
+      this.toast('Fichier de synchro sans calage audio ni GPS exploitable.', 'info', 6000);
+    }
   }
 
   private tryApplyPendingSync(): void {
     const sidecar = this.pendingSync;
     if (!sidecar || !this.series || !this.seriesView) return;
-    const result = this.seriesView.applySyncSidecar(sidecar);
-    if (result.ok) {
-      this.pendingSync = null;
-      this.toast(`Synchro restaurée : ${formatOffsetMs(sidecar.offsetSec)}`, 'success');
-    }
+    this.applySync(sidecar, false);
   }
 
   private applyTranscript(fileName: string, content: string, notify: boolean): boolean {
@@ -2616,7 +2639,6 @@ export class App {
     }
     if (this.audioFile) {
       await this.seriesView.setAudio(this.audioFile);
-      this.tryApplyPendingSync();
     }
     if (this.gpxFile) {
       const ok = this.seriesView.setGpx(
@@ -2626,6 +2648,7 @@ export class App {
       );
       if (!ok) this.gpxFile = null;
     }
+    this.tryApplyPendingSync();
     if (this.pendingTranscript) {
       const pending = this.pendingTranscript;
       this.pendingTranscript = null;

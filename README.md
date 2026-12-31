@@ -8,8 +8,8 @@ Application web locale pour lire et analyser les fichiers générés par **EV Da
   lecture synchronisée.
 
 Traitement **100 % local dans le navigateur** : aucun fichier n'est envoyé sur Internet.
-Seul le fond de carte routier optionnel du bloc GPS charge des tuiles OpenStreetMap
-en ligne ; il peut être désactivé pour un usage entièrement hors-ligne.
+Seul le fond de carte routier du bloc GPS charge des tuiles OpenStreetMap en ligne ;
+sans réseau, le trajet s'affiche automatiquement sur le quadrillage local.
 
 ## Format reconnu
 
@@ -87,7 +87,8 @@ reliés entre eux.
   valeurs moyennes analogiques avec en-têtes de colonnes, tous les changements
   et toutes les annonces sans troncature) ; les volets **Transcription** et
   **Interprétation** se replient et se déplient avec le bouton `+` / `−` placé
-  devant leur titre.
+  devant leur titre. Ils sont repliés par défaut et s'ouvrent automatiquement
+  lorsqu'un transcript ou une interprétation est généré ou importé.
 - **Rapport PDF** : en annexe, le graphique principal des valeurs brutes et un
   graphique par unité pour les courbes calculées (échelle Y propre à chaque
   unité), ainsi que l'onde audio si un fichier audio est chargé.
@@ -135,6 +136,14 @@ reliés entre eux.
 
 ### Audio et synchronisation
 
+- **Panneau Synchronisation** commun à l'audio et au GPS, avec deux sous-blocs
+  affichés selon les fichiers chargés : **Synchro Data – Audio** et
+  **Synchro Data – GPS**. Le bouton **Export Synchronisation** de l'en-tête
+  enregistre un unique fichier `.sync.json` contenant l'offset audio et l'offset
+  GPS.
+- **Lecture** : boutons de transport standard centrés (début, reculer 5 s,
+  lecture/pause, avancer 5 s, fin), temps relatif, vitesse et « Suivre le
+  tableau ».
 - Lecteur avec onde sonore, clic/glisser pour se déplacer, vitesse 0,5× à 2×, volume.
 - Clic sur une ligne du tableau = saut audio à l'horodatage de la mesure.
 - Curseur synchronisé sur le graphique et l'onde pendant la lecture.
@@ -171,12 +180,13 @@ restent fixes.
   dernier horodatage) et de l'audio (taille). Recharger la même paire de fichiers dans
   le même navigateur restaure l'offset sans rien faire (même après renommage des
   fichiers).
-- **Portable avec les fichiers** : le bouton **Exporter synchro** télécharge un petit
-  fichier `<nom-du-csv>.sync.json` à conserver à côté du CSV et de l'audio. Pour
-  restaurer le calage, déposez/importez ce JSON avec la paire de fichiers (ou après
-  les avoir chargés) : l'offset est appliqué dès que le CSV et l'audio correspondent.
-  Le JSON est reconnu par glisser-déposer ou via **Importer** (`.json`). Les fichiers
-  CSV et audio ne sont jamais modifiés.
+- **Portable avec les fichiers** : le bouton **Export Synchronisation** télécharge
+  un petit fichier `<nom-du-csv>.sync.json` à conserver à côté du CSV, de l'audio
+  et du GPX. Il contient l'offset audio et l'offset GPS. Pour restaurer les calages,
+  déposez/importez ce JSON avec les fichiers correspondants (ou après les avoir
+  chargés) : chaque offset est appliqué dès que le CSV et le fichier audio/GPX
+  correspondent. Le JSON est reconnu par glisser-déposer ou via **Importer**
+  (`.json`). Les fichiers CSV, audio et GPX ne sont jamais modifiés.
 
 ### GPS et synchronisation
 
@@ -184,22 +194,25 @@ restent fixes.
   fichier, taille, nombre de points, distance totale et durée (le bloc est cliquable
   pour changer de GPX).
 - **Bloc GPS** (affiché dès qu'un fichier GPX est chargé) : carte du trajet avec
-  **fond de carte routier OpenStreetMap** (tuiles claires, assombries automatiquement
+  **fond de carte routier OpenStreetMap** automatique (tuiles claires, assombries
   en thème sombre ; attribution OpenStreetMap en bas de carte), échelle métrique,
   flèche du nord, drapeau vert au départ, drapeau damier à l'arrivée, et point mobile
-  représentant la position au temps courant. La case **Fond de carte** permet de
-  désactiver les tuiles ; hors-ligne ou fond désactivé, le trajet et les repères
-  restent affichés sur un quadrillage latitude/longitude local.
+  représentant la position au temps courant. Si les tuiles sont indisponibles
+  (hors-ligne), le trajet et les repères restent affichés sur un quadrillage
+  latitude/longitude local.
 - Le point GPS suit le **temps relatif maître** : il se déplace avec la lecture et les
   déplacements de la timeline, en même temps que les courbes et l'audio.
 - **Synchronisation** : les horodatages absolus du GPX sont comparés à ceux du CSV
-  (`tempsGPX = tempsCSV_relatif + offset`). L'offset GPS en millisecondes est réglable
-  (boutons ±10 ms / ±100 ms / ±1 s, saisie directe, remise à 0) et mémorisé dans le
-  `localStorage` pour le couple CSV + GPX.
+  (`tempsGPX = tempsCSV_relatif + offset`). L'offset GPS en millisecondes se règle
+  dans le sous-bloc **Synchro Data – GPS** du panneau Synchronisation (boutons
+  ±10 ms / ±100 ms / ±1 s, saisie directe, remise à 0), est mémorisé dans le
+  `localStorage` pour le couple CSV + GPX et est inclus dans l'export
+  `.sync.json`.
 - **Clic sur le trajet** : place la lecture à l'instant du point GPX le plus proche
   (même principe que le clic sur l'onde audio).
-- Informations affichées : coordonnées et altitude courantes, distance parcourue,
-  fichier GPX, nombre de points, distance totale, durée, heures de début et de fin.
+- Informations affichées : coordonnées et altitude courantes, distance parcourue
+  sur la carte ; fichier GPX, taille, nombre de points, distance totale et durée
+  dans le bandeau d'en-tête.
 - Un GPX sans horodatage reste affiché (tracé, drapeaux) mais la synchronisation
   temporelle est désactivée.
 
@@ -354,6 +367,6 @@ flatpak override --user --filesystem=~/Documents com.brave.Browser
 - Un seul CSV série, un seul CSV de capture simple, un seul audio et un seul GPX sont
   chargés à la fois (le dernier fichier importé remplace le précédent du même type).
 - Le fond de carte routier du bloc GPS utilise les tuiles OpenStreetMap en ligne
-  (nécessite Internet, conformément à l'attribution affichée). Sans réseau ou avec la
-  case **Fond de carte** décochée, le trajet, les drapeaux et le point synchronisé
-  restent disponibles sur le quadrillage local.
+  (nécessite Internet, conformément à l'attribution affichée). Sans réseau, le
+  trajet, les drapeaux et le point synchronisé restent disponibles sur le
+  quadrillage local.

@@ -65,14 +65,25 @@ export function offsetFingerprintKey(csv: CsvFingerprint, audioSize?: number): s
   return `ev-data-viewer.offset.v2.${csv.startMs}-${csv.endMs}-${csv.rows}|${audioSize ?? 0}`;
 }
 
+export interface GpsFingerprint {
+  name?: string;
+  size?: number;
+}
+
 export interface SyncSidecar {
   app: 'ev-data-viewer';
   type: 'sync';
   version: 1;
+  /** Offset audio en secondes (0 si aucun audio dans le fichier). */
   offsetSec: number;
   updatedAt: number;
   csv: CsvFingerprint & { name?: string };
   audio: AudioFingerprint;
+  gps?: {
+    name?: string;
+    size?: number;
+    offsetSec: number;
+  };
 }
 
 export function syncSidecarFileName(csvFileName: string): string {
@@ -81,15 +92,20 @@ export function syncSidecarFileName(csvFileName: string): string {
 
 export function buildSyncSidecar(params: {
   csv: CsvFingerprint & { name?: string };
-  audio: AudioFingerprint;
-  offsetSec: number;
+  audio?: AudioFingerprint | null;
+  offsetSec?: number;
+  gps?: { name?: string; size?: number; offsetSec: number } | null;
   updatedAt?: number;
 }): SyncSidecar {
-  return {
+  const audio: AudioFingerprint = {};
+  if (params.audio?.name !== undefined) audio.name = params.audio.name;
+  if (params.audio?.size !== undefined) audio.size = params.audio.size;
+  if (params.audio?.durationSec !== undefined) audio.durationSec = params.audio.durationSec;
+  const sidecar: SyncSidecar = {
     app: 'ev-data-viewer',
     type: 'sync',
     version: 1,
-    offsetSec: roundOffsetSec(params.offsetSec),
+    offsetSec: roundOffsetSec(params.offsetSec ?? 0),
     updatedAt: params.updatedAt ?? Date.now(),
     csv: {
       name: params.csv.name,
@@ -97,12 +113,17 @@ export function buildSyncSidecar(params: {
       startMs: params.csv.startMs,
       endMs: params.csv.endMs,
     },
-    audio: {
-      name: params.audio.name,
-      size: params.audio.size,
-      durationSec: params.audio.durationSec,
-    },
+    audio,
   };
+  if (params.gps) {
+    const gps: NonNullable<SyncSidecar['gps']> = {
+      offsetSec: roundOffsetSec(params.gps.offsetSec),
+    };
+    if (params.gps.name !== undefined) gps.name = params.gps.name;
+    if (params.gps.size !== undefined) gps.size = params.gps.size;
+    sidecar.gps = gps;
+  }
+  return sidecar;
 }
 
 export function parseSyncSidecar(text: string): SyncSidecar | null {
@@ -133,7 +154,15 @@ export function parseSyncSidecar(text: string): SyncSidecar | null {
   ) {
     return null;
   }
-  return {
+  const audioParsed: AudioFingerprint = {};
+  if (typeof audioData.name === 'string') audioParsed.name = audioData.name;
+  if (typeof audioData.size === 'number' && Number.isFinite(audioData.size)) {
+    audioParsed.size = audioData.size;
+  }
+  if (typeof audioData.durationSec === 'number' && Number.isFinite(audioData.durationSec)) {
+    audioParsed.durationSec = audioData.durationSec;
+  }
+  const sidecar: SyncSidecar = {
     app: 'ev-data-viewer',
     type: 'sync',
     version: 1,
@@ -145,18 +174,24 @@ export function parseSyncSidecar(text: string): SyncSidecar | null {
       startMs: csvData.startMs,
       endMs: csvData.endMs,
     },
-    audio: {
-      name: typeof audioData.name === 'string' ? audioData.name : undefined,
-      size:
-        typeof audioData.size === 'number' && Number.isFinite(audioData.size)
-          ? audioData.size
-          : undefined,
-      durationSec:
-        typeof audioData.durationSec === 'number' && Number.isFinite(audioData.durationSec)
-          ? audioData.durationSec
-          : undefined,
-    },
+    audio: audioParsed,
   };
+  if (data.gps !== undefined) {
+    if (!data.gps || typeof data.gps !== 'object' || Array.isArray(data.gps)) return null;
+    const gpsData = data.gps as Record<string, unknown>;
+    if (typeof gpsData.offsetSec !== 'number' || !Number.isFinite(gpsData.offsetSec)) {
+      return null;
+    }
+    const gps: NonNullable<SyncSidecar['gps']> = {
+      offsetSec: roundOffsetSec(gpsData.offsetSec),
+    };
+    if (typeof gpsData.name === 'string') gps.name = gpsData.name;
+    if (typeof gpsData.size === 'number' && Number.isFinite(gpsData.size)) {
+      gps.size = gpsData.size;
+    }
+    sidecar.gps = gps;
+  }
+  return sidecar;
 }
 
 export function syncMatchesCsv(sidecar: SyncSidecar, csv: CsvFingerprint): boolean {
@@ -171,6 +206,14 @@ export function syncMatchesAudio(sidecar: SyncSidecar, audio: AudioFingerprint):
   const ref = sidecar.audio;
   if (ref.size != null && audio.size != null && ref.size === audio.size) return true;
   if (ref.name && ref.name === audio.name) return true;
+  return false;
+}
+
+export function syncMatchesGps(sidecar: SyncSidecar, gps: GpsFingerprint): boolean {
+  const ref = sidecar.gps;
+  if (!ref) return false;
+  if (ref.size != null && gps.size != null && ref.size === gps.size) return true;
+  if (ref.name && ref.name === gps.name) return true;
   return false;
 }
 

@@ -13,6 +13,7 @@ import {
   saveStoredOffset,
   syncMatchesAudio,
   syncMatchesCsv,
+  syncMatchesGps,
   syncSidecarFileName,
   type OffsetStorageLike,
 } from '../src/lib/sync';
@@ -125,6 +126,38 @@ describe('fichier de synchro portable (.sync.json)', () => {
     expect(syncMatchesAudio(sidecar, { name: audio.name, size: 1 })).toBe(true);
     expect(syncMatchesAudio(sidecar, { name: 'autre.m4a', size: 1 })).toBe(false);
     expect(syncMatchesAudio(sidecar, { name: 'autre', size: undefined })).toBe(false);
+  });
+
+  it('enregistre et restaure aussi l’offset GPS dans le fichier de synchro', () => {
+    const gps = { name: '20261229-175116_OBDCaptureSeries.gpx', size: 1840 };
+    const sidecar = buildSyncSidecar({
+      csv,
+      audio,
+      offsetSec: 0.155,
+      gps: { ...gps, offsetSec: 0.25 },
+      updatedAt: 99,
+    });
+    expect(sidecar.gps).toEqual({ ...gps, offsetSec: 0.25 });
+    const parsed = parseSyncSidecar(JSON.stringify(sidecar));
+    expect(parsed).toEqual(sidecar);
+    expect(parsed?.gps?.offsetSec).toBe(0.25);
+    const fp = { rows: csv.rows, startMs: csv.startMs, endMs: csv.endMs };
+    expect(syncMatchesCsv(parsed!, fp)).toBe(true);
+    expect(syncMatchesGps(parsed!, { name: 'renomme.gpx', size: gps.size })).toBe(true);
+    expect(syncMatchesGps(parsed!, { name: gps.name, size: 1 })).toBe(true);
+    expect(syncMatchesGps(parsed!, { name: 'autre.gpx', size: 1 })).toBe(false);
+    expect(syncMatchesGps(parsed!, { name: 'autre', size: undefined })).toBe(false);
+
+    const gpsOnly = buildSyncSidecar({ csv, gps: { ...gps, offsetSec: -0.5 }, updatedAt: 5 });
+    expect(gpsOnly.audio).toEqual({});
+    expect(gpsOnly.offsetSec).toBe(0);
+    expect(gpsOnly.gps?.offsetSec).toBe(-0.5);
+    expect(parseSyncSidecar(JSON.stringify(gpsOnly))).toEqual(gpsOnly);
+
+    expect(parseSyncSidecar(JSON.stringify({ ...sidecar, gps: null }))).toBeNull();
+    expect(
+      parseSyncSidecar(JSON.stringify({ ...sidecar, gps: { offsetSec: 'x' } })),
+    ).toBeNull();
   });
 
   it('génère une clé localStorage par empreinte indépendante des noms', () => {

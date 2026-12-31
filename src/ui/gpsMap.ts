@@ -87,7 +87,6 @@ export class GpsMap {
   private screenPoints: ScreenPoint[] = [];
   private width = 0;
   private height = 0;
-  private tileLayerEnabled = true;
   private darkTheme = true;
   private destroyed = false;
   private readonly tileCache = new Map<string, TileCacheEntry>();
@@ -151,11 +150,7 @@ export class GpsMap {
     this.render();
   }
 
-  setTileLayer(enabled: boolean): void {
-    if (this.tileLayerEnabled === enabled) return;
-    this.tileLayerEnabled = enabled;
-    this.render();
-  }
+
 
   resize(): void {
     const rect = this.wrap.getBoundingClientRect();
@@ -205,7 +200,6 @@ export class GpsMap {
     originY: number;
     scale: number;
   }): boolean {
-    if (!this.tileLayerEnabled) return false;
     const ctx = this.ctx;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const view = visibleTiles({
