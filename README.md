@@ -88,7 +88,10 @@ reliés entre eux.
   et toutes les annonces sans troncature) ; les volets **Transcription** et
   **Interprétation** se replient et se déplient avec le bouton `+` / `−` placé
   devant leur titre. Ils sont repliés par défaut et s'ouvrent automatiquement
-  lorsqu'un transcript ou une interprétation est généré ou importé.
+  lorsqu'un transcript ou une interprétation est généré ou importé. Dans la
+  transcription, une croix `×` en fin de séquence (visible au survol) supprime
+  la ligne complète, horodatage compris, sans confirmation ; l'export et
+  l'interprétation tiennent compte de cette suppression.
 - **Rapport PDF** : le bouton ouvre une fenêtre permettant de choisir les
   éléments inclus : **Graphiques** (graphique principal des valeurs brutes,
   graphiques par unité et onde audio), **GPS** (trajet, drapeaux

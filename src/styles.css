@@ -1750,11 +1750,40 @@ select {
 
 .transcript-segment {
   display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
+  grid-template-columns: 78px minmax(0, 1fr) 22px;
   align-items: start;
   gap: 8px;
   padding: 2px 4px;
   border-radius: 6px;
+}
+
+.transcript-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 3px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.transcript-segment:hover .transcript-delete,
+.transcript-delete:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.transcript-delete:hover {
+  color: var(--error);
+  background: rgba(255, 107, 129, 0.14);
 }
 
 .transcript-segment.active {

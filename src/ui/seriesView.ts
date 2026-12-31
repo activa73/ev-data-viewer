@@ -1248,6 +1248,11 @@ export class SeriesView {
     this.transcriptSearchInput.addEventListener('input', () => this.filterTranscriptSearch());
     this.transcriptEl.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
+      if (target.closest('.transcript-delete')) {
+        const deleteRow = target.closest<HTMLElement>('.transcript-segment');
+        if (deleteRow) this.deleteTranscriptSegment(deleteRow);
+        return;
+      }
       if (target.closest('textarea')) return;
       const row = target.closest<HTMLElement>('.transcript-segment');
       if (!row) return;
@@ -3255,7 +3260,13 @@ export class SeriesView {
         this.filterTranscriptSearch();
         this.resetInterpretation();
       });
-      row.append(time, text);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'transcript-delete';
+      remove.innerHTML = ICONS.close;
+      remove.title = 'Supprimer cette séquence';
+      remove.setAttribute('aria-label', `Supprimer la séquence à ${time.textContent}`);
+      row.append(time, text, remove);
       fragment.appendChild(row);
       requestAnimationFrame(resize);
     });
@@ -3265,6 +3276,29 @@ export class SeriesView {
     this.exportTranscriptBtn.disabled = segments.length === 0;
     this.setAnalysisSectionCollapsed('transcript', false);
     this.updateActiveTranscriptSegment();
+  }
+
+  private deleteTranscriptSegment(row: HTMLElement): void {
+    const index = this.transcriptRowEls.indexOf(row);
+    if (index < 0) return;
+    this.currentTranscript.splice(index, 1);
+    this.transcriptRowEls.splice(index, 1);
+    this.transcriptTimeEls.splice(index, 1);
+    row.remove();
+    this.transcriptRowEls.forEach((remaining, position) => {
+      remaining.dataset.segmentIndex = String(position);
+    });
+    this.activeTranscriptIndex = -1;
+    this.resetInterpretation();
+    this.updateActiveTranscriptSegment();
+    this.filterTranscriptSearch();
+    this.exportTranscriptBtn.disabled = this.currentTranscript.length === 0;
+    if (this.currentTranscript.length === 0) {
+      this.transcriptEl.classList.add('hidden');
+      this.transcriptSearchWrap.classList.add('hidden');
+      this.transcriptSearchInput.value = '';
+      this.transcriptSearchCountEl.textContent = '';
+    }
   }
 
   private filterTranscriptSearch(): void {
