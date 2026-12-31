@@ -216,6 +216,7 @@ export class LogView {
         </div>
       </section>
       <datalist id="log-formula-presets">
+        <option value="raw * 1"></option>
         <option value="raw * 0.01"></option>
         <option value="raw * 0.1"></option>
         <option value="raw / 10"></option>
