@@ -381,7 +381,6 @@ export class SeriesView {
   private transcriptTimeEls: HTMLElement[] = [];
   private transcriptRowEls: HTMLElement[] = [];
   private activeTranscriptIndex = -1;
-  private readonly timeMasterEl: HTMLElement;
   private readonly timeAudioEl: HTMLElement;
   private readonly rateSelect: HTMLSelectElement;
   private readonly volumeInput: HTMLInputElement;
@@ -638,9 +637,6 @@ export class SeriesView {
             <span class="analysis-collapse-icon" aria-hidden="true">−</span>
             <h3>Lecture</h3>
           </button>
-          <div class="time-readouts">
-            <div class="time-line"><span class="time-label">Temps relatif</span><span class="time-value mono" data-time-master>00:00.000 / 00:00.000</span></div>
-          </div>
         </div>
         <div class="playback-body" data-panel-body="playback">
           <div class="playback-controls">
@@ -856,7 +852,6 @@ export class SeriesView {
       this.resizeInterpretation();
     });
     this.transcribeModelSelect.value = loadStoredTranscribeModel();
-    this.timeMasterEl = query(container, '[data-time-master]');
     this.timeAudioEl = query(container, '[data-time-audio]');
     this.rateSelect = query(container, '[data-rate]');
     this.volumeInput = query(container, '[data-volume]');
@@ -3549,13 +3544,6 @@ export class SeriesView {
   }
 
   private updateTimeLabels(): void {
-    const series = this.series;
-    const durationSec = (series?.durationMs ?? 0) / 1000;
-    const masterDisplay = clamp(this.masterSec, 0, durationSec);
-    this.setText(
-      this.timeMasterEl,
-      `${formatClock(masterDisplay)} / ${formatClock(durationSec)}`,
-    );
     const track = this.player.track;
     if (track) {
       const audioSec = this.player.currentTime;

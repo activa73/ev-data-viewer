@@ -144,7 +144,7 @@ reliés entre eux.
   l'offset GPS.
 - **Lecture** : titre de panneau identique aux autres panneaux, boutons de
   transport standard centrés (début, reculer 5 s, lecture/pause, avancer 5 s,
-  fin), temps relatif, vitesse et « Suivre le tableau ».
+  fin), vitesse et « Suivre le tableau ».
 - **Panneaux repliables** : les grands panneaux **Graphiques**, **Audio**,
   **GPS**, **Synchronisation**, **Lecture**, **Analyse** et **Mesures** se
   replient individuellement avec le bouton `+` / `−` placé devant leur titre ;

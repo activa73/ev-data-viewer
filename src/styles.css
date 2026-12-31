@@ -1196,11 +1196,6 @@ select {
   align-self: stretch;
 }
 
-.playback-head .time-label {
-  width: auto;
-  white-space: nowrap;
-}
-
 .playback-controls {
   display: flex;
   flex-direction: column;
