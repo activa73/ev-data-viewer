@@ -210,6 +210,10 @@ export class SeriesView {
   private readonly unitCharts = new Map<string, UnitChartEntry>();
   private unitChartsCollapsed = loadUnitChartsCollapsed();
   private computedParameters = new Map<string, ParameterSeries>();
+  /** Série restreinte aux lignes visibles par les filtres du tableau. */
+  private chartSeries: SeriesData | null = null;
+  /** Vrai si les graphiques reflètent actuellement des filtres de lignes actifs. */
+  private chartFiltersActive = false;
   private readonly waveform: WaveformView;
   private readonly unsubscribePlayer: () => void;
 
@@ -1254,6 +1258,8 @@ export class SeriesView {
     for (const key of Object.keys(this.columnFilters) as ColumnFilterKey[]) {
       this.columnFilters[key].clear();
     }
+    this.chartFiltersActive = false;
+    this.chartSeries = null;
     this.buildChips();
     this.buildFilterOptions();
     this.applyChartData();
@@ -1452,10 +1458,7 @@ export class SeriesView {
   async exportCsvFiltered(): Promise<void> {
     const series = this.series;
     if (!series) return;
-    const hasActiveFilters = (Object.keys(this.columnFilters) as ColumnFilterKey[]).some(
-      (key) => this.columnFilters[key].size > 0,
-    );
-    if (!hasActiveFilters) return;
+    if (!this.hasActiveColumnFilters()) return;
     const filteredSeries: SeriesData = { ...series, rows: this.filteredRows };
     const content = buildSeriesExportCsv(filteredSeries, {
       formulas: this.formulas,
@@ -1806,11 +1809,12 @@ export class SeriesView {
     }
   }
 
-  private buildComputedParameters(): Map<string, ParameterSeries> {
+  private buildComputedParameters(
+    parameters: readonly ParameterSeries[],
+    rows: readonly SeriesRow[],
+  ): Map<string, ParameterSeries> {
     const result = new Map<string, ParameterSeries>();
-    const series = this.series;
-    if (!series) return result;
-    for (const parameter of series.parameters) {
+    for (const parameter of parameters) {
       if (!this.calcKeys.has(parameter.key)) continue;
       const formula = this.formulas.get(parameter.key) ?? '';
       if (formula.trim() === '') continue;
@@ -1818,7 +1822,7 @@ export class SeriesView {
         const evaluation = evaluateFormula(formula, {
           raw: point.value,
           hex: point.value,
-          dataHex: series.rows[point.rowIndex]?.dataHex ?? null,
+          dataHex: rows[point.rowIndex]?.dataHex ?? null,
         });
         if (!evaluation.ok) {
           return {
@@ -1851,7 +1855,7 @@ export class SeriesView {
         if (point.value < min) min = point.value;
         if (point.value > max) max = point.value;
       }
-      const displayRange = computeParameterScaleRange(points, series.rows);
+      const displayRange = computeParameterScaleRange(points, rows);
       result.set(parameter.key, {
         ...parameter,
         points,
@@ -1865,17 +1869,74 @@ export class SeriesView {
     return result;
   }
 
+  /**
+   * Restreint les séries des graphiques aux lignes qui passent les filtres du
+   * tableau des mesures. Les paramètres sont conservés dans le même ordre pour
+   * garder les couleurs et seuls leurs points visibles sont recalculés.
+   */
+  private buildFilteredChartSeries(series: SeriesData): SeriesData {
+    const visible = new Set<number>();
+    for (const row of this.filteredRows) visible.add(row.index);
+    const parameters = series.parameters.map((parameter) => {
+      const points = parameter.points.filter((point) => visible.has(point.rowIndex));
+      if (points.length === parameter.points.length) return parameter;
+      let min = Number.POSITIVE_INFINITY;
+      let max = Number.NEGATIVE_INFINITY;
+      let hasNumeric = false;
+      for (const point of points) {
+        if (point.value == null) continue;
+        hasNumeric = true;
+        if (point.value < min) min = point.value;
+        if (point.value > max) max = point.value;
+      }
+      if (!hasNumeric) {
+        return {
+          ...parameter,
+          points,
+          min: 0,
+          max: 0,
+          scaleMin: 0,
+          scaleMax: 0,
+          hasNumeric: false,
+        };
+      }
+      const range = computeParameterScaleRange(points, series.rows);
+      return {
+        ...parameter,
+        points,
+        min,
+        max,
+        scaleMin: range ? range.min : min,
+        scaleMax: range ? range.max : max,
+        hasNumeric: true,
+      };
+    });
+    return { ...series, parameters };
+  }
+
   private applyChartData(): void {
     const series = this.series;
     if (!series) return;
-    const computed = this.buildComputedParameters();
+    const hasActiveFilters = this.hasActiveColumnFilters();
+    const chartSeries = hasActiveFilters
+      ? this.buildFilteredChartSeries(series)
+      : series;
+    const computed = this.buildComputedParameters(chartSeries.parameters, series.rows);
+    this.chartSeries = chartSeries;
     this.computedParameters = computed;
-    this.chart.setData(series);
+    this.chartFiltersActive = hasActiveFilters;
+    this.chart.setData(chartSeries);
     this.chart.setComputedData(computed);
     // Le graphique principal n'affiche que les valeurs brutes ; les courbes
     // calculées apparaissent uniquement dans les graphiques par unité.
     this.chart.setVisibleCurves(this.rawKeys, new Set<string>());
     this.refreshUnitCharts(true);
+  }
+
+  private hasActiveColumnFilters(): boolean {
+    return (Object.keys(this.columnFilters) as ColumnFilterKey[]).some(
+      (key) => this.columnFilters[key].size > 0,
+    );
   }
 
   private syncOtherChartsHover(rel: number | null, source: TimeSeriesChart): void {
@@ -1928,7 +1989,7 @@ export class SeriesView {
     entry.group = group;
     const chart = entry.chart;
     if (applyData) {
-      chart.setData(series);
+      chart.setData(this.chartSeries ?? series);
       chart.setComputedData(this.computedParameters);
     }
     chart.setParameterFilter(new Set(group.parameterKeys));
@@ -2053,9 +2114,10 @@ export class SeriesView {
 
   private refreshUnitCharts(applyData: boolean): void {
     const series = this.series;
+    const chartParameters = this.chartSeries?.parameters ?? series?.parameters ?? [];
     const groups = series
       ? groupVisibleCurvesByUnit({
-          parameters: series.parameters,
+          parameters: chartParameters,
           calcKeys: this.calcKeys,
           computedByKey: this.computedParameters,
           units: this.units,
@@ -2975,9 +3037,7 @@ export class SeriesView {
     this.tableSpacer.style.height = height;
     this.tableRows.style.height = height;
     this.renderActiveFilters();
-    const hasActiveFilters = (Object.keys(this.columnFilters) as ColumnFilterKey[]).some(
-      (key) => this.columnFilters[key].size > 0,
-    );
+    const hasActiveFilters = this.hasActiveColumnFilters();
     this.exportFilteredBtn.disabled =
       !hasActiveFilters || this.filteredRows.length === 0;
     this.exportFilteredBtn.title = hasActiveFilters
@@ -2985,6 +3045,14 @@ export class SeriesView {
       : 'Aucun filtre actif';
     this.tableScroll.scrollTop = 0;
     this.renderVirtualRows();
+    // Les filtres du tableau s'appliquent aussi aux graphiques. On ne
+    // reconstruit les séries que si des filtres sont ou étaient actifs.
+    if (hasActiveFilters || this.chartFiltersActive) {
+      this.chartFiltersActive = hasActiveFilters;
+      this.applyChartData();
+    } else {
+      this.chartFiltersActive = false;
+    }
   }
 
   private renderActiveFilters(): void {

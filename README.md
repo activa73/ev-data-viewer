@@ -77,7 +77,9 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   calculée) ouvre un menu avec recherche, « Tout sélectionner », cases à cocher et
   boutons OK / Annuler / Effacer ; les filtres actifs et leurs valeurs multiples sont
   affichés dans une barre au-dessus du tableau ; colonnes valeur brute décimale /
-  hex / trame.
+  hex / trame. Les filtres actifs s'appliquent aussi aux graphiques (principal
+  et par unité) : seuls les points des lignes visibles sont tracés et les
+  échelles Y sont recalculées en conséquence.
 - Bouton **Export** (avant le compteur) : télécharge toutes les lignes et colonnes
   du tableau en CSV (`<nom-import>_export.csv`, séparateur `;`, BOM UTF-8), avec
   formule, valeur calculée et unité. Ce fichier est directement réimportable dans

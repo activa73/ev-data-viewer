@@ -300,12 +300,12 @@ export class TimeSeriesChart {
     if (!series) return curves;
     series.parameters.forEach((parameter, index) => {
       if (this.parameterFilter && !this.parameterFilter.has(parameter.key)) return;
-      if (this.rawKeys.has(parameter.key) && parameter.hasNumeric) {
+      if (this.rawKeys.has(parameter.key) && parameter.hasNumeric && parameter.points.length > 0) {
         curves.push({ parameter, kind: 'raw', colorIndex: index });
       }
       if (this.calcKeys.has(parameter.key)) {
         const computed = this.computedByKey.get(parameter.key);
-        if (computed?.hasNumeric) {
+        if (computed?.hasNumeric && computed.points.length > 0) {
           curves.push({ parameter: computed, kind: 'calc', colorIndex: index });
         }
       }
