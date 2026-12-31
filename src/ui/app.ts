@@ -389,7 +389,7 @@ export class App {
               <div class="settings-group-title">Voiture</div>
               <div class="settings-grid">
                 <label class="settings-field">Année
-                  <input type="text" data-setting="year" placeholder="2025" autocomplete="off" />
+                  <input type="text" data-setting="year" placeholder="2025" autocomplete="off" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" title="Année sur 4 chiffres" />
                 </label>
                 <label class="settings-field">Modèle
                   <select data-setting="model">${optionList(VEHICLE_MODELS)}</select>
@@ -400,7 +400,7 @@ export class App {
                 <label class="settings-field">Version
                   <select data-setting="version">${optionList(VEHICLE_VERSIONS)}</select>
                 </label>
-                <label class="settings-field">Batterie (kWh)
+                <label class="settings-field">Batterie
                   <select data-setting="battery">${optionList(VEHICLE_BATTERIES)}</select>
                 </label>
                 <label class="settings-field">Pays
@@ -1012,7 +1012,14 @@ export class App {
       if (input instanceof HTMLInputElement || input instanceof HTMLSelectElement) {
         const key = input.dataset.setting as keyof VehicleSettings | undefined;
         if (!key || typeof input.value !== 'string') return;
-        this.settings = { ...this.settings, [key]: input.value };
+        let value = input.value;
+        if (key === 'year') {
+          const digits = value.replace(/\D/g, '').slice(0, 4);
+          if (digits !== value) input.value = digits;
+          input.classList.toggle('invalid', digits.length > 0 && digits.length !== 4);
+          value = digits.length === 4 ? digits : '';
+        }
+        this.settings = { ...this.settings, [key]: value };
         saveVehicleSettings(this.settings);
       }
     };
@@ -1136,19 +1143,30 @@ export class App {
   }
 
   private populateSettingsForm(): void {
+    let settingsChanged = false;
     for (const [key, input] of Object.entries(this.settingsInputs)) {
-      const value = this.settings[key as keyof VehicleSettings] ?? '';
-      if (input instanceof HTMLSelectElement && value.trim() !== '') {
+      let value = this.settings[key as keyof VehicleSettings] ?? '';
+      if (input instanceof HTMLSelectElement) {
+        // N'affiche que les choix définis : une ancienne valeur libre
+        // (ex. « Renault 5 E-Tech 26b ») est écartée de la liste.
         const exists = [...input.options].some((option) => option.value === value);
         if (!exists) {
-          const option = document.createElement('option');
-          option.value = value;
-          option.textContent = value;
-          input.append(option);
+          if (value !== '') {
+            value = '';
+            this.settings = {
+              ...this.settings,
+              [key]: '',
+            };
+            settingsChanged = true;
+          }
         }
+      }
+      if (key === 'year') {
+        input.classList.toggle('invalid', value.length > 0 && value.length !== 4);
       }
       input.value = value;
     }
+    if (settingsChanged) saveVehicleSettings(this.settings);
     const objectDictionary = this.root.querySelector<HTMLTextAreaElement>(
       '[data-object-dictionary]',
     );

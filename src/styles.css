@@ -2470,6 +2470,10 @@ select {
   border-color: var(--accent);
 }
 
+.settings-field input[type='text'].invalid {
+  border-color: var(--error);
+}
+
 .settings-field-wide {
   margin-bottom: 12px;
 }

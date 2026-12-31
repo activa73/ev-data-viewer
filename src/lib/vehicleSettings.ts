@@ -282,6 +282,7 @@ export function loadVehicleSettings(): VehicleSettings {
     for (const key of Object.keys(DEFAULT_VEHICLE_SETTINGS) as Array<keyof VehicleSettings>) {
       if (typeof parsed[key] === 'string') result[key] = parsed[key] as string;
     }
+    result.year = /^\d{4}$/.test(result.year.trim()) ? result.year.trim() : '';
     result.ecuFileContent = sanitizeEcuContent(result.ecuFileContent);
     return result;
   } catch {
@@ -291,8 +292,10 @@ export function loadVehicleSettings(): VehicleSettings {
 
 export function saveVehicleSettings(settings: VehicleSettings): void {
   try {
+    const yearDigits = settings.year.replace(/\D/g, '').slice(0, 4);
     const sanitized = {
       ...settings,
+      year: yearDigits.length === 4 ? yearDigits : '',
       ecuFileContent: sanitizeEcuContent(settings.ecuFileContent),
     };
     localStorage.setItem(VEHICLE_SETTINGS_KEY, JSON.stringify(sanitized));
