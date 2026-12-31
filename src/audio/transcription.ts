@@ -1,6 +1,7 @@
 export interface TranscribeProgress {
-  kind: 'model' | 'status';
+  kind: 'model' | 'status' | 'transcribe';
   label: string;
+  /** Pourcentage 0..100 quand la progression est connue. */
   progress?: number;
 }
 
@@ -15,7 +16,7 @@ export interface TranscriptResult {
 
 interface WorkerResponse {
   id: number;
-  type?: 'status' | 'progress';
+  type?: 'status' | 'progress' | 'transcribe-progress';
   label?: string;
   file?: string;
   progress?: number;
@@ -87,6 +88,15 @@ export function transcribeAudio(
         onProgress({
           kind: 'model',
           label: `Téléchargement du modèle (${formatModelName(data.file ?? 'fichier')}) · ${percent} %`,
+          progress: percent,
+        });
+        return;
+      }
+      if (data.type === 'transcribe-progress') {
+        const percent = Math.max(0, Math.min(100, Math.round((data.progress ?? 0) * 100)));
+        onProgress({
+          kind: 'transcribe',
+          label: 'Transcription en cours…',
           progress: percent,
         });
         return;

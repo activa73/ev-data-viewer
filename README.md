@@ -57,6 +57,18 @@ reliés entre eux.
 
 - Graphique temporel Canvas multi-paramètres avec zoom molette, déplacement par
   glisser, double-clic pour la vue complète, survol avec valeurs et trames.
+- **Zoom temporel synchronisé** : la même fenêtre visible s'applique aux
+  graphiques (brut et par unité), à l'onde audio, au tableau des mesures et à
+  la carte GPS. On peut zoomer depuis n'importe lequel :
+  - graphiques : molette, glisser, double-clic ou boutons `−` / `+` / `Vue complète` ;
+  - audio : molette sur l'onde (zoom centré sous le curseur), glisser pour
+    déplacer, clic pour la lecture, double-clic pour la vue complète ;
+  - carte GPS : molette pour zoomer temporairement autour du point survolé,
+    double-clic pour la vue complète ; la carte se recadre automatiquement sur
+    l'emprise du trajet correspondant à la fenêtre temporelle visible ;
+  - mesures : boutons `−` / `+` / `Vue complète` dans l'en-tête du panneau,
+    le tableau n'affichant que les mesures de la fenêtre visible (les filtres
+    de colonnes restent appliqués aux graphiques).
 - Échelle en valeurs réelles (bornes communes aux courbes affichées), sans
   normalisation en pourcentage ; cases **brut** / **calc** par paramètre. Les
   échelles Y utilise une plage robuste par courbe : les valeurs extrêmes
@@ -88,7 +100,12 @@ reliés entre eux.
   et toutes les annonces sans troncature) ; les volets **Transcription** et
   **Interprétation** se replient et se déplient avec le bouton `+` / `−` placé
   devant leur titre. Ils sont repliés par défaut et s'ouvrent automatiquement
-  lorsqu'un transcript ou une interprétation est généré ou importé. Dans la
+  lorsqu'un transcript ou une interprétation est généré ou importé. Pendant la
+  transcription locale Whisper, une **barre de progression avec pourcentage**
+  s'affiche juste à côté du statut « Transcription en cours… » : pourcentage de
+  téléchargement du modèle puis progression de la transcription calculée à
+  partir de la durée audio et des horodatages des segments Whisper (état
+  indéterminé animé tant que le pourcentage n'est pas disponible). Dans la
   transcription, une croix `×` en fin de séquence (visible au survol) supprime
   la ligne complète, horodatage compris, sans confirmation ; l'export et
   l'interprétation tiennent compte de cette suppression.
@@ -240,6 +257,11 @@ restent fixes.
   latitude/longitude local.
 - Le point GPS suit le **temps relatif maître** : il se déplace avec la lecture et les
   déplacements de la timeline, en même temps que les courbes et l'audio.
+- **Zoom automatique** : lorsque la fenêtre temporelle est zoomée (depuis les
+  graphiques, l'audio, le tableau ou la carte), la carte se recadre
+  automatiquement sur la portion du trajet comprise dans la fenêtre ; au
+  dézoom complet, elle réaffiche tout le trajet. La fenêtre active est rappelée
+  dans les informations du bloc GPS.
 - **Synchronisation** : les horodatages absolus du GPX sont comparés à ceux du CSV
   (`tempsGPX = tempsCSV_relatif + offset`). L'offset GPS en millisecondes se règle
   dans le sous-bloc **Synchro Data – GPS** du panneau Synchronisation (boutons

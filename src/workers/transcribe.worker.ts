@@ -1,4 +1,4 @@
-import { env, pipeline } from '@huggingface/transformers';
+import { env, pipeline, WhisperTextStreamer } from '@huggingface/transformers';
 
 interface TranscribeRequest {
   id: number;
@@ -30,6 +30,14 @@ const transcribers = new Map<string, Promise<Transcriber>>();
 
 function postProgress(id: number, file: string, progress: number): void {
   ctx.postMessage({ id, type: 'progress', file, progress });
+}
+
+function postTranscribeProgress(id: number, progress: number): void {
+  ctx.postMessage({
+    id,
+    type: 'transcribe-progress',
+    progress: Math.max(0, Math.min(1, progress)),
+  });
 }
 
 async function getTranscriber(id: number, modelId: string): Promise<Transcriber> {
@@ -127,14 +135,67 @@ ctx.onmessage = async (event) => {
     const transcriber = await getTranscriber(id, model);
     ctx.postMessage({ id, type: 'status', label: 'Transcription en cours…' });
     const promptIds = buildPromptDecoderIds(transcriber);
-    const output = await transcriber(audio, {
+    const durationSec = audio.length / 16000;
+    let lastPercent = -1;
+    let windowBaseSec = 0;
+    let windowPeakSec = 0;
+    let lastRawSec = 0;
+    const report = (timeSec: number, force = false): void => {
+      if (!(durationSec > 0)) return;
+      if (timeSec + 1 < lastRawSec && timeSec < 5) {
+        // Whisper traite l'audio par fenêtres de 30 s (pas de 20 s avec le stride 5 s).
+        windowBaseSec += 20;
+        windowPeakSec = 0;
+      }
+      lastRawSec = timeSec;
+      if (timeSec > windowPeakSec) windowPeakSec = timeSec;
+      const processed = Math.min(durationSec, windowBaseSec + windowPeakSec);
+      const percent = Math.max(0, Math.min(99, Math.round((processed / durationSec) * 100)));
+      if (!force && percent <= lastPercent) return;
+      lastPercent = percent;
+      postTranscribeProgress(id, processed / durationSec);
+    };
+    let streamer: WhisperTextStreamer | null = null;
+    try {
+      if (transcriber.tokenizer) {
+        streamer = new WhisperTextStreamer(transcriber.tokenizer, {
+          skip_prompt: true,
+          skip_special_tokens: true,
+          callback_function: () => undefined,
+          on_chunk_start: (time: number) => report(time),
+          on_chunk_end: (time: number) => report(time),
+          on_finalize: () => report(durationSec, true),
+        });
+      }
+    } catch {
+      streamer = null;
+    }
+    const options = {
       language,
       task: 'transcribe',
       chunk_length_s: 30,
       stride_length_s: 5,
       return_timestamps: 'word',
       ...(promptIds ? { decoder_input_ids: promptIds.ids } : {}),
-    });
+      ...(streamer ? { streamer } : {}),
+    };
+    let output: unknown;
+    try {
+      output = await transcriber(audio, options);
+    } catch (error) {
+      if (!streamer) throw error;
+      // Repli sans flux de progression si le streamer n'est pas supporté.
+      streamer = null;
+      output = await transcriber(audio, {
+        language,
+        task: 'transcribe',
+        chunk_length_s: 30,
+        stride_length_s: 5,
+        return_timestamps: 'word',
+        ...(promptIds ? { decoder_input_ids: promptIds.ids } : {}),
+      });
+    }
+    postTranscribeProgress(id, 1);
     const item = Array.isArray(output) ? output[0] : output;
     const clean = (value: string): string => {
       let text = value ?? '';

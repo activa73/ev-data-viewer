@@ -303,6 +303,7 @@ export class SeriesView {
   private selectedRowIndex: number | null = null;
   private currentRowIndex: number | null = null;
   private filteredRows: SeriesRow[] = [];
+  private visibleTableRows: SeriesRow[] = [];
   private filteredPosition = new Map<number, number>();
   private active = true;
   private audioToken = 0;
@@ -366,6 +367,9 @@ export class SeriesView {
   private readonly exportSyncBtn: HTMLButtonElement;
   private readonly transcribeModelSelect: HTMLSelectElement;
   private readonly transcriptStatusEl: HTMLElement;
+  private readonly transcriptProgressEl: HTMLElement;
+  private readonly transcriptProgressBarEl: HTMLElement;
+  private readonly transcriptProgressLabelEl: HTMLElement;
   private readonly transcriptSearchWrap: HTMLElement;
   private readonly transcriptSearchInput: HTMLInputElement;
   private readonly transcriptSearchCountEl: HTMLElement;
@@ -407,6 +411,8 @@ export class SeriesView {
   private gpx: { name: string; size: number; track: GpxTrack } | null = null;
   private gpxOffsetSec = 0;
   private readonly activeFiltersEl: HTMLElement;
+  private readonly tableWindowLabelEl: HTMLElement;
+  private readonly gpsWindowEl: HTMLElement;
   private readonly tableScroll: HTMLElement;
   private readonly tableSpacer: HTMLElement;
   private readonly tableRows: HTMLElement;
@@ -497,7 +503,7 @@ export class SeriesView {
               <div class="chart-layout">
                 <div class="chart-main">
                   <div class="chart-wrap" data-chart-wrap></div>
-                  <div class="chart-hint">Molette : zoom · glisser : déplacer · clic : positionner la lecture · clic droit sur une courbe : la masquer · double-clic : vue complète</div>
+                  <div class="chart-hint">Molette : zoom synchronisé (graphiques, audio, mesures, carte) · glisser : déplacer · clic : positionner la lecture · clic droit sur une courbe : la masquer · double-clic : vue complète</div>
                 </div>
                 <aside class="param-sidebar">
                   <div class="param-chips" data-param-chips></div>
@@ -561,6 +567,7 @@ export class SeriesView {
               <span class="gps-readout"><span class="gps-readout-label">Position</span> <span class="mono" data-gps-position>—</span></span>
               <span class="gps-readout"><span class="gps-readout-label">Altitude</span> <span class="mono" data-gps-elevation>—</span></span>
               <span class="gps-readout"><span class="gps-readout-label">Distance parcourue</span> <span class="mono" data-gps-distance>—</span></span>
+              <span class="gps-readout"><span class="gps-readout-label">Fenêtre</span> <span class="mono" data-gps-window>Vue complète</span></span>
             </div>
             <div class="gps-legend">
               <span><span class="gps-flag gps-flag-start"></span> Départ</span>
@@ -703,7 +710,13 @@ export class SeriesView {
               </div>
             </div>
             <div class="analysis-section-body hidden" id="analysis-transcript-body" data-transcript-body>
-              <div class="analysis-status" data-transcript-status>Chargez un fichier audio pour lancer la transcription.</div>
+              <div class="analysis-status-row">
+                <div class="analysis-status" data-transcript-status>Chargez un fichier audio pour lancer la transcription.</div>
+                <div class="transcript-progress hidden" data-transcript-progress role="progressbar" aria-label="Progression de la transcription" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <div class="transcript-progress-track"><div class="transcript-progress-bar" data-transcript-progress-bar></div></div>
+                  <span class="transcript-progress-label mono" data-transcript-progress-label>0 %</span>
+                </div>
+              </div>
               <div class="transcript-search-wrap hidden" data-transcript-search-wrap>
                 <input type="search" class="transcript-search" data-transcript-search placeholder="Rechercher dans le transcript…" aria-label="Rechercher dans le transcript" />
                 <span class="transcript-search-count" data-transcript-search-count></span>
@@ -742,6 +755,12 @@ export class SeriesView {
               <h3>Mesures</h3>
             </button>
             <span class="filter-scope-note" title="Les filtres de ce tableau s’appliquent aussi aux courbes des graphiques (principal et par unité)">Les filtres s’appliquent aussi aux courbes des graphiques</span>
+            <div class="table-zoom-controls" role="group" aria-label="Zoom temporel synchronisé">
+              <button type="button" class="btn icon-btn" data-action="zoom-out" title="Dézoomer (mesures, graphiques, audio, carte)" aria-label="Dézoomer">−</button>
+              <button type="button" class="btn icon-btn" data-action="zoom-in" title="Zoomer (mesures, graphiques, audio, carte)" aria-label="Zoomer">+</button>
+              <button type="button" class="btn small" data-action="zoom-reset" title="Vue complète synchronisée (mesures, graphiques, audio, carte)">Vue complète</button>
+              <span class="table-window-label mono" data-table-window-label>Vue complète</span>
+            </div>
           </div>
           <div class="table-head-right">
             <button type="button" class="btn small hidden" data-action="cancel-selection" title="Quitter le mode sélection">Annuler</button>
@@ -882,6 +901,9 @@ export class SeriesView {
     this.exportSyncBtn = query(container, '[data-action="export-sync"]');
     this.transcribeModelSelect = query(container, '[data-transcribe-model]');
     this.transcriptStatusEl = query(container, '[data-transcript-status]');
+    this.transcriptProgressEl = query(container, '[data-transcript-progress]');
+    this.transcriptProgressBarEl = query(container, '[data-transcript-progress-bar]');
+    this.transcriptProgressLabelEl = query(container, '[data-transcript-progress-label]');
     this.transcriptSearchWrap = query(container, '[data-transcript-search-wrap]');
     this.transcriptSearchInput = query<HTMLInputElement>(container, '[data-transcript-search]');
     this.transcriptSearchCountEl = query(container, '[data-transcript-search-count]');
@@ -918,6 +940,7 @@ export class SeriesView {
     this.offsetInput = query(container, '[data-offset-input]');
     this.syncHintEl = query(container, '[data-sync-hint]');
     this.activeFiltersEl = query(container, '[data-active-filters]');
+    this.tableWindowLabelEl = query(container, '[data-table-window-label]');
     this.tableScroll = query(container, '[data-table-scroll]');
     this.tableSpacer = query(container, '[data-table-spacer]');
     this.tableRows = query(container, '[data-table-rows]');
@@ -966,6 +989,7 @@ export class SeriesView {
     this.gpsPositionEl = query<HTMLElement>(container, '[data-gps-position]');
     this.gpsElevationEl = query<HTMLElement>(container, '[data-gps-elevation]');
     this.gpsDistanceEl = query<HTMLElement>(container, '[data-gps-distance]');
+    this.gpsWindowEl = query<HTMLElement>(container, '[data-gps-window]');
     this.gpxOffsetInput = query<HTMLInputElement>(container, '[data-gpx-offset-input]');
     this.gpsHintEl = query<HTMLElement>(container, '[data-gps-hint]');
     this.gpxControls = [
@@ -988,6 +1012,8 @@ export class SeriesView {
         if (!this.player.track) return;
         this.seekToMaster(audioSec - this.offsetSec);
       },
+      onViewportChange: (viewport) => this.setViewport(viewport),
+      onResetViewport: () => this.resetViewport(),
     });
 
     this.unsubscribePlayer = this.player.on(() => this.handlePlayerEvent());
@@ -1326,7 +1352,7 @@ export class SeriesView {
     this.tableHeader.addEventListener('change', (event) => {
       const target = event.target as HTMLInputElement;
       if (!target.classList.contains('select-all-input')) return;
-      for (const row of this.filteredRows) {
+      for (const row of this.visibleTableRows) {
         if (target.checked) this.selectedForDelete.add(row.index);
         else this.selectedForDelete.delete(row.index);
       }
@@ -1689,6 +1715,7 @@ export class SeriesView {
     this.updateTimeLabels();
     if (this.gpx) {
       this.gpsMap?.setTrack(this.gpx.track, series.startMs);
+      this.syncGpsTimeWindow();
       this.restoreGpxOffsetForPair();
       this.updateGpsHeader();
       this.updateGpsUi();
@@ -1809,8 +1836,13 @@ export class SeriesView {
         onSeek: (gpxRelCsvSec) => {
           this.seekToMaster(gpxRelCsvSec - this.gpxOffsetSec);
         },
+        onZoom: (factor, centerMasterSec) => {
+          this.zoomAt(factor, centerMasterSec);
+        },
+        onResetViewport: () => this.resetViewport(),
       });
       this.gpsMap.setTrack(track, this.series?.startMs ?? 0);
+      this.syncGpsTimeWindow();
       this.updateGpsHeader();
       this.updateGpsUi();
       this.updateSyncPanels();
@@ -1946,6 +1978,7 @@ export class SeriesView {
     this.gpxOffsetSec = next;
     this.gpxOffsetInput.value = String(Math.round(next * 1000));
     this.syncGpsPosition();
+    this.syncGpsTimeWindow();
     if (changed) this.resetInterpretation();
     if (options.save !== false) this.saveGpxOffset();
     if (options.notify) {
@@ -2182,6 +2215,13 @@ export class SeriesView {
     return { start: 0, end: Math.max(csvDuration, 0.1) };
   }
 
+  private isFullViewport(): boolean {
+    return (
+      Math.abs(this.viewport.start - this.domain.start) < 1e-6 &&
+      Math.abs(this.viewport.end - this.domain.end) < 1e-6
+    );
+  }
+
   private applyViewport(): void {
     this.chart.setDomain(this.domain.start, this.domain.end);
     this.chart.setViewport(this.viewport);
@@ -2189,7 +2229,58 @@ export class SeriesView {
       entry.chart.setDomain(this.domain.start, this.domain.end);
       entry.chart.setViewport(this.viewport);
     }
+    this.waveform.setDomain(this.domain.start, this.domain.end);
     this.waveform.setViewport(this.viewport);
+    this.syncGpsTimeWindow();
+    this.updateVisibleTableRows(true);
+  }
+
+  private syncGpsTimeWindow(): void {
+    if (!this.gpsMap) return;
+    const gpx = this.gpx;
+    if (!gpx || !gpx.track.hasTimestamps || this.isFullViewport()) {
+      this.gpsMap.setTimeWindow(null, null, this.gpxOffsetSec);
+    } else {
+      this.gpsMap.setTimeWindow(this.viewport.start, this.viewport.end, this.gpxOffsetSec);
+    }
+    this.updateViewportLabels();
+  }
+
+  private updateViewportLabels(): void {
+    const full = this.isFullViewport();
+    const count = this.visibleTableRows.length;
+    if (full) {
+      this.tableWindowLabelEl.textContent = `Vue complète · ${count} mesure(s)`;
+      this.gpsWindowEl.textContent = 'Vue complète';
+    } else {
+      const range = `${formatClock(this.viewport.start)} → ${formatClock(this.viewport.end)}`;
+      this.tableWindowLabelEl.textContent = `${range} · ${count} mesure(s)`;
+      this.gpsWindowEl.textContent = `${formatClock(this.viewport.start)} → ${formatClock(this.viewport.end)}`;
+    }
+  }
+
+  private updateVisibleTableRows(resetScroll = false): void {
+    const series = this.series;
+    if (!series) return;
+    if (this.isFullViewport()) {
+      this.visibleTableRows = this.filteredRows;
+    } else {
+      const startMs = series.startMs + this.viewport.start * 1000 - 1e-6;
+      const endMs = series.startMs + this.viewport.end * 1000 + 1e-6;
+      this.visibleTableRows = this.filteredRows.filter(
+        (row) => row.timestampMs >= startMs && row.timestampMs <= endMs,
+      );
+    }
+    this.filteredPosition = new Map(
+      this.visibleTableRows.map((row, position) => [row.index, position]),
+    );
+    const height = `${this.visibleTableRows.length * ROW_HEIGHT}px`;
+    this.tableSpacer.style.height = height;
+    this.tableRows.style.height = height;
+    if (resetScroll) this.tableScroll.scrollTop = 0;
+    this.updateViewportLabels();
+    this.renderVirtualRows();
+    this.updateSelectionUi();
   }
 
   private setViewport(viewport: Viewport): void {
@@ -2199,6 +2290,14 @@ export class SeriesView {
 
   private zoomBy(factor: number): void {
     const center = (this.viewport.start + this.viewport.end) / 2;
+    this.zoomAt(factor, center);
+  }
+
+  private zoomAt(factor: number, centerSec: number | null): void {
+    const center =
+      centerSec != null && Number.isFinite(centerSec)
+        ? centerSec
+        : (this.viewport.start + this.viewport.end) / 2;
     this.setViewport(
       zoomViewport(this.viewport, factor, center, this.domain.start, this.domain.end),
     );
@@ -3356,6 +3455,7 @@ export class SeriesView {
     this.transcriptEl.classList.add('hidden');
     this.exportTranscriptBtn.disabled = true;
     if (hadTranscript) this.resetInterpretation();
+    this.hideTranscriptProgress();
     this.transcriptStatusEl.classList.remove('error');
     this.transcriptStatusEl.textContent = this.player.track
       ? 'Transcription locale avec Whisper (le modèle est téléchargé une seule fois puis mis en cache).'
@@ -3381,6 +3481,7 @@ export class SeriesView {
     const segments = parseTranscriptText(content);
     if (segments.length === 0) return false;
     this.renderTranscriptSegments(segments);
+    this.hideTranscriptProgress();
     this.transcriptStatusEl.classList.remove('error');
     this.transcriptStatusEl.textContent = `Transcript importé : ${fileName} · ${segments.length} séquence(s).`;
     return true;
@@ -3806,6 +3907,32 @@ export class SeriesView {
     }
   }
 
+  private setTranscriptProgress(percent: number | null): void {
+    const progress = this.transcriptProgressEl;
+    progress.classList.remove('hidden');
+    if (percent == null || !Number.isFinite(percent)) {
+      progress.classList.add('indeterminate');
+      progress.removeAttribute('aria-valuenow');
+      progress.setAttribute('aria-valuetext', 'En cours');
+      this.transcriptProgressBarEl.style.width = '';
+      this.transcriptProgressLabelEl.textContent = '…';
+      return;
+    }
+    const clamped = clamp(Math.round(percent), 0, 100);
+    progress.classList.remove('indeterminate');
+    progress.setAttribute('aria-valuenow', String(clamped));
+    progress.setAttribute('aria-valuetext', `${clamped} %`);
+    this.transcriptProgressBarEl.style.width = `${clamped}%`;
+    this.transcriptProgressLabelEl.textContent = `${clamped} %`;
+  }
+
+  private hideTranscriptProgress(): void {
+    this.transcriptProgressEl.classList.add('hidden');
+    this.transcriptProgressEl.classList.remove('indeterminate');
+    this.transcriptProgressBarEl.style.width = '0%';
+    this.transcriptProgressLabelEl.textContent = '0 %';
+  }
+
   private async transcribeAudio(): Promise<void> {
     const track = this.player.track;
     if (!track || this.transcribing) return;
@@ -3818,6 +3945,7 @@ export class SeriesView {
     this.exportTranscriptBtn.disabled = true;
     this.transcriptStatusEl.classList.remove('error');
     this.transcriptStatusEl.textContent = 'Préparation de l’audio…';
+    this.setTranscriptProgress(null);
     try {
       const audio = await decodeAudioForTranscription(track.file);
       if (token !== this.audioToken || this.destroyed) return;
@@ -3828,6 +3956,13 @@ export class SeriesView {
         (progress) => {
           if (token !== this.audioToken || this.destroyed) return;
           this.transcriptStatusEl.textContent = progress.label;
+          if (progress.kind === 'transcribe') {
+            this.setTranscriptProgress(progress.progress ?? null);
+          } else if (progress.kind === 'model') {
+            this.setTranscriptProgress(progress.progress ?? null);
+          } else {
+            this.setTranscriptProgress(null);
+          }
         },
       );
       if (token !== this.audioToken || this.destroyed) return;
@@ -3851,10 +3986,17 @@ export class SeriesView {
       this.transcriptStatusEl.textContent = `Erreur : ${message}`;
       this.callbacks.onToast(`Transcription : ${message}`, 'error');
     } finally {
-      if (token === this.audioToken && !this.destroyed) {
-        this.transcribing = false;
-        this.transcribeBtn.textContent = 'Transcrire';
-        this.transcribeBtn.disabled = !this.player.track;
+      if (!this.destroyed) {
+        if (token === this.audioToken) {
+          this.transcribing = false;
+          this.transcribeBtn.textContent = 'Transcrire';
+          this.transcribeBtn.disabled = !this.player.track;
+          this.hideTranscriptProgress();
+        } else {
+          this.transcribing = false;
+          this.transcribeBtn.textContent = 'Transcrire';
+          this.transcribeBtn.disabled = !this.player.track;
+        }
       }
     }
   }
@@ -4042,10 +4184,6 @@ export class SeriesView {
       }
       return true;
     });
-    this.filteredPosition = new Map(this.filteredRows.map((row, position) => [row.index, position]));
-    const height = `${this.filteredRows.length * ROW_HEIGHT}px`;
-    this.tableSpacer.style.height = height;
-    this.tableRows.style.height = height;
     this.renderActiveFilters();
     const hasActiveFilters = this.hasActiveColumnFilters();
     this.exportFilteredBtn.disabled =
@@ -4053,8 +4191,7 @@ export class SeriesView {
     this.exportFilteredBtn.title = hasActiveFilters
       ? `Exporter les ${this.filteredRows.length} mesure(s) affichée(s) après filtres`
       : 'Aucun filtre actif';
-    this.tableScroll.scrollTop = 0;
-    this.renderVirtualRows();
+    this.updateVisibleTableRows(true);
     // Les filtres du tableau s'appliquent aussi aux graphiques. On ne
     // reconstruit les séries que si des filtres sont ou étaient actifs.
     if (hasActiveFilters || this.chartFiltersActive) {
@@ -4299,12 +4436,12 @@ export class SeriesView {
     const viewHeight = this.tableScroll.clientHeight || 380;
     const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - 4);
     const end = Math.min(
-      this.filteredRows.length,
+      this.visibleTableRows.length,
       Math.ceil((scrollTop + viewHeight) / ROW_HEIGHT) + 4,
     );
     const fragment = document.createDocumentFragment();
     for (let position = start; position < end; position++) {
-      const row = this.filteredRows[position];
+      const row = this.visibleTableRows[position];
       const rel = (row.timestampMs - series.startMs) / 1000;
       const div = document.createElement('div');
       div.className =
@@ -4370,7 +4507,7 @@ export class SeriesView {
     cancelSelectionBtn?.classList.toggle('hidden', !this.selectionMode);
     const selectAll = this.tableHeader.querySelector<HTMLInputElement>('.select-all-input');
     if (selectAll) {
-      const visible = this.filteredRows;
+      const visible = this.visibleTableRows;
       const selectedVisible = visible.filter((row) => this.selectedForDelete.has(row.index)).length;
       selectAll.checked = visible.length > 0 && selectedVisible === visible.length;
       selectAll.indeterminate = selectedVisible > 0 && selectedVisible < visible.length;
