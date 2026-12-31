@@ -8,7 +8,6 @@ import { decodeAudioPeaks } from '../audio/waveformLoader';
 import {
   clamp,
   clampViewport,
-  computeDisplayRange,
   lastIndexAtOrBefore,
   zoomViewport,
   type Viewport,
@@ -33,6 +32,7 @@ import {
 } from '../lib/fileSave';
 import { evaluateFormula, formatComputedValue } from '../lib/formula';
 import { buildInterpretation } from '../lib/interpretation';
+import { computeParameterScaleRange } from '../lib/parseSeries';
 import { buildPdfReport } from '../lib/pdfReport';
 import { loadVehicleSettings, parseEcus } from '../lib/vehicleSettings';
 import {
@@ -1798,7 +1798,7 @@ export class SeriesView {
         if (point.value < min) min = point.value;
         if (point.value > max) max = point.value;
       }
-      const displayRange = computeDisplayRange(numericValues);
+      const displayRange = computeParameterScaleRange(points, series.rows);
       result.set(parameter.key, {
         ...parameter,
         points,

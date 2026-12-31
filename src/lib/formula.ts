@@ -65,6 +65,12 @@ function bytesFromHex(dataHex: string | null | undefined): number[] | null {
   return bytes;
 }
 
+/** Vrai si `data` ne contient que des octets 0xFF (valeur sentinelle classique). */
+export function isSentinelDataHex(dataHex: string | null | undefined): boolean {
+  const bytes = bytesFromHex(dataHex);
+  return bytes !== null && bytes.length > 0 && bytes.every((byte) => byte === 0xff);
+}
+
 function bytesFromRaw(raw: number | null): number[] | null {
   if (raw == null || !Number.isFinite(raw) || raw < 0) return null;
   let value = Math.trunc(raw);

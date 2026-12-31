@@ -617,11 +617,11 @@ export class TimeSeriesChart {
         ctx.setLineDash(dashed ? [6, 4] : []);
         ctx.stroke();
         ctx.setLineDash([]);
-        if (!dashed && visible.length <= 250) {
+        if (visible.length <= 250) {
           ctx.fillStyle = color;
           for (const point of visible) {
             ctx.beginPath();
-            ctx.arc(point.x, point.y, 2.2, 0, Math.PI * 2);
+            ctx.arc(point.x, point.y, dashed ? 1.9 : 2.2, 0, Math.PI * 2);
             ctx.fill();
           }
         }

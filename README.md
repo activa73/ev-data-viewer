@@ -50,7 +50,10 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   normalisation en pourcentage ; cases **brut** / **calc** par paramètre. Les
   échelles Y utilise une plage robuste par courbe : les valeurs extrêmes
   isolées (sentinelles, trames corrompues, pics uniques) n'écrasent plus la
-  courbe, tout en restant intactes dans le tableau et les info-bulles.
+  courbe, tout en restant intactes dans le tableau et les info-bulles. Les
+  `data` composés uniquement d'octets `FF` sont exclus de l'échelle Y, et les
+  courbes calculées comportant peu de points (dont un seul) affichent des
+  marqueurs pour rester visibles.
 - **Graphiques par unité des grandeurs calculées** (section repliable sous le
   graphique principal, deux colonnes sur écran large) : dès qu'au moins deux
   unités différentes sont affichées parmi les courbes **calculées**, un

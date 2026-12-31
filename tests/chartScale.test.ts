@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeDisplayRange } from '../src/lib/chartMath';
+import { isSentinelDataHex } from '../src/lib/formula';
+import { parseSeriesCsv } from '../src/lib/parseSeries';
 
 describe('computeDisplayRange', () => {
   it('retourne null sans valeur numérique', () => {
@@ -58,5 +60,36 @@ describe('computeDisplayRange', () => {
 
   it('gère une série constante', () => {
     expect(computeDisplayRange([5, 5, 5, 5])).toEqual({ min: 5, max: 5, trimmed: false });
+  });
+});
+
+describe('isSentinelDataHex', () => {
+  it('reconnaît les octets tous à FF', () => {
+    expect(isSentinelDataHex('FF')).toBe(true);
+    expect(isSentinelDataHex('FF FF')).toBe(true);
+    expect(isSentinelDataHex('ff ff ff ff')).toBe(true);
+  });
+
+  it('ne confond pas une valeur normale avec une sentinelle', () => {
+    expect(isSentinelDataHex('00')).toBe(false);
+    expect(isSentinelDataHex('FF FE')).toBe(false);
+    expect(isSentinelDataHex('')).toBe(false);
+    expect(isSentinelDataHex(null)).toBe(false);
+  });
+});
+
+describe('échelle des séries avec sentinelle', () => {
+  it('ignore un data FF FF FF pour l’échelle même avec deux points', () => {
+    const csv = [
+      'horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data',
+      '2026-12-30T22:38:29.997+01:00;lecture_continue;ABS control unit;D4;C001;Distance;;112;22 C0 01;62 C0 01 03 0B;;03 0B',
+      '2026-12-30T22:38:30.997+01:00;lecture_continue;ABS control unit;D4;C001;Distance;;112;22 C0 01;62 C0 01 FF FF FF;;FF FF FF',
+    ].join('\n');
+    const data = parseSeriesCsv(csv, 'sentinel.csv');
+    const parameter = data.parameters[0];
+    expect(parameter.min).toBe(779);
+    expect(parameter.max).toBe(16_777_215);
+    expect(parameter.scaleMin).toBe(779);
+    expect(parameter.scaleMax).toBe(779);
   });
 });
