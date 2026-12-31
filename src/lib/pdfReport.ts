@@ -3,6 +3,7 @@ import {
   StandardFonts,
   rgb,
   type PDFFont,
+  type PDFImage,
   type PDFPage,
   type RGB,
 } from 'pdf-lib';
@@ -30,6 +31,8 @@ export interface PdfAudioInfo {
 export interface PdfGpsInput {
   fileName: string;
   track: GpxTrack;
+  /** Capture PNG de la carte avec son fond OpenStreetMap (optionnelle). */
+  mapPng?: Uint8Array | null;
 }
 
 export interface PdfReportSections {
@@ -811,12 +814,12 @@ function drawPdfFlag(
   }
 }
 
-function drawGpsPage(
+async function drawGpsPage(
   pdf: PDFDocument,
   font: PDFFont,
   bold: PDFFont,
   gps: PdfGpsInput,
-): void {
+): Promise<void> {
   const page = pdf.addPage(PAGE_LANDSCAPE);
   const width = PAGE_LANDSCAPE[0];
   const height = PAGE_LANDSCAPE[1];
@@ -859,6 +862,46 @@ function drawGpsPage(
     });
     return;
   }
+
+  // Capture de la carte avec fond OpenStreetMap si disponible.
+  let mapImage: PDFImage | null = null;
+  if (gps.mapPng && gps.mapPng.length > 0) {
+    try {
+      mapImage = await pdf.embedPng(gps.mapPng);
+    } catch {
+      mapImage = null;
+    }
+  }
+  if (mapImage) {
+    const left = margin;
+    const right = width - margin;
+    const top = height - 64;
+    const bottom = 44;
+    const availW = right - left;
+    const availH = top - bottom;
+    const imageScale = Math.min(availW / mapImage.width, availH / mapImage.height);
+    const drawW = mapImage.width * imageScale;
+    const drawH = mapImage.height * imageScale;
+    const x = left + (availW - drawW) / 2;
+    const y = bottom + (availH - drawH) / 2;
+    page.drawImage(mapImage, { x, y, width: drawW, height: drawH });
+    page.drawRectangle({
+      x,
+      y,
+      width: drawW,
+      height: drawH,
+      borderColor: rgb(0.78, 0.82, 0.88),
+      borderWidth: 0.6,
+    });
+    page.drawText(
+      sanitizePdfText(
+        'Drapeau vert : départ · Drapeau damier : arrivée · Point bleu : position courante · Fond de carte © OpenStreetMap contributors',
+      ),
+      { x: left, y: bottom - 12, size: 7.5, font, color: rgb(0.4, 0.45, 0.52) },
+    );
+    return;
+  }
+
   let minLat = Number.POSITIVE_INFINITY;
   let maxLat = Number.NEGATIVE_INFINITY;
   let minLon = Number.POSITIVE_INFINITY;
@@ -1317,7 +1360,7 @@ export async function buildPdfReport(input: PdfReportInput): Promise<Uint8Array>
   }
 
   if (sections.gps && input.gpx) {
-    drawGpsPage(pdf, font, bold, input.gpx);
+    await drawGpsPage(pdf, font, bold, input.gpx);
   }
 
   const pages = writer.pages;

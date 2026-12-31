@@ -96,9 +96,12 @@ reliés entre eux.
   **Transcription**, **Interprétation** et **Mesures** (synthèse des données,
   valeurs moyennes et chronologie des changements). Les sections **Véhicule**,
   **Fichiers analysés** et **Calculateurs concernés** restent toujours incluses. Le rapport
-  ajoute une annexe **D – Trajet GPS** (tracé, drapeaux, échelle, quadrillage)
-  lorsque l’option GPS est cochée ; les options sans contenu disponible (GPS
-  sans GPX, Transcription sans transcript) sont désactivées.
+  ajoute une annexe **D – Trajet GPS** lorsque l’option GPS est cochée : elle
+  reprend la carte avec son **fond de carte routier OpenStreetMap** (capture en
+  thème clair, haute résolution) et les repères départ/arrivée/position, ou à
+  défaut le tracé vectoriel avec quadrillage local si le fond de carte n’est pas
+  disponible ; les options sans contenu disponible (GPS sans GPX, Transcription
+  sans transcript) sont désactivées.
 - **Masquage par clic droit** : un clic droit sur le tracé d'une courbe
   (graphique principal ou graphique par unité) la désélectionne, comme un clic
   droit sur sa ligne dans le sélecteur du graphique par unité ; la case
@@ -150,8 +153,8 @@ reliés entre eux.
   l'en-tête enregistre un unique fichier `.sync.json` contenant l'offset audio et
   l'offset GPS.
 - **Lecture** : titre de panneau identique aux autres panneaux, boutons de
-  transport standard centrés (début, reculer 5 s, lecture/pause, avancer 5 s,
-  fin), vitesse et « Suivre le tableau ».
+  transport centrés (recommencer depuis le début, reculer 5 s, lecture/pause,
+  avancer 5 s), vitesse et « Suivre le tableau ».
 - **Panneaux repliables** : les grands panneaux **Graphiques**, **Audio**,
   **GPS**, **Synchronisation**, **Lecture**, **Analyse** et **Mesures** se
   replient individuellement avec le bouton `+` / `−` placé devant leur titre ;

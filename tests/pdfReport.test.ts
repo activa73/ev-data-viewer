@@ -248,6 +248,20 @@ describe('buildPdfReport', () => {
       await buildPdfReport({ ...base, sections: { gps: true, charts: false } }),
     );
     expect(withGps.getPageCount()).toBe(withoutGps.getPageCount() + 1);
+    const png = Uint8Array.from(
+      atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      ),
+      (char) => char.charCodeAt(0),
+    );
+    const withMap = await PDFDocument.load(
+      await buildPdfReport({
+        ...base,
+        sections: { gps: true, charts: false },
+        gpx: { ...base.gpx, mapPng: png },
+      }),
+    );
+    expect(withMap.getPageCount()).toBe(withoutGps.getPageCount() + 1);
   });
 
   it('respecte les options Mesures, Transcription, Interprétation et Graphiques', async () => {

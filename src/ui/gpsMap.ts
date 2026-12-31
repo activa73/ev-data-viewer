@@ -25,6 +25,16 @@ interface GpsMapTheme {
 const PADDING = { left: 28, right: 24, top: 44, bottom: 38 };
 const HIT_RADIUS = 18;
 const MAX_RENDERED_POINTS = 1600;
+const EXPORT_WIDTH = 1000;
+const EXPORT_HEIGHT = 560;
+const LIGHT_MAP_THEME: GpsMapTheme = {
+  bg: '#f8fafc',
+  grid: 'rgba(15,23,42,0.08)',
+  border: 'rgba(15,23,42,0.22)',
+  text: '#0f172a',
+  muted: '#5b6577',
+  accent: '#1f6fd6',
+};
 interface TileCacheEntry {
   image: HTMLImageElement;
   loaded: boolean;
@@ -76,7 +86,7 @@ interface ScreenPoint {
 export class GpsMap {
   private readonly wrap: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
-  private readonly ctx: CanvasRenderingContext2D;
+  private ctx: CanvasRenderingContext2D;
   private readonly callbacks: GpsMapCallbacks;
   private readonly resizeObserver: ResizeObserver | null;
   private readonly onWindowResize: () => void;
@@ -89,6 +99,9 @@ export class GpsMap {
   private height = 0;
   private darkTheme = true;
   private destroyed = false;
+  private baseMapVisible = false;
+  private lastTilesSettled = 0;
+  private lastTilesTotal = 0;
   private readonly tileCache = new Map<string, TileCacheEntry>();
   private theme: GpsMapTheme = {
     bg: '#101722',
@@ -214,6 +227,7 @@ export class GpsMap {
       maxTiles: 64,
     });
     let drawn = 0;
+    let settled = 0;
     const supportsFilter = typeof ctx.filter === 'string';
     const useFilter = this.darkTheme && supportsFilter;
     ctx.save();
@@ -249,13 +263,70 @@ export class GpsMap {
         ctx.drawImage(entry.image, tile.screenX, tile.screenY, size + 0.5, size + 0.5);
         drawn++;
       }
+      if (entry.loaded || entry.failed) settled++;
     }
+    this.lastTilesSettled = settled;
+    this.lastTilesTotal = view.tiles.length;
     ctx.restore();
     if (drawn > 0 && this.darkTheme && !supportsFilter) {
       ctx.fillStyle = 'rgba(10,16,28,0.5)';
       ctx.fillRect(0, 0, this.width, this.height);
     }
     return drawn > 0;
+  }
+
+  /**
+   * Capture la carte (fond OpenStreetMap, trajet, drapeaux, échelle, attribution)
+   * en haute résolution et thème clair pour l'annexe GPS du rapport PDF.
+   * Retourne null si le fond de carte n'est pas disponible (hors-ligne).
+   */
+  async capturePng(): Promise<Uint8Array | null> {
+    if (this.destroyed || !this.track || this.track.points.length === 0) return null;
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = EXPORT_WIDTH;
+    exportCanvas.height = EXPORT_HEIGHT;
+    const exportCtx = exportCanvas.getContext('2d');
+    if (!exportCtx) return null;
+    const savedCtx = this.ctx;
+    const savedWidth = this.width;
+    const savedHeight = this.height;
+    const savedTheme = this.theme;
+    const savedDark = this.darkTheme;
+    const savedScreenPoints = this.screenPoints;
+    this.ctx = exportCtx;
+    this.width = EXPORT_WIDTH;
+    this.height = EXPORT_HEIGHT;
+    this.theme = LIGHT_MAP_THEME;
+    this.darkTheme = false;
+    try {
+      this.render();
+      const deadline = performance.now() + 5000;
+      while (
+        this.lastTilesTotal === 0 ||
+        this.lastTilesSettled < this.lastTilesTotal
+      ) {
+        if (performance.now() >= deadline) break;
+        await new Promise((resolve) => window.setTimeout(resolve, 80));
+        this.render();
+      }
+      this.render();
+      if (!this.baseMapVisible) return null;
+      const blob = await new Promise<Blob | null>((resolve) => {
+        exportCanvas.toBlob((result) => resolve(result), 'image/png');
+      });
+      if (!blob) return null;
+      return new Uint8Array(await blob.arrayBuffer());
+    } catch {
+      return null;
+    } finally {
+      this.ctx = savedCtx;
+      this.width = savedWidth;
+      this.height = savedHeight;
+      this.theme = savedTheme;
+      this.darkTheme = savedDark;
+      this.screenPoints = savedScreenPoints;
+      if (!this.destroyed) this.render();
+    }
   }
 
   private findNearest(clientX: number, clientY: number): ScreenPoint | null {
@@ -389,6 +460,7 @@ export class GpsMap {
 
     const meanLat = (minLat + maxLat) / 2;
     const baseMapDrawn = this.drawTileLayer({ centerX, centerY, originX, originY, scale });
+    this.baseMapVisible = baseMapDrawn;
 
     // Sans tuiles disponibles (hors-ligne ou fond désactivé), quadrillage local.
     if (!baseMapDrawn) {

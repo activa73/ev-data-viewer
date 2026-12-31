@@ -642,11 +642,10 @@ export class SeriesView {
         <div class="playback-body" data-panel-body="playback">
           <div class="playback-controls">
             <div class="transport-buttons" role="group" aria-label="Commandes de lecture">
-              <button type="button" class="btn icon-btn" data-action="play-start" title="Retour au début" aria-label="Retour au début">${ICONS.skipStart}</button>
+              <button type="button" class="btn icon-btn" data-action="play-restart" title="Recommencer depuis le début" aria-label="Recommencer depuis le début">${ICONS.replay}</button>
               <button type="button" class="btn icon-btn" data-action="play-back" title="Reculer de 5 s (Maj + ←)" aria-label="Reculer de 5 secondes">${ICONS.rewind}</button>
               <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
               <button type="button" class="btn icon-btn" data-action="play-forward" title="Avancer de 5 s (Maj + →)" aria-label="Avancer de 5 secondes">${ICONS.forward}</button>
-              <button type="button" class="btn icon-btn" data-action="play-end" title="Aller à la fin" aria-label="Aller à la fin">${ICONS.skipEnd}</button>
             </div>
             <div class="sync-controls">
               <label class="field-inline sync-field">Vitesse
@@ -1156,17 +1155,14 @@ export class SeriesView {
         case 'play':
           this.togglePlayback();
           break;
-        case 'play-start':
-          this.seekToMaster(0);
+        case 'play-restart':
+          this.restartPlayback();
           break;
         case 'play-back':
           this.seekToMaster(this.masterSec - 5);
           break;
         case 'play-forward':
           this.seekToMaster(this.masterSec + 5);
-          break;
-        case 'play-end':
-          if (this.series) this.seekToMaster(this.series.durationMs / 1000);
           break;
         case 'change-data':
           this.callbacks.onRequestData();
@@ -1463,6 +1459,13 @@ export class SeriesView {
       this.player.seek(audioSec);
     }
     this.syncFromPlayer();
+  }
+
+  private restartPlayback(): void {
+    const durationSec = (this.series?.durationMs ?? 0) / 1000;
+    if (durationSec <= 0) return;
+    this.seekToMaster(0);
+    if (!this.timelinePlaying) this.togglePlayback();
   }
 
   private togglePlayback(): void {
@@ -3492,6 +3495,8 @@ export class SeriesView {
           peaks,
         };
       }
+      const gpsMapPng =
+        this.gpx && this.gpsMap ? await this.gpsMap.capturePng() : null;
       const bytes = await buildPdfReport({
         series,
         interpretation,
@@ -3506,7 +3511,7 @@ export class SeriesView {
         audio,
         sections,
         gpx: this.gpx
-          ? { fileName: this.gpx.name, track: this.gpx.track }
+          ? { fileName: this.gpx.name, track: this.gpx.track, mapPng: gpsMapPng }
           : null,
       });
       const result = destination
