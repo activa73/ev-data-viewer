@@ -66,7 +66,9 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   que le zoom et le déplacement de la fenêtre temporelle sont synchronisés sur
   tous les graphiques ; chaque graphique dispose sur son bord droit d'un
   sélecteur compact à cases à cocher (`ECU-DID`) avec ascenseur et case « Tout »
-  pour masquer ou afficher ses courbes ; l'état replié/déplié est mémorisé.
+  pour masquer ou afficher ses courbes ; l'état replié/déplié de la section est
+  mémorisé et chaque graphique d'unité peut aussi être replié individuellement
+  avec le bouton `+` / `−` placé devant son titre.
 - **Transcription et interprétation** : le rapport d'interprétation éditable est
   affiché en texte intégral (tous les paramètres, un tableau texte aligné des
   valeurs moyennes analogiques avec en-têtes de colonnes, tous les changements

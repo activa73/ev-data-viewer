@@ -994,6 +994,7 @@ select {
 .unit-charts-heading {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 2px;
   min-width: 0;
 }
@@ -1004,8 +1005,49 @@ select {
 }
 
 .unit-charts-sub {
+  padding-left: 22px;
   color: var(--muted);
   font-size: 11px;
+}
+
+.unit-charts-toggle,
+.unit-chart-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.unit-chart-collapse-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.unit-charts-toggle:hover .unit-chart-collapse-icon,
+.unit-chart-toggle:hover .unit-chart-collapse-icon {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.unit-charts-toggle:hover .unit-charts-title,
+.unit-chart-toggle:hover .unit-chart-title {
+  color: var(--text);
 }
 
 .unit-charts-grid {
@@ -1031,6 +1073,13 @@ select {
   gap: 8px;
   padding: 6px 10px;
   border-bottom: 1px solid var(--border-soft);
+}
+
+.unit-chart-head-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .unit-chart-title {

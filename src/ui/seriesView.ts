@@ -146,8 +146,11 @@ interface UnitChartEntry {
   card: HTMLElement;
   wrap: HTMLElement;
   curvesEl: HTMLElement;
+  body: HTMLElement;
   titleEl: HTMLElement;
   countEl: HTMLElement;
+  toggleBtn: HTMLButtonElement;
+  toggleIcon: HTMLElement;
   chart: TimeSeriesChart;
   /** Clés des courbes cochées dans le sélecteur du graphique. */
   selectedKeys: Set<string>;
@@ -207,8 +210,9 @@ export class SeriesView {
   private readonly unitChartsPanel: HTMLElement;
   private readonly unitChartsGrid: HTMLElement;
   private readonly unitChartsToggleBtn: HTMLButtonElement;
-  private readonly unitChartsToggleLabel: HTMLElement;
+  private readonly unitChartsToggleIcon: HTMLElement;
   private readonly unitCharts = new Map<string, UnitChartEntry>();
+  private readonly collapsedUnitCharts = new Set<string>();
   private unitChartsCollapsed = loadUnitChartsCollapsed();
   private computedParameters = new Map<string, ParameterSeries>();
   /** Série restreinte aux lignes visibles par les filtres du tableau. */
@@ -391,14 +395,14 @@ export class SeriesView {
       <section class="panel unit-charts-panel hidden" data-unit-charts-panel>
         <div class="unit-charts-header">
           <div class="unit-charts-heading">
-            <span class="unit-charts-title">Graphiques par unité</span>
+            <button type="button" class="unit-charts-toggle" data-action="toggle-unit-charts" aria-expanded="true" aria-controls="unit-charts-grid" aria-label="Replier les graphiques par unité" title="Replier les graphiques par unité">
+              <span class="unit-chart-collapse-icon" data-unit-charts-toggle-icon aria-hidden="true">−</span>
+              <span class="unit-charts-title">Graphiques par unité</span>
+            </button>
             <span class="unit-charts-sub">Une échelle par unité · curseur synchronisé · clic droit sur une courbe : la masquer</span>
           </div>
-          <button type="button" class="btn small" data-action="toggle-unit-charts" aria-expanded="true">
-            <span data-unit-charts-toggle-label>Masquer</span>
-          </button>
         </div>
-        <div class="unit-charts-grid" data-unit-charts-grid></div>
+        <div class="unit-charts-grid" id="unit-charts-grid" data-unit-charts-grid></div>
       </section>
       <section class="panel audio-panel">
         <div class="audio-layout">
@@ -695,7 +699,7 @@ export class SeriesView {
       container,
       '[data-action="toggle-unit-charts"]',
     );
-    this.unitChartsToggleLabel = query<HTMLElement>(container, '[data-unit-charts-toggle-label]');
+    this.unitChartsToggleIcon = query<HTMLElement>(container, '[data-unit-charts-toggle-icon]');
 
     this.syncControls = [
       ...container.querySelectorAll<HTMLButtonElement>('[data-nudge]'),
@@ -826,6 +830,17 @@ export class SeriesView {
       if (input.checked) entry.selectedKeys.add(key);
       else entry.selectedKeys.delete(key);
       this.applyUnitChartSelection(entry);
+    });
+    this.unitChartsGrid.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>(
+        '[data-unit-collapse]',
+      );
+      if (!button) return;
+      const card = button.closest<HTMLElement>('.unit-chart-card');
+      const groupId = card?.dataset.unitGroup;
+      const entry = groupId ? this.unitCharts.get(groupId) : undefined;
+      if (!entry) return;
+      this.toggleUnitChartEntry(entry);
     });
     this.unitChartsGrid.addEventListener('contextmenu', (event) => {
       const label = (event.target as HTMLElement).closest<HTMLElement>('.unit-chart-curve');
@@ -2026,7 +2041,33 @@ export class SeriesView {
     const collapsed = this.unitChartsCollapsed;
     this.unitChartsGrid.classList.toggle('hidden', collapsed);
     this.unitChartsToggleBtn.setAttribute('aria-expanded', String(!collapsed));
-    this.unitChartsToggleLabel.textContent = collapsed ? 'Afficher' : 'Masquer';
+    this.unitChartsToggleIcon.textContent = collapsed ? '+' : '−';
+    const label = collapsed
+      ? 'Déplier les graphiques par unité'
+      : 'Replier les graphiques par unité';
+    this.unitChartsToggleBtn.title = label;
+    this.unitChartsToggleBtn.setAttribute('aria-label', label);
+  }
+
+  private applyUnitChartCollapsedUi(entry: UnitChartEntry): void {
+    const collapsed = this.collapsedUnitCharts.has(entry.group.id);
+    entry.body.classList.toggle('hidden', collapsed);
+    entry.toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+    entry.toggleIcon.textContent = collapsed ? '+' : '−';
+    const action = collapsed ? 'Déplier' : 'Replier';
+    const label = `${action} le graphique ${entry.group.label}`;
+    entry.toggleBtn.title = label;
+    entry.toggleBtn.setAttribute('aria-label', label);
+  }
+
+  private toggleUnitChartEntry(entry: UnitChartEntry): void {
+    const id = entry.group.id;
+    if (this.collapsedUnitCharts.has(id)) this.collapsedUnitCharts.delete(id);
+    else this.collapsedUnitCharts.add(id);
+    this.applyUnitChartCollapsedUi(entry);
+    if (!this.collapsedUnitCharts.has(id)) {
+      requestAnimationFrame(() => entry.chart.resize());
+    }
   }
 
   private toggleUnitCharts(): void {
@@ -2071,6 +2112,7 @@ export class SeriesView {
         ? `<span class="unit-chart-unit">${escapeHtml(group.label)}</span>`
         : `Unité <span class="unit-chart-unit">${escapeHtml(group.label)}</span>`;
     this.applyUnitChartSelection(entry);
+    this.applyUnitChartCollapsedUi(entry);
   }
 
   private renderUnitChartCurves(entry: UnitChartEntry): void {
@@ -2140,11 +2182,26 @@ export class SeriesView {
     card.dataset.unitGroup = group.id;
     const head = document.createElement('div');
     head.className = 'unit-chart-head';
+    const headMain = document.createElement('div');
+    headMain.className = 'unit-chart-head-main';
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'unit-chart-toggle';
+    toggleBtn.dataset.unitCollapse = group.id;
+    toggleBtn.setAttribute('aria-expanded', 'true');
+    toggleBtn.title = `Replier le graphique ${group.label}`;
+    toggleBtn.setAttribute('aria-label', `Replier le graphique ${group.label}`);
+    const toggleIcon = document.createElement('span');
+    toggleIcon.className = 'unit-chart-collapse-icon';
+    toggleIcon.setAttribute('aria-hidden', 'true');
+    toggleIcon.textContent = '−';
+    toggleBtn.appendChild(toggleIcon);
     const title = document.createElement('div');
     title.className = 'unit-chart-title';
     const count = document.createElement('span');
     count.className = 'unit-chart-count';
-    head.append(title, count);
+    headMain.append(toggleBtn, title);
+    head.append(headMain, count);
     const body = document.createElement('div');
     body.className = 'unit-chart-body';
     const wrap = document.createElement('div');
@@ -2169,8 +2226,11 @@ export class SeriesView {
       card,
       wrap,
       curvesEl: curves,
+      body,
       titleEl: title,
       countEl: count,
+      toggleBtn,
+      toggleIcon,
       chart,
       selectedKeys: new Set(group.parameterKeys),
     };
