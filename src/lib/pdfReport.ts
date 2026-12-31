@@ -6,11 +6,12 @@ import {
   type PDFPage,
   type RGB,
 } from 'pdf-lib';
+import { groupVisibleCurvesByUnit } from './chartGroups';
 import { formatNumber } from './format';
 import { evaluateFormula } from './formula';
 import type { InterpretationResult } from './interpretation';
 import { formatClock, formatTimestampLocal } from './time';
-import type { SeriesData } from './types';
+import type { ParameterSeries, SeriesData } from './types';
 import type { EcuEntry, VehicleSettings } from './vehicleSettings';
 
 export interface PdfTranscriptEntry {
@@ -357,6 +358,8 @@ class PdfWriter {
 }
 
 interface CurveData {
+  key: string;
+  kind: 'raw' | 'calc';
   label: string;
   color: RGB;
   points: Array<{ x: number; y: number | null }>;
@@ -370,9 +373,16 @@ function buildCurves(input: PdfReportInput): CurveData[] {
     const rows = series.rows.filter((row) => row.parameterKey === parameter.key);
     if (rows.length === 0) return;
     const color = hexToRgb(parameterColor(index));
-    const drawCurve = (label: string, values: Array<number | null>, thickness: number) => {
+    const drawCurve = (
+      kind: 'raw' | 'calc',
+      label: string,
+      values: Array<number | null>,
+      thickness: number,
+    ) => {
       if (!values.some((value) => value != null && Number.isFinite(value))) return;
       curves.push({
+        key: parameter.key,
+        kind,
         label,
         color,
         thickness,
@@ -384,6 +394,7 @@ function buildCurves(input: PdfReportInput): CurveData[] {
     };
     if (rawKeys.has(parameter.key)) {
       drawCurve(
+        'raw',
         `${parameter.ecu}/${parameter.did} ${parameter.name} (brut)`,
         rows.map((row) => (row.value != null && Number.isFinite(row.value) ? row.value : null)),
         1.1,
@@ -403,6 +414,7 @@ function buildCurves(input: PdfReportInput): CurveData[] {
           : null;
       });
       drawCurve(
+        'calc',
         `${parameter.ecu}/${parameter.did} ${parameter.name} (calc)`,
         values,
         0.9,
@@ -412,28 +424,66 @@ function buildCurves(input: PdfReportInput): CurveData[] {
   return curves;
 }
 
-function drawGraphPage(
+interface UnitChartGroup {
+  label: string;
+  curves: CurveData[];
+}
+
+/**
+ * Regroupe les courbes calculées du rapport par unité, comme les graphiques
+ * par unité de l'application (une échelle Y et une page par unité).
+ */
+function buildUnitChartGroups(
+  input: PdfReportInput,
+  curves: readonly CurveData[],
+): UnitChartGroup[] {
+  const calcByKey = new Map<string, CurveData>();
+  for (const curve of curves) {
+    if (curve.kind === 'calc') calcByKey.set(curve.key, curve);
+  }
+  if (calcByKey.size === 0) return [];
+  const computedByKey = new Map<string, ParameterSeries>();
+  for (const curve of calcByKey.values()) {
+    const source = input.series.parameters.find((parameter) => parameter.key === curve.key);
+    if (!source) continue;
+    computedByKey.set(curve.key, { ...source, points: [], hasNumeric: true });
+  }
+  const groups = groupVisibleCurvesByUnit({
+    parameters: input.series.parameters,
+    calcKeys: input.calcKeys,
+    computedByKey,
+    units: new Map(Object.entries(input.units)),
+  });
+  return groups
+    .map((group) => ({
+      label: group.label,
+      curves: group.parameterKeys
+        .map((key) => calcByKey.get(key))
+        .filter((curve): curve is CurveData => curve != null),
+    }))
+    .filter((group) => group.curves.length > 0);
+}
+
+function drawChartPage(
   pdf: PDFDocument,
   font: PDFFont,
   bold: PDFFont,
-  input: PdfReportInput,
+  title: string,
+  curves: CurveData[],
+  durationSecInput: number,
 ): void {
   const page = pdf.addPage(PAGE_LANDSCAPE);
   const width = PAGE_LANDSCAPE[0];
   const height = PAGE_LANDSCAPE[1];
   const margin = 42;
-  page.drawText(
-    sanitizePdfText(`Annexe A - Graphique des paramètres - ${input.series.fileName}`),
-    {
-      x: margin,
-      y: height - 32,
-      size: 13,
-      font: bold,
-      color: rgb(0.08, 0.12, 0.2),
-    },
-  );
-  const curves = buildCurves(input);
-  const durationSec = Math.max(input.series.durationMs / 1000, 0.1);
+  page.drawText(sanitizePdfText(title), {
+    x: margin,
+    y: height - 32,
+    size: 13,
+    font: bold,
+    color: rgb(0.08, 0.12, 0.2),
+  });
+  const durationSec = Math.max(durationSecInput, 0.1);
   const legendCurves = curves.slice(0, 16);
   const legendColumns = 2;
   const legendRows = Math.ceil(legendCurves.length / legendColumns);
@@ -581,12 +631,13 @@ function drawWaveformPage(
   font: PDFFont,
   bold: PDFFont,
   audio: PdfAudioInfo,
+  annex = 'B',
 ): void {
   const page = pdf.addPage(PAGE_LANDSCAPE);
   const width = PAGE_LANDSCAPE[0];
   const height = PAGE_LANDSCAPE[1];
   const margin = 42;
-  page.drawText(sanitizePdfText(`Annexe B - Onde audio - ${audio.name}`), {
+  page.drawText(sanitizePdfText(`Annexe ${annex} - Onde audio - ${audio.name}`), {
     x: margin,
     y: height - 32,
     size: 13,
@@ -846,8 +897,31 @@ export async function buildPdfReport(input: PdfReportInput): Promise<Uint8Array>
     writer.paragraph(input.interpretationText, { size: 9, lineHeight: 1.35, gapAfter: 4 });
   }
 
-  drawGraphPage(pdf, font, bold, input);
-  if (input.audio) drawWaveformPage(pdf, font, bold, input.audio);
+  const curves = buildCurves(input);
+  const chartDurationSec = series.durationMs / 1000;
+  drawChartPage(
+    pdf,
+    font,
+    bold,
+    `Annexe A - Graphique des paramètres - ${series.fileName}`,
+    curves.filter((curve) => curve.kind === 'raw'),
+    chartDurationSec,
+  );
+  const unitGroups = buildUnitChartGroups(input, curves);
+  unitGroups.forEach((group, index) => {
+    const suffix = unitGroups.length > 1 ? `.${index + 1}` : '';
+    drawChartPage(
+      pdf,
+      font,
+      bold,
+      `Annexe B${suffix} - Graphique par unité : ${group.label} - ${series.fileName}`,
+      group.curves,
+      chartDurationSec,
+    );
+  });
+  if (input.audio) {
+    drawWaveformPage(pdf, font, bold, input.audio, unitGroups.length > 0 ? 'C' : 'B');
+  }
 
   const pages = writer.pages;
   pages.forEach((page, index) => {

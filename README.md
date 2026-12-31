@@ -67,6 +67,9 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   tous les graphiques ; chaque graphique dispose sur son bord droit d'un
   sélecteur compact à cases à cocher (`ECU-DID`) avec ascenseur et case « Tout »
   pour masquer ou afficher ses courbes ; l'état replié/déplié est mémorisé.
+- **Rapport PDF** : en annexe, le graphique principal des valeurs brutes et un
+  graphique par unité pour les courbes calculées (échelle Y propre à chaque
+  unité), ainsi que l'onde audio si un fichier audio est chargé.
 - **Masquage par clic droit** : un clic droit sur le tracé d'une courbe
   (graphique principal ou graphique par unité) la désélectionne, comme un clic
   droit sur sa ligne dans le sélecteur du graphique par unité ; la case
