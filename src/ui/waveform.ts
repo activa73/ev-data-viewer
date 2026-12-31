@@ -1,8 +1,13 @@
-import { clamp, type Viewport } from '../lib/chartMath';
+import { PLOT_PADDING, clamp, type Viewport } from '../lib/chartMath';
 import type { AudioTrack } from '../audio/audioPlayer';
 
-/** Marges réduites pour maximiser la surface de l'onde dans le cadre. */
-const WAVEFORM_PADDING = { left: 8, right: 8, top: 4, bottom: 4 } as const;
+/** Marges verticales réduites pour dilater l'onde en hauteur, sans élargir la zone. */
+const WAVEFORM_PADDING = {
+  left: PLOT_PADDING.left,
+  right: PLOT_PADDING.right,
+  top: 4,
+  bottom: 4,
+} as const;
 
 export interface WaveformCallbacks {
   onSeek?: (audioSec: number) => void;

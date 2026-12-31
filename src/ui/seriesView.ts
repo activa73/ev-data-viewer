@@ -521,17 +521,21 @@ export class SeriesView {
             <span class="analysis-collapse-icon" aria-hidden="true">−</span>
             <h3>Audio</h3>
           </button>
-          <div class="audio-head-controls">
-            <label class="audio-volume">Volume
-              <input type="range" data-volume min="0" max="1" step="0.05" value="1" aria-label="Volume audio" />
-            </label>
+        </div>
+        <div class="audio-layout" data-panel-body="audio">
+          <div class="audio-main">
+            <div class="waveform-wrap" data-waveform-wrap></div>
+          </div>
+          <aside class="param-sidebar audio-sidebar">
+            <div class="transport-options">
+              <label class="field-inline">Volume
+                <input type="range" data-volume min="0" max="1" step="0.05" value="1" />
+              </label>
+            </div>
             <div class="time-readouts">
               <div class="time-line"><span class="time-label">Audio</span><span class="time-value mono" data-time-audio>—</span></div>
             </div>
-          </div>
-        </div>
-        <div class="audio-main" data-panel-body="audio">
-          <div class="waveform-wrap" data-waveform-wrap></div>
+          </aside>
         </div>
       </section>
       <section class="panel gps-panel hidden" data-gps-panel>
