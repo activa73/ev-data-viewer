@@ -133,7 +133,11 @@ describe('buildInterpretation', () => {
     expect(result.text).toContain('0 % → 10 %');
     expect(result.matches).toHaveLength(4);
     expect(result.text).toContain('Valeurs moyennes (paramètres analogiques)');
-    expect(result.text).toContain('4 % en moyenne (min 0 %, max 10 %, 5 mesures)');
+    expect(result.text).toContain('Paramètre');
+    expect(result.text).toContain('Nb mesures');
+    expect(result.text).toMatch(
+      /0xDA\/02D2 Feux de détresse allumés\s+4 %\s+0 %\s+10 %\s+5\b/,
+    );
   });
 
   it('affiche la moyenne des paramètres analogiques mais pas des booléens 0/1', () => {
@@ -161,8 +165,9 @@ describe('buildInterpretation', () => {
       units: { '0xDA/02D2': '°C' },
     });
     expect(analog.text).toContain('Valeurs moyennes (paramètres analogiques)');
-    expect(analog.text).toContain('15 °C en moyenne');
-    expect(analog.text).toContain('min 0 °C, max 30 °C, 4 mesures');
+    expect(analog.text).toMatch(
+      /0xDA\/02D2 Feux de détresse allumés\s+15 °C\s+0 °C\s+30 °C\s+4\b/,
+    );
   });
 
   it('affiche la moyenne des paramètres analogiques même si la valeur est constante', () => {
@@ -186,7 +191,119 @@ describe('buildInterpretation', () => {
       units: { '0xDA/02D2': 'V' },
     });
     expect(result.text).toContain('Valeurs moyennes (paramètres analogiques)');
-    expect(result.text).toContain('1066 V en moyenne');
-    expect(result.text).toContain('min 1066 V, max 1066 V, 3 mesures');
+    expect(result.text).toMatch(
+      /0xDA\/02D2 Feux de détresse allumés\s+1066 V\s+1066 V\s+1066 V\s+3\b/,
+    );
+  });
+
+  it('aligne les colonnes du tableau des paramètres analogiques', () => {
+    const makeAnalogRow = (
+      index: number,
+      timestampMs: number,
+      rawValue: string,
+      did: string,
+      parameterName: string,
+    ): SeriesRow => ({
+      ...makeRow(index, timestampMs, rawValue),
+      did,
+      parameterKey: `0xDA/${did}`,
+      parameterName,
+    });
+    const analogSeries: SeriesData = {
+      ...SERIES,
+      rows: [
+        makeAnalogRow(0, 0, '10', '0129', 'Température batterie'),
+        makeAnalogRow(1, 0, '100', '012A', 'Tension réseau 12 V (V)'),
+        makeAnalogRow(2, 1000, '20', '0129', 'Température batterie'),
+        makeAnalogRow(3, 1000, '120', '012A', 'Tension réseau 12 V (V)'),
+        makeAnalogRow(4, 2000, '30', '0129', 'Température batterie'),
+        makeAnalogRow(5, 2000, '125', '012A', 'Tension réseau 12 V (V)'),
+      ],
+    };
+    const result = buildInterpretation(analogSeries, [], {
+      units: { '0xDA/0129': '°C', '0xDA/012A': 'V' },
+    });
+    const lines = result.text.split('\n');
+    const headerIndex = lines.findIndex((line) => line.startsWith('Paramètre'));
+    expect(headerIndex).toBeGreaterThanOrEqual(0);
+    const header = lines[headerIndex];
+    expect(lines[headerIndex + 1]).toMatch(/^-+\s+-+\s+-+\s+-+\s+-+$/);
+    const row1 = lines[headerIndex + 2];
+    const row2 = lines[headerIndex + 3];
+    expect(row1.startsWith('0xDA/0129 Température batterie')).toBe(true);
+    expect(row2.startsWith('0xDA/012A Tension réseau 12 V (V)')).toBe(true);
+    const columns = ['Moyenne', 'Min', 'Max', 'Nb mesures'].map((title) =>
+      header.indexOf(title),
+    );
+    for (const position of columns) expect(position).toBeGreaterThan(0);
+    const cell = (line: string, index: number): string =>
+      line
+        .slice(columns[index], index < columns.length - 1 ? columns[index + 1] : undefined)
+        .trim();
+    expect(cell(row1, 0)).toBe('20 °C');
+    expect(cell(row1, 1)).toBe('10 °C');
+    expect(cell(row1, 2)).toBe('30 °C');
+    expect(cell(row1, 3)).toBe('3');
+    expect(cell(row2, 0)).toBe('115 V');
+    expect(cell(row2, 1)).toBe('100 V');
+    expect(cell(row2, 2)).toBe('125 V');
+    expect(cell(row2, 3)).toBe('3');
+  });
+
+  it('affiche tous les paramètres et toutes les moyennes analogiques sans troncature', () => {
+    const count = 15;
+    const rows: SeriesRow[] = [];
+    const parameters: SeriesData['parameters'] = [];
+    const units: Record<string, string> = {};
+    for (let i = 0; i < count; i++) {
+      const did = (0x0100 + i).toString(16).toUpperCase().padStart(4, '0');
+      const key = `0xDA/${did}`;
+      const name = `Paramètre ${i + 1}`;
+      rows.push(
+        { ...makeRow(i * 2, 0, '10'), did, parameterKey: key, parameterName: name },
+        {
+          ...makeRow(i * 2 + 1, 1000, '20'),
+          did,
+          parameterKey: key,
+          parameterName: name,
+        },
+      );
+      parameters.push({
+        key,
+        ecu: '0xDA',
+        did,
+        name,
+        points: [],
+        min: 10,
+        max: 20,
+        hasNumeric: true,
+        meanIntervalMs: 1000,
+        medianIntervalMs: 1000,
+      });
+      units[key] = 'V';
+    }
+    const result = buildInterpretation({ ...SERIES, rows, parameters }, [], { units });
+    expect(result.analogSummaries).toHaveLength(count);
+    expect(result.text).toContain('  · 0xDA/010E Paramètre 15');
+    expect(result.text).toMatch(/0xDA\/010E Paramètre 15\s+15 V\s+10 V\s+20 V\s+2\b/);
+    expect(result.text).not.toContain('autre(s)');
+  });
+
+  it('affiche tous les changements et toutes les annonces sans troncature', () => {
+    const transitionsCount = 46;
+    const rows: SeriesRow[] = [];
+    for (let i = 0; i <= transitionsCount; i++) {
+      rows.push(makeRow(i, i * 1000, i % 2 === 0 ? '0' : '1'));
+    }
+    const segments = [];
+    for (let i = 1; i <= 45; i++) {
+      segments.push({ startSec: i, endSec: null, text: i % 2 === 1 ? 'ON' : 'OFF' });
+    }
+    const result = buildInterpretation({ ...SERIES, rows }, segments);
+    expect(result.transitions).toHaveLength(transitionsCount);
+    expect(result.actions).toHaveLength(45);
+    expect(result.text).toContain('- 00:46.000 —');
+    expect(result.text).toContain('- 00:45.000 — ON (« ON »)');
+    expect(result.text).not.toContain('autre(s)');
   });
 });

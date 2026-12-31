@@ -64,8 +64,6 @@ export interface InterpretationResult {
 
 const CORRELATION_WINDOW_SEC = 10;
 const CORRELATION_TOLERANCE_BEFORE_SEC = 1;
-const MAX_TRANSITIONS_LISTED = 40;
-const MAX_ACTIONS_LISTED = 40;
 
 const ACTION_RE =
   /\b(?:on|off|allume\w*|allum[ée]\w*|éteins?|éteint\w*|éteindre|eteins?|eteint\w*|coupe\w*|active\w*|désactive\w*|desactive\w*|ouvre\w*|ferme\w*|arrête\w*|arrete\w*|monte\w*|augmente\w*|baisse\w*|diminue\w*|stop|marche)\b/gi;
@@ -359,38 +357,46 @@ export function buildInterpretation(
   if (calculatedParameters > 0) {
     lines.push(`- Valeurs calculées utilisées : ${calculatedParameters} paramètre(s) avec formule`);
   }
-  for (const label of parameterLabels.slice(0, 8)) {
+  for (const label of parameterLabels) {
     lines.push(`  · ${label}`);
-  }
-  if (parameterLabels.length > 8) {
-    lines.push(`  · … et ${parameterLabels.length - 8} autre(s)`);
   }
   if (analogSummaries.length > 0) {
     lines.push('');
     lines.push('Valeurs moyennes (paramètres analogiques)');
-    for (const summary of analogSummaries.slice(0, 12)) {
+    const headers = ['Paramètre', 'Moyenne', 'Min', 'Max', 'Nb mesures'];
+    const rows = analogSummaries.map((summary) => {
       const suffix = summary.unit ? ` ${summary.unit}` : '';
-      lines.push(
-        `- ${summary.label} : ${formatNumber(summary.mean)}${suffix} en moyenne ` +
-          `(min ${formatNumber(summary.min)}${suffix}, max ${formatNumber(summary.max)}${suffix}, ${summary.count} mesures)`,
-      );
-    }
-    if (analogSummaries.length > 12) {
-      lines.push(`- … et ${analogSummaries.length - 12} autre(s) paramètre(s) analogique(s).`);
-    }
+      return [
+        summary.label,
+        `${formatNumber(summary.mean)}${suffix}`,
+        `${formatNumber(summary.min)}${suffix}`,
+        `${formatNumber(summary.max)}${suffix}`,
+        String(summary.count),
+      ];
+    });
+    const widths = headers.map((header, index) =>
+      Math.max(header.length, ...rows.map((row) => row[index].length)),
+    );
+    const formatRow = (cells: string[]): string =>
+      cells
+        .map((cell, index) =>
+          index === cells.length - 1 ? cell : cell.padEnd(widths[index]),
+        )
+        .join('  ')
+        .trimEnd();
+    lines.push(formatRow(headers));
+    lines.push(formatRow(widths.map((width) => '-'.repeat(width))));
+    for (const row of rows) lines.push(formatRow(row));
   }
   lines.push('');
   lines.push('Chronologie des changements');
   if (transitions.length === 0) {
     lines.push("- Aucun changement d'état détecté sur la période analysée.");
   } else {
-    for (const transition of transitions.slice(0, MAX_TRANSITIONS_LISTED)) {
+    for (const transition of transitions) {
       lines.push(
         `- ${formatClock(transition.timeSec)} — ${transition.parameterLabel} : ${transition.from} → ${transition.to}`,
       );
-    }
-    if (transitions.length > MAX_TRANSITIONS_LISTED) {
-      lines.push(`- … et ${transitions.length - MAX_TRANSITIONS_LISTED} autre(s) changement(s).`);
     }
   }
   lines.push('');
@@ -402,7 +408,7 @@ export function buildInterpretation(
   } else {
     const matchByAction = new Map<DetectedAction, InterpretationMatch>();
     for (const match of matches) matchByAction.set(match.action, match);
-    for (const action of actions.slice(0, MAX_ACTIONS_LISTED)) {
+    for (const action of actions) {
       const match = matchByAction.get(action);
       const head = `- ${formatClock(action.timeSec)} — ${actionLabel(action.kind)} (« ${action.segmentText} »)`;
       if (match) {
@@ -412,9 +418,6 @@ export function buildInterpretation(
       } else {
         lines.push(`${head} → aucune transition correspondante dans la fenêtre analysée.`);
       }
-    }
-    if (actions.length > MAX_ACTIONS_LISTED) {
-      lines.push(`- … et ${actions.length - MAX_ACTIONS_LISTED} autre(s) annonce(s).`);
     }
   }
   lines.push('');
