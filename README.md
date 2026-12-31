@@ -48,12 +48,14 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   glisser, double-clic pour la vue complète, survol avec valeurs et trames.
 - Échelle en valeurs réelles (min/max communs aux courbes affichées), sans
   normalisation en pourcentage ; cases **brut** / **calc** par paramètre.
-- **Graphiques par unité** (section repliable sous le graphique principal, deux
-  colonnes sur écran large) : dès qu'au moins deux unités différentes sont
-  affichées, un graphique par unité (`V`, `A`, `%`, **Sans unité**…) est ajouté
-  avec sa propre échelle Y et l'unité rappelée dans l'en-tête et sur l'axe. Le
-  graphique principal reste inchangé. Le curseur de lecture, le survol, le clic
-  de positionnement ainsi que le zoom et le déplacement de la fenêtre temporelle
+- **Graphiques par unité des grandeurs calculées** (section repliable sous le
+  graphique principal, deux colonnes sur écran large) : dès qu'au moins deux
+  unités différentes sont affichées parmi les courbes **calculées**, un
+  graphique par unité (`V`, `A`, `%`, **Sans unité**…) est ajouté avec sa propre
+  échelle Y et l'unité rappelée dans l'en-tête et sur l'axe. Les valeurs brutes
+  ne sont pas réparties par unité et restent uniquement sur le graphique
+  principal, qui reste inchangé. Le curseur de lecture, le survol, le clic de
+  positionnement ainsi que le zoom et le déplacement de la fenêtre temporelle
   sont synchronisés sur tous les graphiques ; l'état replié/déplié est mémorisé.
 - Tableau virtuel (jusqu'à 100 000 lignes) avec filtres type Excel : une flèche dans
   l'en-tête des colonnes (ECU, DID, Paramètre, Valeur brute, Hex, Trame brute, Valeur

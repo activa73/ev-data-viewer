@@ -7,37 +7,39 @@ export interface UnitCurveGroup {
   unit: string;
   /** Libellé affiché dans l'en-tête du graphique. */
   label: string;
-  /** Clés des paramètres ayant au moins une courbe visible dans ce groupe. */
+  /** Clés des paramètres ayant une courbe calculée visible dans ce groupe. */
   parameterKeys: string[];
-  /** Nombre de courbes visibles (brut + calculé). */
+  /** Nombre de courbes calculées visibles. */
   curveCount: number;
 }
 
 export interface UnitGroupingInput {
   parameters: readonly ParameterSeries[];
-  rawKeys: ReadonlySet<string>;
   calcKeys: ReadonlySet<string>;
   computedByKey: ReadonlyMap<string, ParameterSeries>;
   units: ReadonlyMap<string, string>;
 }
 
 /**
- * Regroupe les courbes réellement visibles et numériques par unité.
+ * Regroupe les courbes **calculées** visibles et numériques par unité.
  *
- * - un paramètre peut contribuer une courbe brute, calculée ou les deux ;
+ * Les valeurs brutes ne sont pas réparties par unité : une valeur brute n'a de
+ * sens qu'accompagnée de sa formule de conversion. Elles restent uniquement sur
+ * le graphique principal.
+ *
  * - l'unité est celle saisie dans le tableau (colonne Unité) pour le couple
  *   ECU/DID ;
- * - les courbes sans unité forment un groupe « Sans unité », placé en dernier ;
+ * - les courbes calculées sans unité forment un groupe « Sans unité », placé en
+ *   dernier ;
  * - les groupes sont triés par unité pour garder un ordre stable.
  */
 export function groupVisibleCurvesByUnit(input: UnitGroupingInput): UnitCurveGroup[] {
   const groups = new Map<string, UnitCurveGroup>();
   for (const parameter of input.parameters) {
-    const rawVisible = input.rawKeys.has(parameter.key) && parameter.hasNumeric;
     const computed = input.computedByKey.get(parameter.key);
     const calcVisible =
       input.calcKeys.has(parameter.key) && computed?.hasNumeric === true;
-    if (!rawVisible && !calcVisible) continue;
+    if (!calcVisible) continue;
 
     const unit = (input.units.get(parameter.key) ?? '').trim();
     const id = unit === '' ? 'unit:none' : `unit:${unit}`;
@@ -53,7 +55,7 @@ export function groupVisibleCurvesByUnit(input: UnitGroupingInput): UnitCurveGro
       groups.set(id, group);
     }
     group.parameterKeys.push(parameter.key);
-    group.curveCount += (rawVisible ? 1 : 0) + (calcVisible ? 1 : 0);
+    group.curveCount += 1;
   }
 
   return [...groups.values()].sort((a, b) => {

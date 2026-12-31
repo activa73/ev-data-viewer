@@ -1679,8 +1679,9 @@ export class SeriesView {
   }
 
   private refreshChartVisibility(): void {
+    // Les valeurs brutes ne concernent que le graphique principal : les
+    // graphiques par unité ne contiennent que des grandeurs calculées.
     this.chart.setVisibleCurves(this.rawKeys, this.calcKeys);
-    this.refreshUnitCharts(false);
   }
 
   private setAllCalcCurves(checked: boolean): void {
@@ -1862,7 +1863,7 @@ export class SeriesView {
       chart.setData(series);
       chart.setComputedData(this.computedParameters);
     }
-    chart.setVisibleCurves(this.rawKeys, this.calcKeys);
+    chart.setVisibleCurves(new Set<string>(), this.calcKeys);
     chart.setParameterFilter(new Set(group.parameterKeys));
     chart.setUnitLabel(group.unit);
     if (initialize) {
@@ -1916,7 +1917,6 @@ export class SeriesView {
     const groups = series
       ? groupVisibleCurvesByUnit({
           parameters: series.parameters,
-          rawKeys: this.rawKeys,
           calcKeys: this.calcKeys,
           computedByKey: this.computedParameters,
           units: this.units,

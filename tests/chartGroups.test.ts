@@ -18,28 +18,33 @@ function parameter(key: string, hasNumeric = true): ParameterSeries {
 }
 
 describe('groupVisibleCurvesByUnit', () => {
-  it('regroupe les courbes visibles par unité, sans unité en dernier', () => {
+  it('regroupe uniquement les courbes calculées visibles par unité, sans unité en dernier', () => {
     const parameters = [
       parameter('DA-0129'),
       parameter('DB-9001'),
       parameter('DC-0100'),
       parameter('DD-0200'),
       parameter('DE-0300'),
+      parameter('DF-0400'),
     ];
     const computed = new Map<string, ParameterSeries>([
       ['DA-0129', parameter('DA-0129')],
+      ['DB-9001', parameter('DB-9001')],
       ['DC-0100', parameter('DC-0100')],
+      ['DD-0200', parameter('DD-0200')],
+      ['DF-0400', parameter('DF-0400', false)],
     ]);
     const groups = groupVisibleCurvesByUnit({
       parameters,
-      rawKeys: new Set(['DB-9001', 'DC-0100', 'DD-0200', 'DE-0300']),
-      calcKeys: new Set(['DA-0129', 'DC-0100']),
+      calcKeys: new Set(['DA-0129', 'DB-9001', 'DC-0100', 'DD-0200', 'DE-0300', 'DF-0400']),
       computedByKey: computed,
       units: new Map([
         ['DA-0129', 'V'],
         ['DB-9001', 'A'],
         ['DC-0100', 'V'],
         ['DD-0200', '  '],
+        ['DE-0300', 'A'],
+        ['DF-0400', 'V'],
       ]),
     });
 
@@ -56,43 +61,44 @@ describe('groupVisibleCurvesByUnit', () => {
         unit: 'V',
         label: 'V',
         parameterKeys: ['DA-0129', 'DC-0100'],
-        curveCount: 3,
+        curveCount: 2,
       },
       {
         id: 'unit:none',
         unit: '',
         label: 'Sans unité',
-        parameterKeys: ['DD-0200', 'DE-0300'],
-        curveCount: 2,
+        parameterKeys: ['DD-0200'],
+        curveCount: 1,
       },
     ]);
   });
 
-  it('ignore les courbes masquées ou non numériques', () => {
-    const parameters = [parameter('DA-0001', false), parameter('DA-0002', true)];
+  it('ignore les valeurs brutes et les calculs absents ou non numériques', () => {
+    const parameters = [parameter('DA-0001'), parameter('DA-0002'), parameter('DA-0003')];
     const groups = groupVisibleCurvesByUnit({
       parameters,
-      rawKeys: new Set(['DA-0001', 'DA-0002']),
-      calcKeys: new Set(['DA-0001']),
-      computedByKey: new Map([['DA-0001', parameter('DA-0001', false)]]),
+      calcKeys: new Set(['DA-0002', 'DA-0003']),
+      computedByKey: new Map([
+        ['DA-0003', parameter('DA-0003')],
+      ]),
       units: new Map([
         ['DA-0001', 'V'],
         ['DA-0002', 'V'],
+        ['DA-0003', 'V'],
       ]),
     });
     expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({
       unit: 'V',
-      parameterKeys: ['DA-0002'],
+      parameterKeys: ['DA-0003'],
       curveCount: 1,
     });
   });
 
-  it('retourne une liste vide sans courbe visible', () => {
+  it('retourne une liste vide sans courbe calculée visible', () => {
     expect(
       groupVisibleCurvesByUnit({
         parameters: [parameter('DA-0001')],
-        rawKeys: new Set(),
         calcKeys: new Set(),
         computedByKey: new Map(),
         units: new Map(),

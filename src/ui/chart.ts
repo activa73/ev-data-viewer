@@ -309,12 +309,11 @@ export class TimeSeriesChart {
           const point = parameter.points[index];
           const hex = decimalToHex(point.rawValue);
           const valueText = point.rawValue === '' ? '—' : point.rawValue;
-          const unitSuffix = this.unitLabel ? ` ${escapeHtml(this.unitLabel)}` : '';
           const frame = point.rawFrame ? ` title="${escapeHtml(point.rawFrame)}"` : '';
           rows.push(
             `<div class="tip-row"><span class="tip-dot" style="background:${color}"></span>` +
               `<span class="tip-name">${escapeHtml(parameter.name)}</span>` +
-              `<span class="tip-value"${frame}>${escapeHtml(valueText)}${unitSuffix}${hex ? ` <em>${hex}</em>` : ''}</span></div>`,
+              `<span class="tip-value"${frame}>${escapeHtml(valueText)}${hex ? ` <em>${hex}</em>` : ''}</span></div>`,
           );
         }
       }
