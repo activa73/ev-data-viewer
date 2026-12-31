@@ -179,6 +179,7 @@ export class App {
   private readonly cspFilterSearchInput: HTMLInputElement;
   private readonly cspFilterSelectAll: HTMLInputElement;
   private readonly cspFilterList: HTMLElement;
+  private readonly cspPresenceFilter: HTMLSelectElement;
   private readonly settingsInputs: Record<string, HTMLInputElement>;
   private readonly ecuFileInput: HTMLInputElement;
   private readonly ecuFileLink: HTMLButtonElement;
@@ -209,6 +210,7 @@ export class App {
   private cspFilterOptions: Record<CspFilterKey, Array<[string, string]>> =
     emptyCspFilterOptions();
   private cspFilterPopoverKey: CspFilterKey | null = null;
+  private cspPresenceMode: 'all' | 'existing' | 'missing' = 'all';
   private busyDepth = 0;
   private dragDepth = 0;
 
@@ -418,6 +420,14 @@ export class App {
               <span class="csp-hint">Cochez les lignes à exporter ; pour une formule déjà présente, choisissez de la garder ou de la remplacer.</span>
             </div>
             <div class="csp-toolbar-actions">
+              <label class="csp-presence-filter" title="Filtrer les lignes selon leur présence dans la bibliothèque">
+                <span>Déjà dans la bibliothèque</span>
+                <select data-csp-presence-filter>
+                  <option value="all">Toutes</option>
+                  <option value="existing">Déjà présentes</option>
+                  <option value="missing">Pas encore présentes</option>
+                </select>
+              </label>
               <button type="button" class="btn small" data-action="csp-select-all">Tout sélectionner</button>
               <button type="button" class="btn small" data-action="csp-select-none">Tout désélectionner</button>
               <button type="button" class="btn small primary" data-action="csp-export" data-csp-export disabled>Exporter</button>
@@ -491,6 +501,7 @@ export class App {
     this.cspFilterSearchInput = query(root, '[data-csp-popover-search]');
     this.cspFilterSelectAll = query(root, '[data-csp-filter-select-all]');
     this.cspFilterList = query(root, '[data-csp-popover-list]');
+    this.cspPresenceFilter = query(root, '[data-csp-presence-filter]');
     this.settingsInputs = Object.fromEntries(
       [...root.querySelectorAll<HTMLInputElement>('[data-setting]')].map((input) => [
         input.dataset.setting ?? '',
@@ -583,6 +594,18 @@ export class App {
       if (event.target === this.cspOverlay) this.closeCspModal();
     });
     this.cspOverlay.addEventListener('change', (event) => {
+      const presence = (event.target as HTMLElement).closest<HTMLSelectElement>(
+        '[data-csp-presence-filter]',
+      );
+      if (presence) {
+        const mode =
+          presence.value === 'existing' || presence.value === 'missing'
+            ? presence.value
+            : 'all';
+        this.cspPresenceMode = mode;
+        this.applyCspFilters();
+        return;
+      }
       const input = (event.target as HTMLElement).closest<HTMLInputElement>('[data-csp-check]');
       if (!input) return;
       const entryIndex = Number(input.dataset.cspCheck);
@@ -949,6 +972,8 @@ export class App {
       this.cspExistingFormulas.clear();
       this.cspChoices.clear();
       this.cspFilters = emptyCspFilters();
+      this.cspPresenceMode = 'all';
+      this.cspPresenceFilter.value = 'all';
       this.closeCspFilterPopover();
       const existingKeys = new Set<string>();
       for (const entry of entries) {
@@ -1019,6 +1044,11 @@ export class App {
   }
 
   private matchesCspFilters(entry: CspEntry): boolean {
+    if (this.cspPresenceMode !== 'all') {
+      const inLibrary = entry.key !== '' && this.cspExistingFormulas.has(entry.key);
+      if (this.cspPresenceMode === 'existing' && !inLibrary) return false;
+      if (this.cspPresenceMode === 'missing' && inLibrary) return false;
+    }
     for (const key of CSP_FILTER_KEYS) {
       const selected = this.cspFilters[key];
       if (selected.size === 0) continue;
@@ -1467,6 +1497,8 @@ export class App {
     this.cspExistingFormulas.clear();
     this.cspChoices.clear();
     this.cspFilters = emptyCspFilters();
+    this.cspPresenceMode = 'all';
+    this.cspPresenceFilter.value = 'all';
     this.cspFilterOptions = emptyCspFilterOptions();
     this.cspActiveFilters.classList.add('hidden');
     this.cspActiveFilters.replaceChildren();

@@ -2751,6 +2751,30 @@ body.col-resizing {
   cursor: not-allowed;
 }
 
+.csp-presence-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.csp-presence-filter select {
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-panel-2);
+  color: var(--text);
+  font-size: 11px;
+}
+
+.csp-presence-filter select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
 .csp-card .active-filters {
   flex: none;
 }
