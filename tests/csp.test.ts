@@ -148,6 +148,29 @@ describe('parseCspFile', () => {
     });
   });
 
+  it('conserve les formules existantes sauf choix explicite de remplacement', () => {
+    const entries = parseCspFile(
+      JSON.stringify([
+        { CMD: '22F49A', FR: 'A', NM: 'Premier [DA F49A]' },
+        { CMD: '22F49A', FR: 'B', NM: 'Second [DA F49A]' },
+        { CMD: '22F4BE', FR: 'C', NM: 'Santé [DA F4BE]' },
+      ]),
+    );
+    const choices = new Map<number, 'keep' | 'replace'>([
+      [0, 'keep'],
+      [1, 'replace'],
+      [2, 'keep'],
+    ]);
+    expect(buildCspLibraryFormulas(entries, new Set([0, 1, 2]), choices)).toEqual({
+      'DA-F49A': 'byte(1)',
+    });
+    expect(buildCspLibraryFormulas(entries, new Set([0, 2]), choices)).toEqual({});
+    expect(buildCspLibraryFormulas(entries, new Set([0, 2]), new Map())).toEqual({
+      'DA-F49A': 'byte(0)',
+      'DA-F4BE': 'byte(2)',
+    });
+  });
+
   it('exporte uniquement les unités renseignées des lignes cochées', () => {
     const entries = parseCspFile(sample);
     const units = new Map<number, string>([

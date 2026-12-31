@@ -140,9 +140,13 @@ restent fixes.
   que les fichiers `.csp` de **Car Scanner ELM OBD2** (tableau JSON, BOM UTF-8 toléré).
 - Un fichier `.csp` ouvre un tableau de prévisualisation avec, pour chaque ligne :
   clé `ECU-DID` (extraite de `NM`, ou à défaut de `HDR`/`CMD`), paramètre, commande,
-  **formule CSP de base (`FR`)**, **formule convertie**, **unité éditable** (code
+  **formule CSP de base (`FR`)**, **formule convertie**, **formule actuelle**
+  (celle déjà présente dans la bibliothèque pour ce couple, avec choix
+  **Garder l’actuelle** / **Remplacer par la convertie**), **unité éditable** (code
   `UN` affiché à titre indicatif), statut et colonne
   **Exporter vers la bibliothèque** avec une case à cocher par ligne.
+  Les lignes dont le couple `ECU-DID` possède déjà une formule sont surlignées et
+  leur formule actuelle est affichée.
 - La conversion traduit les octets Car Scanner en `byte(n)` (`A` = `byte(0)`, `B` =
   `byte(1)`, …, `AA` = `byte(26)`), `SIGNED(x)` en `signed8(x)`, `FLOAT32(A,B,C,D)`
   en `float32(byte(0), byte(1), byte(2), byte(3))` et les opérateurs bit à bit `@&`,
@@ -151,8 +155,10 @@ restent fixes.
 - Le bouton **Exporter** (en haut) écrit les formules et unités des lignes cochées
   dans la bibliothèque locale (`localStorage`) et met à jour les tableaux des captures
   ouvertes. Les cases sont décochées par défaut ; **Tout sélectionner** /
-  **Tout désélectionner** sont disponibles. En cas de doublon `ECU-DID`, la dernière
-  ligne cochée l'emporte.
+  **Tout désélectionner** sont disponibles. Pour une formule déjà présente, le choix
+  par défaut est **Garder l’actuelle** ; sélectionner **Remplacer par la convertie**
+  coche automatiquement la ligne. En cas de doublon `ECU-DID`, la dernière ligne
+  cochée l'emporte.
 - La colonne **Unité** est préremplie avec l'unité déjà enregistrée dans la
   bibliothèque pour ce couple `ECU-DID`, puis reste modifiable. Seuls les champs non
   vides sont exportés ; les codes `UN` de Car Scanner ne sont pas convertis

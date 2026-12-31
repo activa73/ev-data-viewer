@@ -190,18 +190,23 @@ export function parseCspFile(text: string): CspEntry[] {
   return entries;
 }
 
+export type CspFormulaChoice = 'keep' | 'replace';
+
 /**
  * Construit les formules à écrire dans la bibliothèque à partir des lignes cochées.
+ * Une ligne dont le choix explicite est `keep` conserve la formule existante.
  * En cas de doublon ECU-DID, la dernière ligne cochée dans l'ordre du fichier l'emporte.
  */
 export function buildCspLibraryFormulas(
   entries: readonly CspEntry[],
   selectedIndices: ReadonlySet<number>,
+  choices?: ReadonlyMap<number, CspFormulaChoice>,
 ): Record<string, string> {
   const formulas: Record<string, string> = {};
   for (const entry of entries) {
     if (!entry.exportable || entry.convertedFormula == null) continue;
     if (!selectedIndices.has(entry.index)) continue;
+    if (choices?.get(entry.index) === 'keep') continue;
     formulas[entry.key] = entry.convertedFormula;
   }
   return formulas;

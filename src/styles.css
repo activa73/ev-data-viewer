@@ -2758,7 +2758,7 @@ body.col-resizing {
 
 .csp-table {
   width: 100%;
-  min-width: 1180px;
+  min-width: 1460px;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 12px;
@@ -2790,23 +2790,39 @@ body.col-resizing {
 }
 
 .csp-table th:nth-child(2) {
-  width: 25%;
+  width: 21%;
 }
 
 .csp-table th:nth-child(3) {
-  width: 82px;
+  width: 78px;
 }
 
 .csp-table th:nth-child(6) {
-  width: 125px;
+  width: 205px;
 }
 
 .csp-table th:nth-child(7) {
-  width: 135px;
+  width: 112px;
+}
+
+.csp-table th:nth-child(8) {
+  width: 130px;
 }
 
 .csp-table tbody tr:hover {
   background: var(--bg-panel-2);
+}
+
+.csp-table tbody tr.csp-row-existing {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.csp-table tbody tr.csp-row-existing:hover {
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg-panel-2));
+}
+
+.csp-table tbody tr.csp-row-existing > td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .csp-key-cell {
@@ -2841,6 +2857,48 @@ body.col-resizing {
   font-size: 11px;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.csp-existing-cell code {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.csp-existing-meta {
+  margin-top: 4px;
+}
+
+.csp-badge-existing {
+  margin-left: 0;
+}
+
+.csp-choice-select {
+  width: 100%;
+  margin-top: 5px;
+  padding: 3px 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-panel-2);
+  color: var(--text);
+  font-size: 10.5px;
+}
+
+.csp-choice-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.csp-choice-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.csp-no-existing {
+  color: var(--muted);
 }
 
 .csp-unit-cell {

@@ -7,6 +7,7 @@ import {
   buildCspLibraryUnits,
   parseCspFile,
   type CspEntry,
+  type CspFormulaChoice,
 } from '../lib/csp';
 import { isInterpretationReport } from '../lib/interpretation';
 import { isEcuDidKey } from '../lib/libraryKeys';
@@ -134,6 +135,8 @@ export class App {
   private cspEntries: CspEntry[] = [];
   private readonly cspSelected = new Set<number>();
   private readonly cspUnits = new Map<number, string>();
+  private readonly cspExistingFormulas = new Map<string, string>();
+  private readonly cspChoices = new Map<number, CspFormulaChoice>();
   private busyDepth = 0;
   private dragDepth = 0;
 
@@ -340,7 +343,7 @@ export class App {
           <div class="csp-toolbar">
             <div class="csp-toolbar-info">
               <span data-csp-summary></span>
-              <span class="csp-hint">Cochez les lignes à exporter vers la bibliothèque de formules.</span>
+              <span class="csp-hint">Cochez les lignes à exporter ; pour une formule déjà présente, choisissez de la garder ou de la remplacer.</span>
             </div>
             <div class="csp-toolbar-actions">
               <button type="button" class="btn small" data-action="csp-select-all">Tout sélectionner</button>
@@ -357,6 +360,7 @@ export class App {
                   <th>Commande</th>
                   <th>Formule CSP</th>
                   <th>Formule convertie</th>
+                  <th>Formule actuelle</th>
                   <th>Unité</th>
                   <th>Statut</th>
                   <th class="csp-check-col">Exporter vers la bibliothèque</th>
@@ -366,7 +370,7 @@ export class App {
             </table>
           </div>
           <div class="modal-actions csp-actions">
-            <span class="csp-foot-note">Les unités saisies dans la colonne Unité sont exportées avec les formules (les champs vides sont ignorés). En cas de doublon ECU-DID, la dernière ligne cochée est retenue.</span>
+            <span class="csp-foot-note">Les formules déjà présentes restent inchangées par défaut ; choisissez « Remplacer par la convertie » pour les mettre à jour. Les unités saisies sont exportées avec les formules (les champs vides sont ignorés). En cas de doublon ECU-DID, la dernière ligne cochée est retenue.</span>
             <button type="button" class="btn small" data-action="close-csp">Fermer</button>
           </div>
         </div>
@@ -498,6 +502,25 @@ export class App {
       const entryIndex = Number(input.dataset.cspUnit);
       if (!Number.isInteger(entryIndex)) return;
       this.cspUnits.set(entryIndex, input.value);
+    });
+    this.cspOverlay.addEventListener('change', (event) => {
+      const select = (event.target as HTMLElement).closest<HTMLSelectElement>('[data-csp-choice]');
+      if (!select) return;
+      const entryIndex = Number(select.dataset.cspChoice);
+      if (!Number.isInteger(entryIndex)) return;
+      const choice: CspFormulaChoice = select.value === 'replace' ? 'replace' : 'keep';
+      this.cspChoices.set(entryIndex, choice);
+      if (choice === 'replace') {
+        const entry = this.cspEntries.find((item) => item.index === entryIndex);
+        if (entry?.exportable) {
+          this.cspSelected.add(entryIndex);
+          const checkbox = this.cspTableBody.querySelector<HTMLInputElement>(
+            `[data-csp-check="${entryIndex}"]`,
+          );
+          if (checkbox) checkbox.checked = true;
+          this.updateCspSelectionUi();
+        }
+      }
     });
     this.settingsOverlay.addEventListener('input', (event) => {
       const input = event.target as HTMLInputElement;
@@ -762,6 +785,9 @@ export class App {
       this.cspEntries = entries;
       this.cspSelected.clear();
       this.cspUnits.clear();
+      this.cspExistingFormulas.clear();
+      this.cspChoices.clear();
+      const existingKeys = new Set<string>();
       for (const entry of entries) {
         let existingUnit = '';
         if (entry.key) {
@@ -769,6 +795,21 @@ export class App {
             existingUnit = localStorage.getItem(`${UNIT_KEY_PREFIX}${entry.key}`) ?? '';
           } catch {
             existingUnit = '';
+          }
+          if (!existingKeys.has(entry.key)) {
+            existingKeys.add(entry.key);
+            let existingFormula = '';
+            try {
+              existingFormula = localStorage.getItem(`${FORMULA_KEY_PREFIX}${entry.key}`) ?? '';
+            } catch {
+              existingFormula = '';
+            }
+            if (existingFormula.trim() !== '') {
+              this.cspExistingFormulas.set(entry.key, existingFormula);
+            }
+          }
+          if (this.cspExistingFormulas.has(entry.key)) {
+            this.cspChoices.set(entry.index, 'keep');
           }
         }
         this.cspUnits.set(entry.index, existingUnit);
@@ -793,8 +834,10 @@ export class App {
     }
     const fragment = document.createDocumentFragment();
     for (const entry of entries) {
+      const existingFormula = entry.key ? this.cspExistingFormulas.get(entry.key) : undefined;
       const tr = document.createElement('tr');
-      if (!entry.exportable) tr.className = 'csp-row-disabled';
+      if (!entry.exportable) tr.classList.add('csp-row-disabled');
+      if (existingFormula != null) tr.classList.add('csp-row-existing');
 
       const addCell = (
         className: string,
@@ -851,6 +894,47 @@ export class App {
       convertedCode.textContent = entry.convertedFormula ?? '—';
       if (entry.conversionError) convertedCode.title = entry.conversionError;
       addCell('csp-formula-cell csp-converted-cell', convertedCode, entry.convertedFormula ?? '');
+
+      const existingCell = document.createElement('td');
+      existingCell.className = 'csp-existing-cell';
+      if (existingFormula != null) {
+        const existingCode = document.createElement('code');
+        existingCode.textContent = existingFormula;
+        existingCode.title = existingFormula;
+        existingCell.appendChild(existingCode);
+        const meta = document.createElement('div');
+        meta.className = 'csp-existing-meta';
+        const badge = document.createElement('span');
+        badge.className = 'csp-badge csp-badge-existing';
+        badge.textContent = 'Déjà dans la bibliothèque';
+        meta.appendChild(badge);
+        existingCell.appendChild(meta);
+        const select = document.createElement('select');
+        select.className = 'csp-choice-select';
+        select.dataset.cspChoice = String(entry.index);
+        select.disabled = !entry.exportable;
+        const keepOption = document.createElement('option');
+        keepOption.value = 'keep';
+        keepOption.textContent = 'Garder l’actuelle';
+        const replaceOption = document.createElement('option');
+        replaceOption.value = 'replace';
+        replaceOption.textContent = 'Remplacer par la convertie';
+        select.append(keepOption, replaceOption);
+        select.value = this.cspChoices.get(entry.index) ?? 'keep';
+        select.setAttribute(
+          'aria-label',
+          `Choix de formule pour ${entry.key}${entry.name ? ` — ${entry.name}` : ''}`,
+        );
+        select.title =
+          'Choisir si la formule actuelle est conservée ou remplacée lors de l’export';
+        existingCell.appendChild(select);
+      } else {
+        const none = document.createElement('span');
+        none.className = 'csp-no-existing';
+        none.textContent = '—';
+        existingCell.appendChild(none);
+      }
+      tr.appendChild(existingCell);
 
       const unitCell = document.createElement('td');
       unitCell.className = 'csp-unit-cell';
@@ -927,14 +1011,21 @@ export class App {
   private updateCspSelectionUi(): void {
     const exportable = this.cspEntries.filter((entry) => entry.exportable);
     const selected = exportable.filter((entry) => this.cspSelected.has(entry.index)).length;
+    const existing = this.cspEntries.filter(
+      (entry) => entry.key !== '' && this.cspExistingFormulas.has(entry.key),
+    ).length;
     this.cspSummary.textContent =
       `${this.cspEntries.length} entrée(s) · ${exportable.length} convertible(s) · ` +
-      `${selected} sélectionnée(s)`;
+      `${existing} déjà dans la bibliothèque · ${selected} sélectionnée(s)`;
     this.cspExportBtn.disabled = selected === 0;
   }
 
   private exportCspToLibrary(): void {
-    const formulas = buildCspLibraryFormulas(this.cspEntries, this.cspSelected);
+    const formulas = buildCspLibraryFormulas(
+      this.cspEntries,
+      this.cspSelected,
+      this.cspChoices,
+    );
     const units = buildCspLibraryUnits(this.cspEntries, this.cspSelected, this.cspUnits);
     const keys = Object.keys(formulas);
     if (keys.length === 0) {
@@ -977,6 +1068,8 @@ export class App {
     this.cspEntries = [];
     this.cspSelected.clear();
     this.cspUnits.clear();
+    this.cspExistingFormulas.clear();
+    this.cspChoices.clear();
     this.cspTableBody.replaceChildren();
   }
 
