@@ -106,6 +106,19 @@ const FUNCTIONS: Record<string, FunctionDef> = {
       return octet >= 0x80 ? octet - 0x100 : octet;
     },
   },
+  signed16: {
+    minArgs: 1,
+    maxArgs: 1,
+    fn: ([value]) => {
+      const word = Math.trunc(value) & 0xffff;
+      return word >= 0x8000 ? word - 0x10000 : word;
+    },
+  },
+  signed32: {
+    minArgs: 1,
+    maxArgs: 1,
+    fn: ([value]) => Math.trunc(value) | 0,
+  },
   float32: {
     minArgs: 4,
     maxArgs: 4,

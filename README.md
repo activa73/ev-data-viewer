@@ -73,7 +73,7 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   `+ - * / % ** & | ^ << >> ~`, parenthèses, littéraux `0x…`, fonctions `abs`,
   `round(x[, n])`, `floor`, `ceil`, `trunc`, `sqrt`, `sign`, `min`, `max`,
   `clamp(x, min, max)`, `pow`, `byte(n)` (octet `n` de `data`, 0 = premier octet),
-  `signed8(x)`, `float32(b0, b1, b2, b3)`. Exemples : `(raw - 300) * 0.01`,
+  `signed8(x)`, `signed16(x)`, `signed32(x)`, `float32(b0, b1, b2, b3)`. Exemples : `(raw - 300) * 0.01`,
   `(hex >> 8) & 0xFF`, `round(raw / 10, 1)`, `byte(1) * 0.4`. Une formule invalide
   affiche `Erreur` avec le détail au survol ; une ligne sans valeur brute affiche `—`.
 - Ligne courante surlignée pendant la lecture, défilement automatique optionnel
@@ -133,14 +133,17 @@ restent fixes.
   `Data`.
 - Détail complet d'une entrée au clic (trames envoyée/reçue, NRC, data, message…).
 
-### Bibliothèque de formules et import Car Scanner (`.csp`)
+### Bibliothèque de formules et import Car Scanner (`.csp`) / PID CSV
 
 - Dans **Paramètres → Bibliothèque de formules et unités**, le bouton
-  **Importer une bibliothèque** accepte les sauvegardes JSON de l'application ainsi
-  que les fichiers `.csp` de **Car Scanner ELM OBD2** (tableau JSON, BOM UTF-8 toléré).
-- Un fichier `.csp` ouvre un tableau de prévisualisation avec, pour chaque ligne :
-  clé `ECU-DID` (extraite de `NM`, ou à défaut de `HDR`/`CMD`), paramètre, commande,
-  **formule CSP de base (`FR`)**, **formule convertie**, **formule actuelle**
+  **Importer une bibliothèque** accepte les sauvegardes JSON de l'application, les
+  fichiers `.csp` de **Car Scanner ELM OBD2** (tableau JSON, BOM UTF-8 toléré) et
+  les listes de PID CSV (`ecu,request_id,did,status,meaning_fr,decoding_fr,…`
+  comme `pids-29bit.csv`).
+- Un fichier `.csp` ou un CSV de PID ouvre le même tableau de prévisualisation avec,
+  pour chaque ligne : clé `ECU-DID` (extraite de `NM`, ou à défaut de `HDR`/`CMD` ;
+  pour le CSV `ecu-did`), paramètre, commande, **formule de base**, **formule
+  convertie**, **formule actuelle**
   (celle déjà présente dans la bibliothèque pour ce couple, avec choix
   **Garder l’actuelle** / **Remplacer par la convertie**), **unité éditable**
   (préremplie d’après le code `UN` quand la correspondance est connue), statut et
@@ -151,11 +154,19 @@ restent fixes.
   Effacer) avec rappel des filtres actifs au-dessus du tableau. Le sélecteur
   **Déjà dans la bibliothèque** de la barre d’outils permet d’isoler les lignes
   **Déjà présentes** ou **Pas encore présentes** dans la bibliothèque.
-- La conversion traduit les octets Car Scanner en `byte(n)` (`A` = `byte(0)`, `B` =
-  `byte(1)`, …, `AA` = `byte(26)`), `SIGNED(x)` en `signed8(x)`, `FLOAT32(A,B,C,D)`
-  en `float32(byte(0), byte(1), byte(2), byte(3))` et les opérateurs bit à bit `@&`,
-  `@^`, `@|`, `@<<`, `@>>`, `@~`. Les références croisées `{…}` ne sont pas
-  convertibles et restent désactivées.
+- La conversion `.csp` traduit les octets Car Scanner en `byte(n)` (`A` = `byte(0)`,
+  `B` = `byte(1)`, …, `AA` = `byte(26)`), `SIGNED(x)` en `signed8(x)`,
+  `FLOAT32(A,B,C,D)` en `float32(byte(0), byte(1), byte(2), byte(3))` et les
+  opérateurs bit à bit `@&`, `@^`, `@|`, `@<<`, `@>>`, `@~`. Les références croisées
+  `{…}` ne sont pas convertibles et restent désactivées.
+- Pour un CSV de PID, la commande est `22<DID>`, la formule de base reprend
+  `decoding_fr` (ou `decoding_en`), et les décodages numériques simples sont convertis
+  vers la syntaxe de l'application : `raw`, `int8` → `signed8(raw)`, `int16` →
+  `signed16(raw)`, `int32` → `signed32(raw)`, `x`/`×` → `*`, virgule décimale → point.
+  L'unité entre crochets (`[V]`, `[%]`, `[°C]`, `[Nm]`…) est proposée dans la colonne
+  **Unité**. Les lignes sans description ni décodage (DID inconnus non suivis) sont
+  ignorées ; les décodages textuels (états, énumérations, plusieurs octets) restent
+  visibles mais marqués non convertibles et désactivés.
 - Le bouton **Exporter** (en haut) écrit les formules et unités des lignes cochées
   dans la bibliothèque locale (`localStorage`) et met à jour les tableaux des captures
   ouvertes. Les cases sont décochées par défaut ; **Tout sélectionner** /

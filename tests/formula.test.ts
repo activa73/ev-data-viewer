@@ -53,6 +53,16 @@ describe('evaluateFormula', () => {
       ok: true,
       value: -128,
     });
+    expect(evaluateFormula('signed16(0xFFFF)', ctx(null))).toEqual({ ok: true, value: -1 });
+    expect(evaluateFormula('signed16(0x8000)', ctx(null))).toEqual({
+      ok: true,
+      value: -32768,
+    });
+    expect(evaluateFormula('signed32(0xFFFFFFFF)', ctx(null))).toEqual({ ok: true, value: -1 });
+    expect(evaluateFormula('signed32(0x80000000)', ctx(null))).toEqual({
+      ok: true,
+      value: -2147483648,
+    });
     expect(
       evaluateFormula('float32(byte(0), byte(1), byte(2), byte(3))', {
         raw: 0,

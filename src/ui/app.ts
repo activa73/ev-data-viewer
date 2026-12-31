@@ -12,6 +12,7 @@ import {
 } from '../lib/csp';
 import { isInterpretationReport } from '../lib/interpretation';
 import { isEcuDidKey } from '../lib/libraryKeys';
+import { parsePidsCsvFile } from '../lib/pidsCsv';
 import { parseCsvOffThread } from '../lib/parseClient';
 import { parseSyncSidecar, type SyncSidecar } from '../lib/sync';
 import type { LogData, SeriesData } from '../lib/types';
@@ -128,6 +129,10 @@ function isJsonCandidate(file: File): boolean {
 
 function isCspCandidate(file: File): boolean {
   return /\.csp$/i.test(file.name);
+}
+
+function isPidsCsvCandidate(file: File): boolean {
+  return /\.csv$/i.test(file.name) || file.type === 'text/csv';
 }
 
 function isTranscriptCandidate(file: File): boolean {
@@ -324,11 +329,11 @@ export class App {
               <div class="settings-field settings-field-wide">
                 <span class="settings-label">Bibliothèque de formules et unités</span>
                 <div class="ecu-file-row">
-                  <input type="file" hidden accept=".json,.csp,application/json" data-library-input />
+                  <input type="file" hidden accept=".json,.csp,.csv,application/json,text/csv" data-library-input />
                   <button type="button" class="btn small" data-action="export-library">Exporter la bibliothèque</button>
-                  <button type="button" class="btn small" data-action="import-library">Importer une bibliothèque (.json ou .csp)</button>
+                  <button type="button" class="btn small" data-action="import-library">Importer une bibliothèque (.json, .csp ou .csv)</button>
                 </div>
-                <span class="settings-hint">Sauvegarde et restauration des formules et unités associées aux couples ECU/DID. Un fichier Car Scanner (.csp) ouvre un tableau permettant de choisir les formules et unités à exporter vers la bibliothèque.</span>
+                <span class="settings-hint">Sauvegarde et restauration des formules et unités associées aux couples ECU/DID. Un fichier Car Scanner (.csp) ou une liste de PID CSV (type pids-29bit.csv) ouvre un tableau permettant de choisir les formules et unités à exporter vers la bibliothèque.</span>
               </div>
               <div class="settings-actions">
                 <span class="settings-saved" data-settings-saved>Enregistré localement</span>
@@ -411,7 +416,7 @@ export class App {
       <div class="modal-overlay csp-overlay hidden" data-csp-overlay>
         <div class="modal-card csp-card" role="dialog" aria-modal="true" aria-labelledby="csp-title">
           <div class="modal-head">
-            <h3 id="csp-title">Importer un fichier Car Scanner (.csp)</h3>
+            <h3 id="csp-title">Importer une liste de formules (.csp ou .csv)</h3>
             <button type="button" class="btn icon-btn" data-action="close-csp" title="Fermer" aria-label="Fermer">${ICONS.close}</button>
           </div>
           <div class="csp-toolbar">
@@ -925,7 +930,7 @@ export class App {
   }
 
   private async importFormulaLibrary(file: File): Promise<void> {
-    if (isCspCandidate(file)) {
+    if (isCspCandidate(file) || isPidsCsvCandidate(file)) {
       await this.openCspPreview(file);
       return;
     }
@@ -965,7 +970,10 @@ export class App {
 
   private async openCspPreview(file: File): Promise<void> {
     try {
-      const entries = parseCspFile(await file.text());
+      const content = await file.text();
+      const entries = isPidsCsvCandidate(file)
+        ? parsePidsCsvFile(content)
+        : parseCspFile(content);
       this.cspEntries = entries;
       this.cspSelected.clear();
       this.cspUnits.clear();
@@ -1000,7 +1008,7 @@ export class App {
             this.cspChoices.set(entry.index, 'keep');
           }
         }
-        const proposedUnit = cspUnitLabel(entry.unitCode);
+        const proposedUnit = entry.suggestedUnit ?? cspUnitLabel(entry.unitCode);
         this.cspUnits.set(
           entry.index,
           existingUnit.trim() !== '' ? existingUnit : proposedUnit,
@@ -1013,7 +1021,7 @@ export class App {
       this.cspOverlay.classList.remove('hidden');
     } catch (error) {
       this.toast(
-        `${file.name} : ${error instanceof Error ? error.message : 'fichier .csp invalide.'}`,
+        `${file.name} : ${error instanceof Error ? error.message : 'fichier de formules invalide.'}`,
         'error',
         6500,
       );
@@ -1372,9 +1380,10 @@ export class App {
         'aria-label',
         `Unité pour ${entry.key || entry.name}`,
       );
-      const mappedUnit = cspUnitLabel(entry.unitCode);
-      unitInput.title =
-        entry.unitCode != null
+      const mappedUnit = entry.suggestedUnit ?? cspUnitLabel(entry.unitCode);
+      unitInput.title = entry.suggestedUnit
+        ? `Unité proposée depuis le fichier CSV — modifiable`
+        : entry.unitCode != null
           ? mappedUnit
             ? `Unité proposée depuis le code Car Scanner UN ${entry.unitCode} — modifiable`
             : `Code Car Scanner UN ${entry.unitCode} sans correspondance connue — modifiable`

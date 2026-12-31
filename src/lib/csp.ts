@@ -23,6 +23,8 @@ export interface CspEntry {
   exportable: boolean;
   /** Code d'unité Car Scanner (`UN`), non exporté automatiquement. */
   unitCode: number | null;
+  /** Unité lisible extraite d'un fichier CSV de PID (ex. `V`, `%`), si connue. */
+  suggestedUnit?: string | null;
 }
 
 export interface CspConversion {

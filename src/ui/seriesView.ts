@@ -94,7 +94,7 @@ const FORMULA_HELP_HTML = `
   <div class="ft-row"><strong>Variables :</strong> <code>raw</code> (valeur brute décimale) · <code>hex</code> (valeur hexadécimale)</div>
   <div class="ft-row"><strong>Littéraux :</strong> <code>0xFF</code>, <code>0x0BB8</code></div>
   <div class="ft-row"><strong>Opérateurs :</strong> <code>+ - * / % **</code> · bit à bit <code>&amp; | ^ &lt;&lt; &gt;&gt; ~</code> · parenthèses</div>
-  <div class="ft-row"><strong>Fonctions :</strong> <code>abs</code>, <code>round(x[, n])</code>, <code>floor</code>, <code>ceil</code>, <code>trunc</code>, <code>sqrt</code>, <code>sign</code>, <code>min</code>, <code>max</code>, <code>clamp(x, min, max)</code>, <code>pow</code>, <code>byte(n)</code> (octet 0 = A), <code>signed8(x)</code>, <code>float32(b0, b1, b2, b3)</code></div>
+  <div class="ft-row"><strong>Fonctions :</strong> <code>abs</code>, <code>round(x[, n])</code>, <code>floor</code>, <code>ceil</code>, <code>trunc</code>, <code>sqrt</code>, <code>sign</code>, <code>min</code>, <code>max</code>, <code>clamp(x, min, max)</code>, <code>pow</code>, <code>byte(n)</code> (octet 0 = A), <code>signed8(x)</code>, <code>signed16(x)</code>, <code>signed32(x)</code>, <code>float32(b0, b1, b2, b3)</code></div>
   <div class="ft-row"><strong>Exemples :</strong> <code>(raw - 300) * 0.01</code> · <code>(hex &gt;&gt; 8) &amp; 0xFF</code></div>
 `;
 
