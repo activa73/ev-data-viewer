@@ -37,8 +37,21 @@ function ensureWorker(): Worker {
   return worker;
 }
 
-/** Décode un fichier audio et le convertit en mono 16 kHz (format attendu par Whisper). */
-export async function decodeAudioForTranscription(file: File): Promise<Float32Array> {
+export interface AudioPrepareProgress {
+  phase: 'decode' | 'resample';
+  percent?: number;
+  durationSec?: number;
+}
+
+/**
+ * Décode un fichier audio et le convertit en mono 16 kHz (format attendu par Whisper).
+ * Le rééchantillonnage est découpé en petits blocs avec un pourcentage réel.
+ */
+export async function decodeAudioForTranscription(
+  file: File,
+  onProgress?: (progress: AudioPrepareProgress) => void,
+): Promise<Float32Array> {
+  onProgress?.({ phase: 'decode' });
   const buffer = await file.arrayBuffer();
   const AudioCtx =
     window.AudioContext ??
@@ -51,15 +64,43 @@ export async function decodeAudioForTranscription(file: File): Promise<Float32Ar
   } finally {
     if (context.state !== 'closed') void context.close();
   }
-  const sampleRate = 16000;
-  const length = Math.max(1, Math.ceil(decoded.duration * sampleRate));
-  const offline = new OfflineAudioContext(1, length, sampleRate);
-  const source = offline.createBufferSource();
-  source.buffer = decoded;
-  source.connect(offline.destination);
-  source.start();
-  const rendered = await offline.startRendering();
-  return rendered.getChannelData(0).slice();
+  const durationSec = decoded.duration;
+  onProgress?.({ phase: 'resample', percent: 0, durationSec });
+  const targetRate = 16000;
+  const sourceRate = decoded.sampleRate;
+  const length = Math.max(1, Math.ceil(durationSec * targetRate));
+  const output = new Float32Array(length);
+  const channelCount = Math.max(1, decoded.numberOfChannels);
+  const channels: Float32Array[] = [];
+  for (let channel = 0; channel < channelCount; channel++) {
+    channels.push(decoded.getChannelData(channel));
+  }
+  const ratio = sourceRate / targetRate;
+  const sourceLength = decoded.length;
+  const chunkSize = 65536;
+  let lastPercent = -1;
+  for (let index = 0; index < length; index++) {
+    const position = index * ratio;
+    const before = Math.min(sourceLength - 1, Math.floor(position));
+    const after = Math.min(sourceLength - 1, before + 1);
+    const fraction = position - before;
+    let sample = 0;
+    for (const data of channels) {
+      sample += data[before] * (1 - fraction) + data[after] * fraction;
+    }
+    output[index] = sample / channelCount;
+    if ((index + 1) % chunkSize === 0 || index === length - 1) {
+      const percent = Math.min(100, Math.round(((index + 1) / length) * 100));
+      onProgress?.({ phase: 'resample', percent, durationSec });
+      if (percent !== lastPercent || index === length - 1) {
+        lastPercent = percent;
+        if (index < length - 1) {
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+        }
+      }
+    }
+  }
+  return output;
 }
 
 function formatModelName(file: string): string {

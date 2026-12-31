@@ -3907,7 +3907,10 @@ export class SeriesView {
     }
   }
 
-  private setTranscriptProgress(percent: number | null): void {
+  private setTranscriptProgress(
+    percent: number | null,
+    options: { transcribeStartMs?: number } = {},
+  ): void {
     const progress = this.transcriptProgressEl;
     progress.classList.remove('hidden');
     if (percent == null || !Number.isFinite(percent)) {
@@ -3923,7 +3926,22 @@ export class SeriesView {
     progress.setAttribute('aria-valuenow', String(clamped));
     progress.setAttribute('aria-valuetext', `${clamped} %`);
     this.transcriptProgressBarEl.style.width = `${clamped}%`;
-    this.transcriptProgressLabelEl.textContent = `${clamped} %`;
+    let etaText = '';
+    if (
+      options.transcribeStartMs != null &&
+      clamped >= 3 &&
+      clamped < 100
+    ) {
+      const elapsedSec = Math.max(0, (performance.now() - options.transcribeStartMs) / 1000);
+      const remainingSec = (elapsedSec * (100 - clamped)) / clamped;
+      if (Number.isFinite(remainingSec) && remainingSec >= 0.5) {
+        etaText =
+          remainingSec >= 60
+            ? ` · ~${Math.ceil(remainingSec / 60)} min`
+            : ` · ~${Math.ceil(remainingSec)} s`;
+      }
+    }
+    this.transcriptProgressLabelEl.textContent = `${clamped} %${etaText}`;
   }
 
   private hideTranscriptProgress(): void {
@@ -3944,10 +3962,40 @@ export class SeriesView {
     this.transcriptEl.classList.add('hidden');
     this.exportTranscriptBtn.disabled = true;
     this.transcriptStatusEl.classList.remove('error');
-    this.transcriptStatusEl.textContent = 'Préparation de l’audio…';
+    this.transcriptStatusEl.textContent = 'Préparation de l’audio — décodage…';
     this.setTranscriptProgress(null);
+    let transcribeStartMs: number | undefined;
+    const prepareStarted = performance.now();
+    let prepareTimer: number | null = null;
+    const stopPrepareTimer = (): void => {
+      if (prepareTimer != null) {
+        window.clearInterval(prepareTimer);
+        prepareTimer = null;
+      }
+    };
+    prepareTimer = window.setInterval(() => {
+      if (token !== this.audioToken || this.destroyed) return;
+      if (this.transcriptStatusEl.textContent?.startsWith('Préparation de l’audio — décodage')) {
+        const elapsed = Math.floor((performance.now() - prepareStarted) / 1000);
+        this.transcriptStatusEl.textContent = `Préparation de l’audio — décodage… ${elapsed} s`;
+      }
+    }, 500);
     try {
-      const audio = await decodeAudioForTranscription(track.file);
+      const audio = await decodeAudioForTranscription(track.file, (prepare) => {
+        if (token !== this.audioToken || this.destroyed) return;
+        if (prepare.phase === 'decode') {
+          this.transcriptStatusEl.textContent = 'Préparation de l’audio — décodage…';
+          this.setTranscriptProgress(null);
+        } else {
+          const seconds =
+            prepare.percent != null && prepare.durationSec != null
+              ? ` · ${Math.floor(prepare.durationSec)} s d’audio`
+              : '';
+          this.transcriptStatusEl.textContent = `Préparation de l’audio${seconds}`;
+          this.setTranscriptProgress(prepare.percent ?? null);
+        }
+      });
+      stopPrepareTimer();
       if (token !== this.audioToken || this.destroyed) return;
       const result = await transcribeAudio(
         audio,
@@ -3957,15 +4005,20 @@ export class SeriesView {
           if (token !== this.audioToken || this.destroyed) return;
           this.transcriptStatusEl.textContent = progress.label;
           if (progress.kind === 'transcribe') {
-            this.setTranscriptProgress(progress.progress ?? null);
+            transcribeStartMs ??= performance.now();
+            this.setTranscriptProgress(progress.progress ?? null, { transcribeStartMs });
           } else if (progress.kind === 'model') {
             this.setTranscriptProgress(progress.progress ?? null);
           } else {
+            if (progress.label.startsWith('Transcription en cours')) {
+              transcribeStartMs ??= performance.now();
+            }
             this.setTranscriptProgress(null);
           }
         },
       );
       if (token !== this.audioToken || this.destroyed) return;
+      this.hideTranscriptProgress();
       const fallbackText = result.text.replace(/\s+/g, ' ').trim();
       const segments =
         result.segments.length > 0
@@ -3980,12 +4033,15 @@ export class SeriesView {
         this.transcriptStatusEl.textContent = 'Aucune parole détectée dans cet audio.';
       }
     } catch (error) {
+      stopPrepareTimer();
       if (token !== this.audioToken || this.destroyed) return;
+      this.hideTranscriptProgress();
       const message = error instanceof Error ? error.message : 'Échec de la transcription.';
       this.transcriptStatusEl.classList.add('error');
       this.transcriptStatusEl.textContent = `Erreur : ${message}`;
       this.callbacks.onToast(`Transcription : ${message}`, 'error');
     } finally {
+      stopPrepareTimer();
       if (!this.destroyed) {
         if (token === this.audioToken) {
           this.transcribing = false;

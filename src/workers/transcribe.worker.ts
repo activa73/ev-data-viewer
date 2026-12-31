@@ -140,7 +140,7 @@ ctx.onmessage = async (event) => {
     let windowBaseSec = 0;
     let windowPeakSec = 0;
     let lastRawSec = 0;
-    const report = (timeSec: number, force = false): void => {
+    const report = (timeSec: number): void => {
       if (!(durationSec > 0)) return;
       if (timeSec + 1 < lastRawSec && timeSec < 5) {
         // Whisper traite l'audio par fenêtres de 30 s (pas de 20 s avec le stride 5 s).
@@ -151,7 +151,7 @@ ctx.onmessage = async (event) => {
       if (timeSec > windowPeakSec) windowPeakSec = timeSec;
       const processed = Math.min(durationSec, windowBaseSec + windowPeakSec);
       const percent = Math.max(0, Math.min(99, Math.round((processed / durationSec) * 100)));
-      if (!force && percent <= lastPercent) return;
+      if (percent <= lastPercent) return;
       lastPercent = percent;
       postTranscribeProgress(id, processed / durationSec);
     };
@@ -164,7 +164,6 @@ ctx.onmessage = async (event) => {
           callback_function: () => undefined,
           on_chunk_start: (time: number) => report(time),
           on_chunk_end: (time: number) => report(time),
-          on_finalize: () => report(durationSec, true),
         });
       }
     } catch {
