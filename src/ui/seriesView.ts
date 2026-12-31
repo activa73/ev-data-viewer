@@ -31,7 +31,12 @@ import {
   type SaveDestination,
 } from '../lib/fileSave';
 import { evaluateFormula, formatComputedValue } from '../lib/formula';
-import { buildInterpretation } from '../lib/interpretation';
+import {
+  buildInterpretation,
+  type InterpretationResult,
+  type MatchConfidence,
+} from '../lib/interpretation';
+import { loadCustomObjectDictionary } from '../lib/interpretationSettings';
 import { computeParameterScaleRange } from '../lib/parseSeries';
 import { buildPdfReport, type PdfReportSections } from '../lib/pdfReport';
 import { loadVehicleSettings, parseEcus } from '../lib/vehicleSettings';
@@ -366,6 +371,7 @@ export class SeriesView {
   private readonly transcriptSearchCountEl: HTMLElement;
   private readonly transcriptEl: HTMLElement;
   private readonly interpretationWrap: HTMLElement;
+  private readonly interpretationSynthesisEl: HTMLElement;
   private readonly interpretationEl: HTMLTextAreaElement;
   private readonly transcriptToggleBtn: HTMLButtonElement;
   private readonly transcriptBody: HTMLElement;
@@ -720,7 +726,9 @@ export class SeriesView {
             </div>
             <div class="analysis-section-body hidden" id="analysis-interpretation-body" data-interpretation-body>
               <div class="interpretation-wrap hidden" data-interpretation-wrap>
-                <textarea class="interpretation-report" data-interpretation rows="4" spellcheck="false" aria-label="Interprétation éditable"></textarea>
+                <div class="interpretation-hint">Cliquez sur une ligne horodatée du rapport ou sur une carte ci-dessous pour positionner la lecture et la carte GPS.</div>
+                <div class="interpretation-synthesis hidden" data-interpretation-synthesis></div>
+                <textarea class="interpretation-report" data-interpretation rows="4" spellcheck="false" aria-label="Interprétation éditable" title="Cliquez sur une ligne horodatée pour positionner la lecture et la carte GPS"></textarea>
               </div>
             </div>
           </section>
@@ -879,7 +887,21 @@ export class SeriesView {
     this.transcriptSearchCountEl = query(container, '[data-transcript-search-count]');
     this.transcriptEl = query(container, '[data-transcript]');
     this.interpretationWrap = query(container, '[data-interpretation-wrap]');
+    this.interpretationSynthesisEl = query(
+      container,
+      '[data-interpretation-synthesis]',
+    );
     this.interpretationEl = query<HTMLTextAreaElement>(container, '[data-interpretation]');
+    this.interpretationSynthesisEl.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      const row = target.closest<HTMLElement>('[data-interpretation-time]');
+      if (!row) return;
+      const timeSec = Number(row.dataset.interpretationTime);
+      if (Number.isFinite(timeSec)) this.seekToMaster(timeSec);
+    });
+    this.interpretationEl.addEventListener('click', (event) => {
+      this.seekFromInterpretationClick(event);
+    });
     this.transcriptToggleBtn = query(container, '[data-action="toggle-transcript"]');
     this.transcriptBody = query(container, '[data-transcript-body]');
     this.interpretationToggleBtn = query(container, '[data-action="toggle-interpretation"]');
@@ -3184,7 +3206,141 @@ export class SeriesView {
     this.interpretationEl.value = '';
     this.interpretationEl.style.height = '';
     this.interpretationWrap.classList.add('hidden');
+    this.interpretationSynthesisEl.classList.add('hidden');
+    this.interpretationSynthesisEl.replaceChildren();
     this.exportInterpretationBtn.disabled = true;
+  }
+
+  private seekFromInterpretationClick(event: MouseEvent): void {
+    const element = this.interpretationEl;
+    const style = getComputedStyle(element);
+    const lineHeight = Number.parseFloat(style.lineHeight) || 17;
+    const paddingTop = Number.parseFloat(style.paddingTop) || 0;
+    const rect = element.getBoundingClientRect();
+    const offsetY = event.clientY - rect.top + element.scrollTop - paddingTop;
+    const lineIndex = Math.max(0, Math.floor(offsetY / lineHeight));
+    const line = element.value.split('\n')[lineIndex] ?? '';
+    const match =
+      /^\s*(?:[-·]\s*)?(\d{2}):(\d{2})(?:\.(\d{1,3}))?/.exec(line) ??
+      /\b(\d{2}):(\d{2})\.(\d{3})\b/.exec(line);
+    if (!match) return;
+    const minutes = Number(match[1]);
+    const seconds = Number(match[2]);
+    const millis = match[3] ? Number(match[3].padEnd(3, '0')) : 0;
+    const timeSec = minutes * 60 + seconds + millis / 1000;
+    if (Number.isFinite(timeSec)) this.seekToMaster(timeSec);
+  }
+
+  private renderInterpretationSynthesis(result: InterpretationResult): void {
+    const container = this.interpretationSynthesisEl;
+    container.replaceChildren();
+    const high = result.matches.filter((match) => match.confidence === 'high').length;
+    const medium = result.matches.filter((match) => match.confidence === 'medium').length;
+    const low = result.matches.filter((match) => match.confidence === 'low').length;
+    const unmatched = result.tableRows.filter(
+      (row) => !row.matched && !row.negated,
+    ).length;
+
+    const summary = document.createElement('div');
+    summary.className = 'interp-summary';
+    const chip = (text: string, className: string): HTMLElement => {
+      const span = document.createElement('span');
+      span.className = `interp-chip ${className}`;
+      span.textContent = text;
+      return span;
+    };
+    summary.append(
+      chip(`${result.matches.length} association(s)`, 'neutral'),
+      chip(`${high} confiance élevée`, 'high'),
+      chip(`${medium} moyenne`, 'medium'),
+      chip(`${low} faible`, 'low'),
+    );
+    if (unmatched > 0) summary.append(chip(`${unmatched} non associée(s)`, 'warn'));
+    if (result.unexplainedTransitions.length > 0) {
+      summary.append(
+        chip(`${result.unexplainedTransitions.length} changement(s) sans annonce`, 'warn'),
+      );
+    }
+    container.append(summary);
+
+    const list = document.createElement('div');
+    list.className = 'interp-list';
+    const confidenceBadge = (confidence: MatchConfidence | null): string =>
+      confidence === 'high'
+        ? 'élevée'
+        : confidence === 'medium'
+          ? 'moyenne'
+          : confidence === 'low'
+            ? 'faible'
+            : 'à vérifier';
+
+    for (const row of result.tableRows) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'interp-row';
+      button.dataset.interpretationTime = String(row.actionTimeSec);
+      if (row.negated) button.classList.add('negated');
+      else if (!row.matched) button.classList.add('unmatched');
+      else button.classList.add(`confidence-${row.confidence ?? 'low'}`);
+      const time = document.createElement('span');
+      time.className = 'interp-row-time mono';
+      time.textContent = formatClock(row.actionTimeSec);
+      const action = document.createElement('span');
+      action.className = 'interp-row-action';
+      action.textContent = row.actionLabel;
+      const body = document.createElement('span');
+      body.className = 'interp-row-body';
+      const text = document.createElement('span');
+      text.className = 'interp-row-text';
+      text.textContent = row.segmentText;
+      const detail = document.createElement('span');
+      detail.className = 'interp-row-detail';
+      if (row.negated) {
+        detail.textContent = 'Négation détectée — écartée';
+      } else if (row.matched && row.reactionTimeSec != null) {
+        const delta = row.deltaSec != null ? ` · ${row.deltaSec >= 0 ? '+' : ''}${row.deltaSec.toFixed(2).replace('.', ',')} s` : '';
+        detail.textContent = `→ ${formatClock(row.reactionTimeSec)} ${row.parameterLabel} · ${confidenceBadge(row.confidence)}${delta}`;
+      } else {
+        detail.textContent = 'Aucune transition correspondante — à vérifier';
+      }
+      if (row.gpsContext) {
+        const gps = document.createElement('span');
+        gps.className = 'interp-row-gps';
+        gps.textContent = row.gpsContext;
+        body.append(text, detail, gps);
+      } else {
+        body.append(text, detail);
+      }
+      button.append(time, action, body);
+      list.append(button);
+    }
+
+    for (const transition of result.unexplainedTransitions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'interp-row unmatched';
+      button.dataset.interpretationTime = String(transition.timeSec);
+      const time = document.createElement('span');
+      time.className = 'interp-row-time mono';
+      time.textContent = formatClock(transition.timeSec);
+      const action = document.createElement('span');
+      action.className = 'interp-row-action warn';
+      action.textContent = 'NON EXPLIQUÉ';
+      const body = document.createElement('span');
+      body.className = 'interp-row-body';
+      const text = document.createElement('span');
+      text.className = 'interp-row-text';
+      text.textContent = `${transition.parameterLabel} : ${transition.from} → ${transition.to}`;
+      const detail = document.createElement('span');
+      detail.className = 'interp-row-detail';
+      detail.textContent = 'Changement sans annonce du transcript — à vérifier';
+      body.append(text, detail);
+      button.append(time, action, body);
+      list.append(button);
+    }
+
+    if (list.childElementCount > 0) container.append(list);
+    container.classList.remove('hidden');
   }
 
   private resetTranscript(): void {
@@ -3211,9 +3367,11 @@ export class SeriesView {
     if (!text) return false;
     this.currentInterpretation = text;
     this.interpretationEl.value = text;
+    this.interpretationSynthesisEl.classList.add('hidden');
+    this.interpretationSynthesisEl.replaceChildren();
     this.interpretationWrap.classList.remove('hidden');
     this.exportInterpretationBtn.disabled = false;
-    this.interpretationEl.title = fileName;
+    this.interpretationEl.title = `${fileName} — cliquez sur une ligne horodatée pour positionner la lecture et la carte GPS`;
     this.setAnalysisSectionCollapsed('interpretation', false);
     this.resizeInterpretation();
     return true;
@@ -3400,9 +3558,12 @@ export class SeriesView {
       gps: this.gpx
         ? { fileName: this.gpx.name, track: this.gpx.track, offsetSec: this.gpxOffsetSec }
         : null,
+      audioOffsetSec: this.player.track ? this.offsetSec : undefined,
+      objectDictionary: loadCustomObjectDictionary(),
     });
     this.currentInterpretation = result.text;
     this.interpretationEl.value = result.text;
+    this.renderInterpretationSynthesis(result);
     this.interpretationWrap.classList.remove('hidden');
     this.exportInterpretationBtn.disabled = false;
     this.setAnalysisSectionCollapsed('interpretation', false);
@@ -3513,6 +3674,8 @@ export class SeriesView {
         gps: this.gpx
           ? { fileName: this.gpx.name, track: this.gpx.track, offsetSec: this.gpxOffsetSec }
           : null,
+        audioOffsetSec: this.player.track ? this.offsetSec : undefined,
+        objectDictionary: loadCustomObjectDictionary(),
       });
       const interpretationText = this.currentInterpretation.trim()
         ? this.currentInterpretation

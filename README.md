@@ -91,11 +91,28 @@ reliés entre eux.
   lorsqu'un transcript ou une interprétation est généré ou importé. Dans la
   transcription, une croix `×` en fin de séquence (visible au survol) supprime
   la ligne complète, horodatage compris, sans confirmation ; l'export et
-  l'interprétation tiennent compte de cette suppression. L'interprétation
-  intègre aussi le **trajet GPS** lorsqu'un GPX synchronisé est chargé
-  (distance, durée, vitesses, altitude, coordonnées départ/arrivée, décalage de
-  synchronisation) et ajoute la position GPS interpolée à chaque annonce du
-  transcript.
+  l'interprétation tiennent compte de cette suppression.
+- **Interprétation avancée** (100 % locale, sans appel réseau) : détection des
+  annonces négatives (« je n'allume pas ») et du futur, normalisation du texte
+  et des nombres en lettres, appariement global par score avec niveau de
+  **confiance** (élevée/moyenne/faible), fenêtre de corrélation adaptative
+  (5 à 15 s selon la cadence des mesures), anti-rebond des oscillations
+  inférieures à 1 s, dictionnaire d'objets intégré (warning → feux de détresse,
+  clim, chauffage, essuie-glace, phares, freins, portes, batterie, vitesse…)
+  complétable dans **Paramètres → Dictionnaire d'objets**, consignes numériques
+  (« monte à 3 ») et ordre des actions d'un même segment. Le rapport ajoute les
+  **états et durées**, les **effets sur les paramètres analogiques**
+  (moyenne 5 s avant / 10 s après), les **latences de réaction** (min/médiane/
+  max global et par type), la **synthèse des associations** en tableau, les
+  **vérifications de cohérence** (plages capture/GPX, offsets audio/GPS,
+  transitions ignorées, confiance faible, éléments inexpliqués) et une
+  **synthèse en langage naturel** déterministe. L'interprétation intègre le
+  **trajet GPS** lorsqu'un GPX synchronisé est chargé (distance, durée,
+  vitesses, altitude, arrêts détectés, coordonnées départ/arrivée, décalage de
+  synchronisation) et qualifie le mouvement à chaque annonce (« à l'arrêt » ou
+  « en roulant à X km/h ») avec position interpolée. Une **synthèse cliquable**
+  (cartes colorées par confiance, éléments non expliqués) et le clic sur une
+  ligne horodatée du rapport positionnent la lecture et la carte GPS.
 - **Rapport PDF** : le bouton ouvre une fenêtre permettant de choisir les
   éléments inclus : **Graphiques** (graphique principal des valeurs brutes,
   graphiques par unité et onde audio), **GPS** (trajet, drapeaux

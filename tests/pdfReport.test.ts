@@ -304,6 +304,17 @@ describe('buildPdfReport', () => {
       actions: [],
       matches: [],
       analogSummaries: [],
+      analogImpacts: [],
+      stateSummaries: [],
+      latencies: [],
+      gpsStops: [],
+      coherenceChecks: [],
+      tableRows: [],
+      narrative: '',
+      unexplainedTransitions: [],
+      adaptiveWindowSec: 10,
+      ignoredDebounces: 0,
+      negatedActions: 0,
     };
     const transcript = Array.from({ length: 90 }, (_, i) => ({
       time: '00:01.000',

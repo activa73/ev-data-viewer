@@ -22,6 +22,10 @@ import {
   type FormulaLibraryEntry,
 } from '../lib/formulaLibrary';
 import { isInterpretationReport } from '../lib/interpretation';
+import {
+  loadObjectDictionaryText,
+  saveCustomObjectDictionaryText,
+} from '../lib/interpretationSettings';
 import { isEcuDidKey } from '../lib/libraryKeys';
 import { parsePidsCsvFile } from '../lib/pidsCsv';
 import { parseCsvOffThread } from '../lib/parseClient';
@@ -393,6 +397,11 @@ export class App {
               <label class="settings-field">Nom du dongle OBD2
                 <input type="text" data-setting="dongle" placeholder="Vgate vLinker MC" autocomplete="off" />
               </label>
+              <div class="settings-field settings-field-wide">
+                <span class="settings-label">Dictionnaire d’objets pour l’interprétation</span>
+                <textarea class="settings-textarea" data-object-dictionary rows="3" spellcheck="false" placeholder="warning, clignotant = feux de détresse&#10;clim, climatisation = compresseur"></textarea>
+                <span class="settings-hint">Une entrée par ligne : termes entendus dans le transcript = mots-clés attendus dans le libellé du paramètre OBD (séparés par des virgules). Complète le dictionnaire intégré.</span>
+              </div>
               <div class="settings-field settings-field-wide">
                 <span class="settings-label">Bibliothèque de formules et unités</span>
                 <div class="ecu-file-row">
@@ -966,7 +975,13 @@ export class App {
       }
     });
     this.settingsOverlay.addEventListener('input', (event) => {
-      const input = event.target as HTMLInputElement;
+      const input = event.target as HTMLInputElement | HTMLTextAreaElement;
+      if (input instanceof HTMLTextAreaElement) {
+        if (input.dataset.objectDictionary != null) {
+          saveCustomObjectDictionaryText(input.value);
+        }
+        return;
+      }
       const key = input.dataset.setting as keyof VehicleSettings | undefined;
       if (!key || typeof input.value !== 'string') return;
       this.settings = { ...this.settings, [key]: input.value };
@@ -1093,6 +1108,10 @@ export class App {
     for (const [key, input] of Object.entries(this.settingsInputs)) {
       input.value = this.settings[key as keyof VehicleSettings] ?? '';
     }
+    const objectDictionary = this.root.querySelector<HTMLTextAreaElement>(
+      '[data-object-dictionary]',
+    );
+    if (objectDictionary) objectDictionary.value = loadObjectDictionaryText();
     this.updateEcuFileUi();
   }
 
