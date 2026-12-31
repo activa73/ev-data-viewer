@@ -13,6 +13,11 @@ import {
   type Viewport,
 } from '../lib/chartMath';
 import {
+  groupVisibleCurvesByUnit,
+  MIN_UNIT_CHART_GROUPS,
+  type UnitCurveGroup,
+} from '../lib/chartGroups';
+import {
   decimalToHex,
   formatFileSize,
   formatNumber,
@@ -130,6 +135,36 @@ const SELECT_COLUMN_WIDTH = 34;
 
 const TRANSCRIBE_MODEL_KEY = 'ev-data-viewer.transcribe-model';
 const TRANSCRIBE_MODELS = ['Xenova/whisper-tiny', 'Xenova/whisper-base', 'Xenova/whisper-small'];
+const UNIT_CHARTS_COLLAPSED_KEY = 'ev-data-viewer.unit-charts-collapsed-v1';
+
+interface UnitChartEntry {
+  group: UnitCurveGroup;
+  card: HTMLElement;
+  wrap: HTMLElement;
+  titleEl: HTMLElement;
+  countEl: HTMLElement;
+  chart: TimeSeriesChart;
+}
+
+function loadUnitChartsCollapsed(): boolean {
+  const storage = getStorage();
+  if (!storage) return false;
+  try {
+    return storage.getItem(UNIT_CHARTS_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveUnitChartsCollapsed(collapsed: boolean): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(UNIT_CHARTS_COLLAPSED_KEY, collapsed ? '1' : '0');
+  } catch {
+    // stockage indisponible
+  }
+}
 
 function loadStoredTranscribeModel(): string {
   try {
@@ -162,6 +197,13 @@ export class SeriesView {
   private readonly player: AudioPlayer;
   private readonly callbacks: SeriesViewCallbacks;
   private readonly chart: TimeSeriesChart;
+  private readonly unitChartsPanel: HTMLElement;
+  private readonly unitChartsGrid: HTMLElement;
+  private readonly unitChartsToggleBtn: HTMLButtonElement;
+  private readonly unitChartsToggleLabel: HTMLElement;
+  private readonly unitCharts = new Map<string, UnitChartEntry>();
+  private unitChartsCollapsed = loadUnitChartsCollapsed();
+  private computedParameters = new Map<string, ParameterSeries>();
   private readonly waveform: WaveformView;
   private readonly unsubscribePlayer: () => void;
 
@@ -326,6 +368,18 @@ export class SeriesView {
             <div class="param-chips" data-param-chips></div>
           </aside>
         </div>
+      </section>
+      <section class="panel unit-charts-panel hidden" data-unit-charts-panel>
+        <div class="unit-charts-header">
+          <div class="unit-charts-heading">
+            <span class="unit-charts-title">Graphiques par unité</span>
+            <span class="unit-charts-sub">Une échelle par unité · curseur temporel synchronisé</span>
+          </div>
+          <button type="button" class="btn small" data-action="toggle-unit-charts" aria-expanded="true">
+            <span data-unit-charts-toggle-label>Masquer</span>
+          </button>
+        </div>
+        <div class="unit-charts-grid" data-unit-charts-grid></div>
       </section>
       <section class="panel audio-panel">
         <div class="audio-layout">
@@ -577,6 +631,13 @@ export class SeriesView {
     this.dialogConfirmBtn = query(container, '[data-dialog-confirm]');
     this.dialogCancelBtn = query(container, '[data-dialog-cancel]');
     this.deleteSelectedBtn = query(container, '[data-action="delete-selected"]');
+    this.unitChartsPanel = query<HTMLElement>(container, '[data-unit-charts-panel]');
+    this.unitChartsGrid = query<HTMLElement>(container, '[data-unit-charts-grid]');
+    this.unitChartsToggleBtn = query<HTMLButtonElement>(
+      container,
+      '[data-action="toggle-unit-charts"]',
+    );
+    this.unitChartsToggleLabel = query<HTMLElement>(container, '[data-unit-charts-toggle-label]');
 
     this.syncControls = [
       ...container.querySelectorAll<HTMLButtonElement>('[data-nudge]'),
@@ -589,6 +650,7 @@ export class SeriesView {
       onSeek: (rel) => this.handleChartSeek(rel),
       onViewportChange: (viewport) => this.setViewport(viewport),
       onResetViewport: () => this.resetViewport(),
+      onHover: (rel, source) => this.syncOtherChartsHover(rel, source),
     });
     this.waveform = new WaveformView(query(container, '[data-waveform-wrap]'), {
       onSeek: (audioSec) => {
@@ -673,7 +735,7 @@ export class SeriesView {
       }
       this.persistCurveSelection(key);
       this.refreshChipStates();
-      this.chart.setVisibleCurves(this.rawKeys, this.calcKeys);
+      this.refreshChartVisibility();
     });
     this.chipsEl.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
@@ -705,6 +767,9 @@ export class SeriesView {
           break;
         case 'zoom-reset':
           this.resetViewport();
+          break;
+        case 'toggle-unit-charts':
+          this.toggleUnitCharts();
           break;
         case 'play':
           this.togglePlayback();
@@ -1425,6 +1490,10 @@ export class SeriesView {
   private applyViewport(): void {
     this.chart.setDomain(this.domain.start, this.domain.end);
     this.chart.setViewport(this.viewport);
+    for (const entry of this.unitCharts.values()) {
+      entry.chart.setDomain(this.domain.start, this.domain.end);
+      entry.chart.setViewport(this.viewport);
+    }
     this.waveform.setViewport(this.viewport);
   }
 
@@ -1606,7 +1675,12 @@ export class SeriesView {
       this.persistCurveSelection(parameter.key);
     }
     this.refreshChipStates();
+    this.refreshChartVisibility();
+  }
+
+  private refreshChartVisibility(): void {
     this.chart.setVisibleCurves(this.rawKeys, this.calcKeys);
+    this.refreshUnitCharts(false);
   }
 
   private setAllCalcCurves(checked: boolean): void {
@@ -1734,9 +1808,149 @@ export class SeriesView {
   private applyChartData(): void {
     const series = this.series;
     if (!series) return;
+    const computed = this.buildComputedParameters();
+    this.computedParameters = computed;
     this.chart.setData(series);
-    this.chart.setComputedData(this.buildComputedParameters());
+    this.chart.setComputedData(computed);
     this.chart.setVisibleCurves(this.rawKeys, this.calcKeys);
+    this.refreshUnitCharts(true);
+  }
+
+  private syncOtherChartsHover(rel: number | null, source: TimeSeriesChart): void {
+    if (source !== this.chart) this.chart.setHoverCursor(rel);
+    for (const entry of this.unitCharts.values()) {
+      if (entry.chart !== source) entry.chart.setHoverCursor(rel);
+    }
+  }
+
+  private clearUnitCharts(): void {
+    for (const entry of this.unitCharts.values()) {
+      entry.chart.destroy();
+      entry.card.remove();
+    }
+    this.unitCharts.clear();
+    this.unitChartsGrid.replaceChildren();
+  }
+
+  private applyUnitChartsCollapsedUi(): void {
+    const collapsed = this.unitChartsCollapsed;
+    this.unitChartsGrid.classList.toggle('hidden', collapsed);
+    this.unitChartsToggleBtn.setAttribute('aria-expanded', String(!collapsed));
+    this.unitChartsToggleLabel.textContent = collapsed ? 'Afficher' : 'Masquer';
+  }
+
+  private toggleUnitCharts(): void {
+    this.unitChartsCollapsed = !this.unitChartsCollapsed;
+    saveUnitChartsCollapsed(this.unitChartsCollapsed);
+    this.applyUnitChartsCollapsedUi();
+    if (!this.unitChartsCollapsed) {
+      for (const entry of this.unitCharts.values()) entry.chart.resize();
+    }
+  }
+
+  private applyUnitChartState(
+    entry: UnitChartEntry,
+    group: UnitCurveGroup,
+    applyData: boolean,
+    initialize = false,
+  ): void {
+    const series = this.series;
+    if (!series) return;
+    entry.group = group;
+    const chart = entry.chart;
+    if (applyData) {
+      chart.setData(series);
+      chart.setComputedData(this.computedParameters);
+    }
+    chart.setVisibleCurves(this.rawKeys, this.calcKeys);
+    chart.setParameterFilter(new Set(group.parameterKeys));
+    chart.setUnitLabel(group.unit);
+    if (initialize) {
+      chart.setDomain(this.domain.start, this.domain.end);
+      chart.setViewport(this.viewport);
+      chart.setPlayhead(this.masterSec);
+    }
+    entry.titleEl.innerHTML =
+      group.unit === ''
+        ? `<span class="unit-chart-unit">${escapeHtml(group.label)}</span>`
+        : `Unité <span class="unit-chart-unit">${escapeHtml(group.label)}</span>`;
+    entry.countEl.textContent =
+      group.curveCount > 1 ? `${group.curveCount} courbes` : `${group.curveCount} courbe`;
+  }
+
+  private createUnitChartEntry(group: UnitCurveGroup): UnitChartEntry {
+    const card = document.createElement('div');
+    card.className = 'unit-chart-card';
+    card.dataset.unitGroup = group.id;
+    const head = document.createElement('div');
+    head.className = 'unit-chart-head';
+    const title = document.createElement('div');
+    title.className = 'unit-chart-title';
+    const count = document.createElement('span');
+    count.className = 'unit-chart-count';
+    head.append(title, count);
+    const wrap = document.createElement('div');
+    wrap.className = 'unit-chart-wrap';
+    card.append(head, wrap);
+    this.unitChartsGrid.appendChild(card);
+    const chart = new TimeSeriesChart(wrap, {
+      onSeek: (rel) => this.handleChartSeek(rel),
+      onViewportChange: (viewport) => this.setViewport(viewport),
+      onResetViewport: () => this.resetViewport(),
+      onHover: (rel, source) => this.syncOtherChartsHover(rel, source),
+    });
+    const entry: UnitChartEntry = {
+      group,
+      card,
+      wrap,
+      titleEl: title,
+      countEl: count,
+      chart,
+    };
+    this.applyUnitChartState(entry, group, true, true);
+    return entry;
+  }
+
+  private refreshUnitCharts(applyData: boolean): void {
+    const series = this.series;
+    const groups = series
+      ? groupVisibleCurvesByUnit({
+          parameters: series.parameters,
+          rawKeys: this.rawKeys,
+          calcKeys: this.calcKeys,
+          computedByKey: this.computedParameters,
+          units: this.units,
+        })
+      : [];
+    const show = groups.length >= MIN_UNIT_CHART_GROUPS;
+    this.unitChartsPanel.classList.toggle('hidden', !show);
+    if (!show) {
+      this.clearUnitCharts();
+      return;
+    }
+    this.applyUnitChartsCollapsedUi();
+    const activeIds = new Set(groups.map((group) => group.id));
+    for (const [id, entry] of [...this.unitCharts]) {
+      if (activeIds.has(id)) continue;
+      entry.chart.destroy();
+      entry.card.remove();
+      this.unitCharts.delete(id);
+    }
+    const cards: HTMLElement[] = [];
+    for (const group of groups) {
+      let entry = this.unitCharts.get(group.id);
+      if (!entry) {
+        entry = this.createUnitChartEntry(group);
+        this.unitCharts.set(group.id, entry);
+      } else {
+        this.applyUnitChartState(entry, group, applyData);
+      }
+      cards.push(entry.card);
+    }
+    cards.forEach((card, index) => {
+      const current = this.unitChartsGrid.children[index] ?? null;
+      if (current !== card) this.unitChartsGrid.insertBefore(card, current);
+    });
   }
 
   private fillFilterOptions(
@@ -2480,6 +2694,7 @@ export class SeriesView {
       this.waveform.setPlayhead(null);
     }
     this.chart.setPlayhead(this.masterSec);
+    for (const entry of this.unitCharts.values()) entry.chart.setPlayhead(this.masterSec);
     this.updateTimeLabels();
     this.updateCurrentRow(this.masterSec);
     this.updateActiveTranscriptSegment();
@@ -2730,13 +2945,11 @@ export class SeriesView {
       const otherInput = rowEl.querySelector<HTMLInputElement>('.unit-input');
       if (otherInput && otherInput !== input) otherInput.value = value;
     }
-    if (this.calcKeys.has(parameterKey)) {
-      if (this.chartDataTimer != null) window.clearTimeout(this.chartDataTimer);
-      this.chartDataTimer = window.setTimeout(() => {
-        this.chartDataTimer = null;
-        this.applyChartData();
-      }, 150);
-    }
+    if (this.chartDataTimer != null) window.clearTimeout(this.chartDataTimer);
+    this.chartDataTimer = window.setTimeout(() => {
+      this.chartDataTimer = null;
+      this.applyChartData();
+    }, 150);
     this.scheduleUnitSave(parameterKey, value);
   }
 
@@ -3043,6 +3256,7 @@ export class SeriesView {
   onActivate(): void {
     this.active = true;
     this.chart.resize();
+    for (const entry of this.unitCharts.values()) entry.chart.resize();
     this.waveform.resize();
     this.renderVirtualRows();
     this.syncFromPlayer();
@@ -3061,6 +3275,7 @@ export class SeriesView {
 
   refreshTheme(): void {
     this.chart.refreshTheme();
+    for (const entry of this.unitCharts.values()) entry.chart.refreshTheme();
     this.waveform.refreshTheme();
   }
 
@@ -3081,6 +3296,7 @@ export class SeriesView {
     this.unsubscribePlayer();
     this.player.pause();
     this.player.unload();
+    this.clearUnitCharts();
     this.chart.destroy();
     this.waveform.destroy();
     this.container.replaceChildren();

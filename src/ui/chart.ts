@@ -17,6 +17,7 @@ export interface ChartCallbacks {
   onSeek?: (csvRelSec: number) => void;
   onViewportChange?: (viewport: Viewport) => void;
   onResetViewport?: () => void;
+  onHover?: (relSec: number | null, source: TimeSeriesChart) => void;
 }
 
 interface ChartTheme {
@@ -105,6 +106,8 @@ export class TimeSeriesChart {
   private computedByKey = new Map<string, ParameterSeries>();
   private rawKeys = new Set<string>();
   private calcKeys = new Set<string>();
+  private parameterFilter: Set<string> | null = null;
+  private unitLabel = '';
   private domain: Viewport = { start: 0, end: 1 };
   private viewportState: Viewport = { start: 0, end: 1 };
   private playhead: number | null = null;
@@ -169,6 +172,10 @@ export class TimeSeriesChart {
         mode: seekMode ? 'seek' : 'pan',
       };
       this.hideTooltip();
+      if (this.hoverRel != null) {
+        this.hoverRel = null;
+        this.callbacks.onHover?.(null, this);
+      }
       if (seekMode) {
         this.canvas.classList.add('seeking');
         const rel = this.relFromClientX(event.clientX);
@@ -234,9 +241,11 @@ export class TimeSeriesChart {
     this.canvas.addEventListener('pointerleave', () => {
       if (this.drag) return;
       this.canvas.classList.remove('near-playhead');
+      const hadHover = this.hoverRel != null;
       this.hoverRel = null;
       this.hideTooltip();
       this.render();
+      if (hadHover) this.callbacks.onHover?.(null, this);
     });
     this.canvas.addEventListener(
       'wheel',
@@ -274,10 +283,12 @@ export class TimeSeriesChart {
   private updateHover(clientX: number, clientY: number): void {
     if (!this.series) return;
     const rel = this.relFromClientX(clientX);
+    const previous = this.hoverRel;
     this.hoverRel = rel;
     this.render();
     if (rel != null) this.showTooltip(rel, clientX, clientY);
     else this.hideTooltip();
+    if (rel !== previous) this.callbacks.onHover?.(rel, this);
   }
 
   private showTooltip(rel: number, clientX: number, clientY: number): void {
@@ -286,6 +297,7 @@ export class TimeSeriesChart {
     const targetMs = series.startMs + rel * 1000;
     const rows: string[] = [];
     series.parameters.forEach((parameter) => {
+      if (this.parameterFilter && !this.parameterFilter.has(parameter.key)) return;
       const showRaw = this.rawKeys.has(parameter.key);
       const computed = this.computedByKey.get(parameter.key);
       const showCalc = this.calcKeys.has(parameter.key);
@@ -297,11 +309,12 @@ export class TimeSeriesChart {
           const point = parameter.points[index];
           const hex = decimalToHex(point.rawValue);
           const valueText = point.rawValue === '' ? '—' : point.rawValue;
+          const unitSuffix = this.unitLabel ? ` ${escapeHtml(this.unitLabel)}` : '';
           const frame = point.rawFrame ? ` title="${escapeHtml(point.rawFrame)}"` : '';
           rows.push(
             `<div class="tip-row"><span class="tip-dot" style="background:${color}"></span>` +
               `<span class="tip-name">${escapeHtml(parameter.name)}</span>` +
-              `<span class="tip-value"${frame}>${escapeHtml(valueText)}${hex ? ` <em>${hex}</em>` : ''}</span></div>`,
+              `<span class="tip-value"${frame}>${escapeHtml(valueText)}${unitSuffix}${hex ? ` <em>${hex}</em>` : ''}</span></div>`,
           );
         }
       }
@@ -363,6 +376,24 @@ export class TimeSeriesChart {
   setVisibleCurves(rawKeys: Set<string>, calcKeys: Set<string>): void {
     this.rawKeys = new Set(rawKeys);
     this.calcKeys = new Set(calcKeys);
+    this.render();
+  }
+
+  setParameterFilter(keys: ReadonlySet<string> | null): void {
+    this.parameterFilter = keys ? new Set(keys) : null;
+    this.render();
+  }
+
+  setUnitLabel(label: string): void {
+    if (this.unitLabel === label) return;
+    this.unitLabel = label;
+    this.render();
+  }
+
+  /** Affiche le curseur de survol sans afficher d'info-bulle (synchronisation). */
+  setHoverCursor(relSec: number | null): void {
+    if (this.hoverRel === relSec) return;
+    this.hoverRel = relSec;
     this.render();
   }
 
@@ -436,6 +467,7 @@ export class TimeSeriesChart {
 
     const curves: DisplayCurve[] = [];
     series.parameters.forEach((parameter, index) => {
+      if (this.parameterFilter && !this.parameterFilter.has(parameter.key)) return;
       if (this.rawKeys.has(parameter.key) && parameter.hasNumeric) {
         curves.push({ parameter, kind: 'raw', colorIndex: index });
       }
@@ -447,7 +479,11 @@ export class TimeSeriesChart {
       }
     });
     if (curves.length === 0) {
-      this.drawMessage('Sélectionnez au moins une courbe (brut ou calculé)');
+      this.drawMessage(
+        this.parameterFilter
+          ? 'Aucune courbe dans cette unité'
+          : 'Sélectionnez au moins une courbe (brut ou calculé)',
+      );
       return;
     }
 
@@ -480,6 +516,17 @@ export class TimeSeriesChart {
     }
     const yOfRaw = (value: number): number =>
       top + plotHeight - ((value - rawLo) / (rawHi - rawLo)) * plotHeight;
+
+    // Unité rappelée au-dessus de l'échelle Y (graphiques par unité).
+    if (this.unitLabel) {
+      ctx.save();
+      ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = this.theme.muted;
+      ctx.fillText(`Unité : ${this.unitLabel}`, left, 9);
+      ctx.restore();
+    }
 
     // Grille horizontale + graduations Y
     ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
