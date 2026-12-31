@@ -136,14 +136,19 @@ reliés entre eux.
 
 ### Audio et synchronisation
 
-- **Panneau Synchronisation** commun à l'audio et au GPS, avec deux sous-blocs
-  repliables (`+` / `−` devant leur titre) affichés uniquement si le fichier
-  correspondant est chargé : **Synchro Data – Audio** et **Synchro Data – GPS**.
-  Le bouton **Export Synchronisation** de l'en-tête enregistre un unique fichier
-  `.sync.json` contenant l'offset audio et l'offset GPS.
-- **Lecture** : boutons de transport standard centrés (début, reculer 5 s,
-  lecture/pause, avancer 5 s, fin), temps relatif, vitesse et « Suivre le
-  tableau ».
+- **Panneau Synchronisation** commun à l'audio et au GPS, placé juste avant
+  **Lecture**, avec deux sous-blocs repliables (`+` / `−` devant leur titre)
+  affichés uniquement si le fichier correspondant est chargé : **Synchro Data –
+  Audio** et **Synchro Data – GPS**. Le bouton **Export Synchronisation** de
+  l'en-tête enregistre un unique fichier `.sync.json` contenant l'offset audio et
+  l'offset GPS.
+- **Lecture** : titre de panneau identique aux autres panneaux, boutons de
+  transport standard centrés (début, reculer 5 s, lecture/pause, avancer 5 s,
+  fin), temps relatif, vitesse et « Suivre le tableau ».
+- **Panneaux repliables** : les grands panneaux **Graphiques**, **Audio**,
+  **GPS**, **Synchronisation**, **Lecture**, **Analyse** et **Mesures** se
+  replient individuellement avec le bouton `+` / `−` placé devant leur titre ;
+  l'état replié/déplié est mémorisé dans le navigateur.
 - Lecteur avec onde sonore, clic/glisser pour se déplacer, vitesse 0,5× à 2×, volume.
 - Clic sur une ligne du tableau = saut audio à l'horodatage de la mesure.
 - Curseur synchronisé sur le graphique et l'onde pendant la lecture.

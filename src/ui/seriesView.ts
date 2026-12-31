@@ -110,6 +110,17 @@ type ColumnFilterKey =
   | 'computed'
   | 'unit';
 type AnalysisSectionKind = 'transcript' | 'interpretation';
+type PanelKey = 'charts' | 'audio' | 'gps' | 'sync' | 'playback' | 'analysis' | 'measures';
+const PANEL_LABELS: Record<PanelKey, string> = {
+  charts: 'Graphiques',
+  audio: 'Audio',
+  gps: 'GPS',
+  sync: 'Synchronisation',
+  playback: 'Lecture',
+  analysis: 'Analyse',
+  measures: 'Mesures',
+};
+const PANELS_COLLAPSED_KEY = 'ev-data-viewer.panels-collapsed-v1';
 const FILTER_TITLES: Record<ColumnFilterKey, string> = {
   ecu: 'ECU (0x)',
   did: 'DID (0x)',
@@ -150,6 +161,33 @@ function readStoredItem(key: string): string | null {
     return storage.getItem(key);
   } catch {
     return null;
+  }
+}
+
+function loadCollapsedPanels(): Set<PanelKey> {
+  const stored = readStoredItem(PANELS_COLLAPSED_KEY);
+  if (!stored) return new Set();
+  try {
+    const parsed = JSON.parse(stored) as unknown;
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(
+      parsed.filter(
+        (value): value is PanelKey =>
+          typeof value === 'string' && value in PANEL_LABELS,
+      ),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+function saveCollapsedPanels(panels: ReadonlySet<PanelKey>): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(PANELS_COLLAPSED_KEY, JSON.stringify([...panels]));
+  } catch {
+    // Stockage indisponible.
   }
 }
 
@@ -239,6 +277,7 @@ export class SeriesView {
   private readonly mainChartBody: HTMLElement;
   private readonly unitCharts = new Map<string, UnitChartEntry>();
   private readonly collapsedUnitCharts = new Set<string>();
+  private readonly collapsedPanels = loadCollapsedPanels();
   private mainChartCollapsed = false;
   private unitChartsCollapsed = loadUnitChartsCollapsed();
   private computedParameters = new Map<string, ParameterSeries>();
@@ -426,9 +465,12 @@ export class SeriesView {
       <div class="warnings hidden" data-warnings></div>
       <section class="panel charts-panel">
         <div class="panel-head charts-head">
-          <h3>Graphiques</h3>
+          <button type="button" class="panel-collapse-toggle" data-action="toggle-panel" data-panel="charts" aria-expanded="true" aria-label="Replier Graphiques" title="Replier Graphiques">
+            <span class="analysis-collapse-icon" aria-hidden="true">−</span>
+            <h3>Graphiques</h3>
+          </button>
         </div>
-        <div class="charts-body">
+        <div class="charts-body" data-panel-body="charts">
           <section class="analysis-section">
             <div class="analysis-section-head">
               <div class="analysis-section-title-group">
@@ -475,9 +517,12 @@ export class SeriesView {
       </section>
       <section class="panel audio-panel">
         <div class="panel-head audio-head">
-          <h3>Audio</h3>
+          <button type="button" class="panel-collapse-toggle" data-action="toggle-panel" data-panel="audio" aria-expanded="true" aria-label="Replier Audio" title="Replier Audio">
+            <span class="analysis-collapse-icon" aria-hidden="true">−</span>
+            <h3>Audio</h3>
+          </button>
         </div>
-        <div class="audio-layout">
+        <div class="audio-layout" data-panel-body="audio">
           <div class="audio-main">
             <div class="waveform-wrap" data-waveform-wrap></div>
           </div>
@@ -495,14 +540,15 @@ export class SeriesView {
       </section>
       <section class="panel gps-panel hidden" data-gps-panel>
         <div class="panel-head gps-head">
-          <div class="gps-head-main">
+          <button type="button" class="panel-collapse-toggle" data-action="toggle-panel" data-panel="gps" aria-expanded="true" aria-label="Replier GPS" title="Replier GPS">
+            <span class="analysis-collapse-icon" aria-hidden="true">−</span>
             <h3>GPS</h3>
-          </div>
+          </button>
           <div class="analysis-actions">
             <button type="button" class="btn small" data-action="change-gpx" title="Importer ou remplacer le fichier GPX">Changer le GPX</button>
           </div>
         </div>
-        <div class="gps-main">
+        <div class="gps-main" data-panel-body="gps">
           <div class="gps-map-wrap" data-gps-map-wrap></div>
           <div class="gps-under">
             <div class="gps-readouts">
@@ -518,52 +564,20 @@ export class SeriesView {
           </div>
         </div>
       </section>
-      <section class="panel playback-panel">
-        <div class="sync-row">
-          <div class="sync-head">
-            <div class="sync-head-main">
-              <div class="sync-title">Lecture <span class="muted">audio et temps relatif</span></div>
-            </div>
-            <div class="time-readouts">
-              <div class="time-line"><span class="time-label">Temps relatif</span><span class="time-value mono" data-time-master>00:00.000 / 00:00.000</span></div>
-            </div>
-          </div>
-          <div class="playback-controls">
-            <div class="transport-buttons" role="group" aria-label="Commandes de lecture">
-              <button type="button" class="btn icon-btn" data-action="play-start" title="Retour au début" aria-label="Retour au début">${ICONS.skipStart}</button>
-              <button type="button" class="btn icon-btn" data-action="play-back" title="Reculer de 5 s (Maj + ←)" aria-label="Reculer de 5 secondes">${ICONS.rewind}</button>
-              <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
-              <button type="button" class="btn icon-btn" data-action="play-forward" title="Avancer de 5 s (Maj + →)" aria-label="Avancer de 5 secondes">${ICONS.forward}</button>
-              <button type="button" class="btn icon-btn" data-action="play-end" title="Aller à la fin" aria-label="Aller à la fin">${ICONS.skipEnd}</button>
-            </div>
-            <div class="sync-controls">
-              <label class="field-inline sync-field">Vitesse
-                <select data-rate>
-                  <option value="0.5">0,5×</option>
-                  <option value="0.75">0,75×</option>
-                  <option value="1" selected>1×</option>
-                  <option value="1.25">1,25×</option>
-                  <option value="1.5">1,5×</option>
-                  <option value="2">2×</option>
-                </select>
-              </label>
-              <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
-            </div>
-          </div>
-          <div class="sync-hint" data-playback-hint>Lecture sur le temps relatif des mesures. Chargez un fichier audio pour activer la synchronisation audio ↔ CSV.</div>
-        </div>
-      </section>
       <section class="panel sync-panel hidden" data-sync-panel>
         <div class="panel-head sync-panel-head">
           <div class="sync-head-main">
-            <h3>Synchronisation</h3>
+            <button type="button" class="panel-collapse-toggle" data-action="toggle-panel" data-panel="sync" aria-expanded="true" aria-label="Replier Synchronisation" title="Replier Synchronisation">
+              <span class="analysis-collapse-icon" aria-hidden="true">−</span>
+              <h3>Synchronisation</h3>
+            </button>
             <span class="sync-sub">Audio ↔ CSV · GPS ↔ CSV</span>
           </div>
           <div class="analysis-actions">
             <button type="button" class="btn small" data-action="export-sync" disabled title="Enregistre un fichier .sync.json contenant les calages audio et GPS">Export Synchronisation</button>
           </div>
         </div>
-        <div class="sync-body">
+        <div class="sync-body" data-panel-body="sync">
           <section class="sync-section" data-audio-sync-section>
             <div class="analysis-section-head">
               <div class="analysis-section-title-group">
@@ -618,15 +632,54 @@ export class SeriesView {
           </section>
         </div>
       </section>
+      <section class="panel playback-panel">
+        <div class="panel-head playback-head">
+          <button type="button" class="panel-collapse-toggle" data-action="toggle-panel" data-panel="playback" aria-expanded="true" aria-label="Replier Lecture" title="Replier Lecture">
+            <span class="analysis-collapse-icon" aria-hidden="true">−</span>
+            <h3>Lecture</h3>
+          </button>
+          <div class="time-readouts">
+            <div class="time-line"><span class="time-label">Temps relatif</span><span class="time-value mono" data-time-master>00:00.000 / 00:00.000</span></div>
+          </div>
+        </div>
+        <div class="playback-body" data-panel-body="playback">
+          <div class="playback-controls">
+            <div class="transport-buttons" role="group" aria-label="Commandes de lecture">
+              <button type="button" class="btn icon-btn" data-action="play-start" title="Retour au début" aria-label="Retour au début">${ICONS.skipStart}</button>
+              <button type="button" class="btn icon-btn" data-action="play-back" title="Reculer de 5 s (Maj + ←)" aria-label="Reculer de 5 secondes">${ICONS.rewind}</button>
+              <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
+              <button type="button" class="btn icon-btn" data-action="play-forward" title="Avancer de 5 s (Maj + →)" aria-label="Avancer de 5 secondes">${ICONS.forward}</button>
+              <button type="button" class="btn icon-btn" data-action="play-end" title="Aller à la fin" aria-label="Aller à la fin">${ICONS.skipEnd}</button>
+            </div>
+            <div class="sync-controls">
+              <label class="field-inline sync-field">Vitesse
+                <select data-rate>
+                  <option value="0.5">0,5×</option>
+                  <option value="0.75">0,75×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="1.25">1,25×</option>
+                  <option value="1.5">1,5×</option>
+                  <option value="2">2×</option>
+                </select>
+              </label>
+              <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
+            </div>
+          </div>
+          <div class="sync-hint" data-playback-hint>Lecture sur le temps relatif des mesures. Chargez un fichier audio pour activer la synchronisation audio ↔ CSV.</div>
+        </div>
+      </section>
       <section class="panel analysis-panel">
         <div class="panel-head analysis-head">
-          <h3>Analyse</h3>
+          <button type="button" class="panel-collapse-toggle" data-action="toggle-panel" data-panel="analysis" aria-expanded="true" aria-label="Replier Analyse" title="Replier Analyse">
+            <span class="analysis-collapse-icon" aria-hidden="true">−</span>
+            <h3>Analyse</h3>
+          </button>
           <div class="analysis-actions">
             <button type="button" class="btn small primary" data-action="analyse" disabled title="Lancer la transcription puis l’interprétation">Analyser</button>
             <button type="button" class="btn small" data-action="export-pdf" disabled title="Générer le rapport complet PDF (données, transcript, interprétation, graphique et onde audio)">Rapport PDF</button>
           </div>
         </div>
-        <div class="analysis-body">
+        <div class="analysis-body" data-panel-body="analysis">
           <section class="analysis-section">
             <div class="analysis-section-head">
               <div class="analysis-section-title-group">
@@ -680,7 +733,10 @@ export class SeriesView {
       <section class="panel table-panel">
         <div class="panel-head table-head">
           <div class="table-head-title">
-            <h3>Mesures</h3>
+            <button type="button" class="panel-collapse-toggle" data-action="toggle-panel" data-panel="measures" aria-expanded="true" aria-label="Replier Mesures" title="Replier Mesures">
+              <span class="analysis-collapse-icon" aria-hidden="true">−</span>
+              <h3>Mesures</h3>
+            </button>
             <span class="filter-scope-note" title="Les filtres de ce tableau s’appliquent aussi aux courbes des graphiques (principal et par unité)">Les filtres s’appliquent aussi aux courbes des graphiques</span>
           </div>
           <div class="table-head-right">
@@ -690,6 +746,7 @@ export class SeriesView {
             <button type="button" class="btn small" data-action="export-csv" title="Exporter toutes les lignes et colonnes en CSV">Export Mesures</button>
           </div>
         </div>
+        <div class="measure-body" data-panel-body="measures">
         <div class="active-filters hidden" data-active-filters></div>
         <div class="table-scroll" data-table-scroll>
           <div class="table-row table-header-row" data-table-header>
@@ -708,6 +765,7 @@ export class SeriesView {
           <div class="table-spacer" data-table-spacer>
             <div class="table-rows" data-table-rows></div>
           </div>
+        </div>
         </div>
       </section>
       <div class="formula-tooltip hidden" data-formula-tooltip></div>
@@ -887,6 +945,7 @@ export class SeriesView {
     this.applyMainChartCollapsedUi();
     this.setAnalysisSectionCollapsed('transcript', true);
     this.setAnalysisSectionCollapsed('interpretation', true);
+    for (const panel of this.collapsedPanels) this.setPanelCollapsed(panel, true, false);
   }
 
   private initSeriesColumnResizing(): void {
@@ -1055,6 +1114,11 @@ export class SeriesView {
         case 'toggle-main-chart':
           this.toggleMainChart();
           break;
+        case 'toggle-panel': {
+          const panel = target.dataset.panel as PanelKey | undefined;
+          if (panel && panel in PANEL_LABELS) this.togglePanel(panel);
+          break;
+        }
         case 'play':
           this.togglePlayback();
           break;
@@ -2447,6 +2511,33 @@ export class SeriesView {
     if (!this.mainChartCollapsed) {
       requestAnimationFrame(() => this.chart.resize());
     }
+  }
+
+  private setPanelCollapsed(panel: PanelKey, collapsed: boolean, persist = true): void {
+    const body = this.container.querySelector<HTMLElement>(`[data-panel-body="${panel}"]`);
+    const button = this.container.querySelector<HTMLButtonElement>(
+      `[data-action="toggle-panel"][data-panel="${panel}"]`,
+    );
+    if (!body || !button) return;
+    body.classList.toggle('hidden', collapsed);
+    button.setAttribute('aria-expanded', String(!collapsed));
+    const icon = button.querySelector<HTMLElement>('.analysis-collapse-icon');
+    if (icon) icon.textContent = collapsed ? '+' : '−';
+    const label = PANEL_LABELS[panel];
+    const action = collapsed ? 'Déplier' : 'Replier';
+    button.title = `${action} ${label}`;
+    button.setAttribute('aria-label', `${action} ${label}`);
+    if (persist) {
+      if (collapsed) this.collapsedPanels.add(panel);
+      else this.collapsedPanels.delete(panel);
+      saveCollapsedPanels(this.collapsedPanels);
+    }
+  }
+
+  private togglePanel(panel: PanelKey): void {
+    const body = this.container.querySelector<HTMLElement>(`[data-panel-body="${panel}"]`);
+    if (!body) return;
+    this.setPanelCollapsed(panel, !body.classList.contains('hidden'));
   }
 
   private applyUnitChartsCollapsedUi(): void {
