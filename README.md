@@ -81,6 +81,8 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   et par unité) : seuls les points des lignes visibles sont tracés et les
   échelles Y sont recalculées en conséquence. Une mention dans l'en-tête
   **Mesures** et dans la barre des filtres actifs le rappelle à l'utilisateur.
+  Le bouton **Retirer tous les filtres**, à droite de l'en-tête du tableau, les
+  efface tous en une fois.
 - Bouton **Export** (avant le compteur) : télécharge toutes les lignes et colonnes
   du tableau en CSV (`<nom-import>_export.csv`, séparateur `;`, BOM UTF-8), avec
   formule, valeur calculée et unité. Ce fichier est directement réimportable dans
