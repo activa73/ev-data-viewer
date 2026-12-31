@@ -55,6 +55,7 @@ const VEHICLE = {
   year: '2026',
   model: 'Renault 5 E-Tech',
   trim: 'Iconiq',
+  version: '26b',
   battery: '52 kWh',
   country: 'France',
   dongle: 'Vgate vLinker MD',

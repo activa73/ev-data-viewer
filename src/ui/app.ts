@@ -37,6 +37,11 @@ import {
   parseEcus,
   sanitizeEcuContent,
   saveVehicleSettings,
+  VEHICLE_BATTERIES,
+  VEHICLE_COUNTRIES,
+  VEHICLE_MODELS,
+  VEHICLE_TRIMS,
+  VEHICLE_VERSIONS,
   type VehicleSettings,
 } from '../lib/vehicleSettings';
 import { ICONS, escapeHtml, query } from './dom';
@@ -44,6 +49,18 @@ import { LogView } from './logView';
 import { SeriesView, type GpxFileData } from './seriesView';
 
 type Tab = 'series' | 'log';
+
+function optionList(values: readonly string[]): string {
+  return (
+    '<option value="">—</option>' +
+    values
+      .map(
+        (value) =>
+          `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`,
+      )
+      .join('')
+  );
+}
 
 type LibraryFilterKey = 'ecu' | 'did' | 'formula' | 'unit';
 
@@ -232,7 +249,10 @@ export class App {
   private readonly cspFilterSelectAll: HTMLInputElement;
   private readonly cspFilterList: HTMLElement;
   private readonly cspPresenceFilter: HTMLSelectElement;
-  private readonly settingsInputs: Record<string, HTMLInputElement>;
+  private readonly settingsInputs: Record<
+    string,
+    HTMLInputElement | HTMLSelectElement
+  >;
   private readonly ecuFileInput: HTMLInputElement;
   private readonly ecuFileLink: HTMLButtonElement;
   private readonly ecuFileViewerSection: HTMLElement;
@@ -372,16 +392,19 @@ export class App {
                   <input type="text" data-setting="year" placeholder="2025" autocomplete="off" />
                 </label>
                 <label class="settings-field">Modèle
-                  <input type="text" data-setting="model" placeholder="Renault 5 E-Tech" autocomplete="off" />
+                  <select data-setting="model">${optionList(VEHICLE_MODELS)}</select>
                 </label>
                 <label class="settings-field">Finition
-                  <input type="text" data-setting="trim" placeholder="Techno" autocomplete="off" />
+                  <select data-setting="trim">${optionList(VEHICLE_TRIMS)}</select>
                 </label>
-                <label class="settings-field">Batterie
-                  <input type="text" data-setting="battery" placeholder="52 kWh" autocomplete="off" />
+                <label class="settings-field">Version
+                  <select data-setting="version">${optionList(VEHICLE_VERSIONS)}</select>
+                </label>
+                <label class="settings-field">Batterie (kWh)
+                  <select data-setting="battery">${optionList(VEHICLE_BATTERIES)}</select>
                 </label>
                 <label class="settings-field">Pays
-                  <input type="text" data-setting="country" placeholder="France" autocomplete="off" />
+                  <select data-setting="country">${optionList(VEHICLE_COUNTRIES)}</select>
                 </label>
               </div>
               <div class="settings-field settings-field-wide">
@@ -655,10 +678,11 @@ export class App {
     this.cspFilterList = query(root, '[data-csp-popover-list]');
     this.cspPresenceFilter = query(root, '[data-csp-presence-filter]');
     this.settingsInputs = Object.fromEntries(
-      [...root.querySelectorAll<HTMLInputElement>('[data-setting]')].map((input) => [
-        input.dataset.setting ?? '',
-        input,
-      ]),
+      [
+        ...root.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+          '[data-setting]',
+        ),
+      ].map((input) => [input.dataset.setting ?? '', input]),
     );
     this.ecuFileInput = query(root, '[data-ecu-file-input]');
     this.ecuFileLink = query(root, '[data-action="view-ecu-file"]');
@@ -974,19 +998,26 @@ export class App {
         this.closeLibraryFilterPopover();
       }
     });
-    this.settingsOverlay.addEventListener('input', (event) => {
-      const input = event.target as HTMLInputElement | HTMLTextAreaElement;
+    const handleSettingEvent = (event: Event): void => {
+      const input = event.target as
+        | HTMLInputElement
+        | HTMLTextAreaElement
+        | HTMLSelectElement;
       if (input instanceof HTMLTextAreaElement) {
         if (input.dataset.objectDictionary != null) {
           saveCustomObjectDictionaryText(input.value);
         }
         return;
       }
-      const key = input.dataset.setting as keyof VehicleSettings | undefined;
-      if (!key || typeof input.value !== 'string') return;
-      this.settings = { ...this.settings, [key]: input.value };
-      saveVehicleSettings(this.settings);
-    });
+      if (input instanceof HTMLInputElement || input instanceof HTMLSelectElement) {
+        const key = input.dataset.setting as keyof VehicleSettings | undefined;
+        if (!key || typeof input.value !== 'string') return;
+        this.settings = { ...this.settings, [key]: input.value };
+        saveVehicleSettings(this.settings);
+      }
+    };
+    this.settingsOverlay.addEventListener('input', handleSettingEvent);
+    this.settingsOverlay.addEventListener('change', handleSettingEvent);
     this.ecuFileInput.addEventListener('change', () => {
       const file = this.ecuFileInput.files?.[0];
       this.ecuFileInput.value = '';
@@ -1106,7 +1137,17 @@ export class App {
 
   private populateSettingsForm(): void {
     for (const [key, input] of Object.entries(this.settingsInputs)) {
-      input.value = this.settings[key as keyof VehicleSettings] ?? '';
+      const value = this.settings[key as keyof VehicleSettings] ?? '';
+      if (input instanceof HTMLSelectElement && value.trim() !== '') {
+        const exists = [...input.options].some((option) => option.value === value);
+        if (!exists) {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = value;
+          input.append(option);
+        }
+      }
+      input.value = value;
     }
     const objectDictionary = this.root.querySelector<HTMLTextAreaElement>(
       '[data-object-dictionary]',

@@ -1294,12 +1294,13 @@ export function buildInterpretation(
       ['Année', vehicle.year],
       ['Modèle', vehicle.model],
       ['Finition', vehicle.trim],
+      ['Version', vehicle.version],
       ['Batterie', vehicle.battery],
       ['Pays', vehicle.country],
       ['Dongle OBD2', vehicle.dongle],
     ];
     for (const [label, value] of entries) {
-      if (value.trim()) vehicleLines.push(`- ${label} : ${value.trim()}`);
+      if ((value ?? '').trim()) vehicleLines.push(`- ${label} : ${value.trim()}`);
     }
   }
   lines.push('Véhicule');

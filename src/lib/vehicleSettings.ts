@@ -11,6 +11,7 @@ export interface VehicleSettings {
   year: string;
   model: string;
   trim: string;
+  version: string;
   battery: string;
   country: string;
   dongle: string;
@@ -20,10 +21,58 @@ export interface VehicleSettings {
 
 export const ECUS_FILE_ACCEPT = '.txt,text/plain';
 
+export const VEHICLE_MODELS = ['Renault 5 E-Tech'] as const;
+export const VEHICLE_TRIMS = [
+  'Five',
+  'Evolution',
+  'Techno',
+  'Iconic Cinq',
+  'Roland-Garros',
+] as const;
+export const VEHICLE_VERSIONS = ['26', '26b'] as const;
+export const VEHICLE_BATTERIES = ['36.5 kWh', '40 kWh', '52 kWh'] as const;
+export const VEHICLE_COUNTRIES = [
+  'France',
+  'Belgique',
+  'Luxembourg',
+  'Suisse',
+  'Monaco',
+  'Allemagne',
+  'Espagne',
+  'Italie',
+  'Portugal',
+  'Pays-Bas',
+  'Royaume-Uni',
+  'Irlande',
+  'Autriche',
+  'Pologne',
+  'République tchèque',
+  'Slovaquie',
+  'Hongrie',
+  'Slovénie',
+  'Croatie',
+  'Roumanie',
+  'Bulgarie',
+  'Grèce',
+  'Suède',
+  'Norvège',
+  'Danemark',
+  'Finlande',
+  'Estonie',
+  'Lettonie',
+  'Lituanie',
+  'Maroc',
+  'Algérie',
+  'Tunisie',
+  'Canada',
+  'Autre',
+] as const;
+
 export const DEFAULT_VEHICLE_SETTINGS: VehicleSettings = {
   year: '',
   model: '',
   trim: '',
+  version: '',
   battery: '',
   country: '',
   dongle: '',

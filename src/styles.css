@@ -2433,7 +2433,8 @@ select {
   font-weight: 600;
 }
 
-.settings-field input[type='text'] {
+.settings-field input[type='text'],
+.settings-field select {
   padding: 7px 9px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -2463,7 +2464,8 @@ select {
   border-color: var(--accent);
 }
 
-.settings-field input[type='text']:focus {
+.settings-field input[type='text']:focus,
+.settings-field select:focus {
   outline: none;
   border-color: var(--accent);
 }

@@ -1158,6 +1158,7 @@ export async function buildPdfReport(input: PdfReportInput): Promise<Uint8Array>
   addVehicle('Année', vehicle.year);
   addVehicle('Modèle', vehicle.model);
   addVehicle('Finition', vehicle.trim);
+  addVehicle('Version', vehicle.version);
   addVehicle('Batterie', vehicle.battery);
   addVehicle('Pays', vehicle.country);
   addVehicle('Dongle OBD2', vehicle.dongle);

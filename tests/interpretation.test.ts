@@ -95,6 +95,7 @@ describe('buildInterpretation', () => {
         year: '2025',
         model: 'Renault 5 E-Tech',
         trim: 'Techno',
+        version: '26',
         battery: '52 kWh',
         country: 'France',
         dongle: 'Vgate vLinker MC',
