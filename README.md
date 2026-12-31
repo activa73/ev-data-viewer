@@ -142,9 +142,9 @@ restent fixes.
   clé `ECU-DID` (extraite de `NM`, ou à défaut de `HDR`/`CMD`), paramètre, commande,
   **formule CSP de base (`FR`)**, **formule convertie**, **formule actuelle**
   (celle déjà présente dans la bibliothèque pour ce couple, avec choix
-  **Garder l’actuelle** / **Remplacer par la convertie**), **unité éditable** (code
-  `UN` affiché à titre indicatif), statut et colonne
-  **Exporter vers la bibliothèque** avec une case à cocher par ligne.
+  **Garder l’actuelle** / **Remplacer par la convertie**), **unité éditable**
+  (préremplie d’après le code `UN` quand la correspondance est connue), statut et
+  colonne **Exporter vers la bibliothèque** avec une case à cocher par ligne.
   Les lignes dont le couple `ECU-DID` possède déjà une formule sont surlignées et
   leur formule actuelle est affichée.
 - La conversion traduit les octets Car Scanner en `byte(n)` (`A` = `byte(0)`, `B` =
@@ -160,10 +160,11 @@ restent fixes.
   coche automatiquement la ligne. En cas de doublon `ECU-DID`, la dernière ligne
   cochée l'emporte.
 - La colonne **Unité** est préremplie avec l'unité déjà enregistrée dans la
-  bibliothèque pour ce couple `ECU-DID`, puis reste modifiable. Seuls les champs non
-  vides sont exportés ; les codes `UN` de Car Scanner ne sont pas convertis
-  automatiquement car leur correspondance avec les unités de l'application n'est pas
-  fiable.
+  bibliothèque pour ce couple `ECU-DID`, sinon avec la correspondance connue
+  `UN → unité` (km/h, km, tr/min, °, V, Nm, %, °C, s, min, kΩ, Hz, m/s², kW, bar,
+  mV, W, h, A, kWh, Wh, Ah, hPa, °/s). Le champ reste modifiable ; les codes `UN`
+  génériques (`0`) ou inconnus laissent le champ vide. Seuls les champs non vides
+  sont exportés.
 
 ### Interface
 

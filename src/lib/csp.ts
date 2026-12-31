@@ -30,6 +30,46 @@ export interface CspConversion {
   error: string | null;
 }
 
+/**
+ * Correspondances connues entre les codes d'unité numériques Car Scanner (`UN`)
+ * et les libellés lisibles utilisés dans l'application. Les codes absents ou `0`
+ * (générique) ne sont pas convertis et restent modifiables dans le tableau.
+ */
+const CSP_UNIT_BY_CODE: Readonly<Record<number, string>> = {
+  1: 'km/h',
+  3: 'km',
+  6: 'tr/min',
+  7: '°',
+  10: 'V',
+  13: 'Nm',
+  14: '%',
+  15: '°C',
+  17: 's',
+  18: 'min',
+  27: 'kΩ',
+  30: 'Hz',
+  42: 'm/s²',
+  43: 'm/s²',
+  46: 'kW',
+  48: 'bar',
+  49: 'mV',
+  53: 'W',
+  54: 'h',
+  57: 'min',
+  59: 'A',
+  60: 'kWh',
+  61: 'Wh',
+  62: 'Ah',
+  69: 'hPa',
+  71: '°/s',
+};
+
+/** Retourne l'unité lisible associée à un code `UN`, ou une chaîne vide si inconnue. */
+export function cspUnitLabel(unitCode: number | null): string {
+  if (unitCode == null) return '';
+  return CSP_UNIT_BY_CODE[unitCode] ?? '';
+}
+
 function byteIndex(name: string): number {
   let value = 0;
   for (const char of name) {

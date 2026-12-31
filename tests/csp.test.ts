@@ -3,6 +3,7 @@ import {
   buildCspLibraryFormulas,
   buildCspLibraryUnits,
   convertCspFormula,
+  cspUnitLabel,
   parseCspFile,
 } from '../src/lib/csp';
 import { evaluateFormula } from '../src/lib/formula';
@@ -58,6 +59,32 @@ describe('convertCspFormula', () => {
     });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.value).toBeCloseTo(100, 6);
+  });
+});
+
+describe('cspUnitLabel', () => {
+  it('retourne les unités lisibles des codes UN connus', () => {
+    expect(cspUnitLabel(1)).toBe('km/h');
+    expect(cspUnitLabel(3)).toBe('km');
+    expect(cspUnitLabel(6)).toBe('tr/min');
+    expect(cspUnitLabel(10)).toBe('V');
+    expect(cspUnitLabel(14)).toBe('%');
+    expect(cspUnitLabel(15)).toBe('°C');
+    expect(cspUnitLabel(17)).toBe('s');
+    expect(cspUnitLabel(18)).toBe('min');
+    expect(cspUnitLabel(46)).toBe('kW');
+    expect(cspUnitLabel(53)).toBe('W');
+    expect(cspUnitLabel(54)).toBe('h');
+    expect(cspUnitLabel(57)).toBe('min');
+    expect(cspUnitLabel(59)).toBe('A');
+    expect(cspUnitLabel(60)).toBe('kWh');
+    expect(cspUnitLabel(69)).toBe('hPa');
+  });
+
+  it('laisse vide les codes génériques ou inconnus', () => {
+    expect(cspUnitLabel(0)).toBe('');
+    expect(cspUnitLabel(999)).toBe('');
+    expect(cspUnitLabel(null)).toBe('');
   });
 });
 

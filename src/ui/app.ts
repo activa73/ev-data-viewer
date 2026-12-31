@@ -5,6 +5,7 @@ import { formatFileSize, formatOffsetMs } from '../lib/format';
 import {
   buildCspLibraryFormulas,
   buildCspLibraryUnits,
+  cspUnitLabel,
   parseCspFile,
   type CspEntry,
   type CspFormulaChoice,
@@ -812,7 +813,11 @@ export class App {
             this.cspChoices.set(entry.index, 'keep');
           }
         }
-        this.cspUnits.set(entry.index, existingUnit);
+        const proposedUnit = cspUnitLabel(entry.unitCode);
+        this.cspUnits.set(
+          entry.index,
+          existingUnit.trim() !== '' ? existingUnit : proposedUnit,
+        );
       }
       this.renderCspTable(entries);
       this.updateCspSelectionUi();
@@ -951,17 +956,14 @@ export class App {
         'aria-label',
         `Unité pour ${entry.key || entry.name}`,
       );
+      const mappedUnit = cspUnitLabel(entry.unitCode);
       unitInput.title =
         entry.unitCode != null
-          ? `Code UN Car Scanner : ${entry.unitCode} (unité modifiable)`
+          ? mappedUnit
+            ? `Unité proposée depuis le code Car Scanner UN ${entry.unitCode} — modifiable`
+            : `Code Car Scanner UN ${entry.unitCode} sans correspondance connue — modifiable`
           : 'Unité associée au couple ECU-DID';
       unitCell.appendChild(unitInput);
-      if (entry.unitCode != null) {
-        const unitCode = document.createElement('div');
-        unitCode.className = 'csp-unit-code';
-        unitCode.textContent = `UN ${entry.unitCode}`;
-        unitCell.appendChild(unitCode);
-      }
       tr.appendChild(unitCell);
 
       const status = entry.exportable ? 'Convertible' : (entry.conversionError ?? 'Non convertible');

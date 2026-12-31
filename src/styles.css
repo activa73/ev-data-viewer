@@ -2954,14 +2954,6 @@ body.col-resizing {
   cursor: not-allowed;
 }
 
-.csp-unit-code {
-  margin-top: 3px;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 9px;
-  text-align: center;
-}
-
 .csp-status-cell {
   font-size: 10px;
   line-height: 1.3;
