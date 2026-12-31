@@ -277,6 +277,8 @@ export class SeriesView {
   private readonly datasetRow: HTMLElement;
   private readonly audioStatsBlock: HTMLElement;
   private readonly audioPanel: HTMLElement;
+  private readonly syncPanel: HTMLElement;
+  private readonly playbackHintEl: HTMLElement;
   private readonly transcribeBtn: HTMLButtonElement;
   private readonly analyseBtn: HTMLButtonElement;
   private readonly interpretBtn: HTMLButtonElement;
@@ -415,15 +417,38 @@ export class SeriesView {
           </aside>
         </div>
       </section>
-      <section class="panel sync-panel">
+      <section class="panel playback-panel">
         <div class="sync-row">
           <div class="sync-head">
             <div class="sync-head-main">
               <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
-              <div class="sync-title">Synchronisation <span class="muted">audio ↔ CSV</span></div>
+              <div class="sync-title">Lecture <span class="muted">audio et temps relatif</span></div>
             </div>
             <div class="time-readouts">
               <div class="time-line"><span class="time-label">Temps relatif</span><span class="time-value mono" data-time-master>00:00.000 / 00:00.000</span></div>
+            </div>
+          </div>
+          <div class="sync-controls">
+            <label class="field-inline sync-field">Vitesse
+              <select data-rate>
+                <option value="0.5">0,5×</option>
+                <option value="0.75">0,75×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.25">1,25×</option>
+                <option value="1.5">1,5×</option>
+                <option value="2">2×</option>
+              </select>
+            </label>
+            <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
+          </div>
+          <div class="sync-hint" data-playback-hint>Lecture sur le temps relatif des mesures. Chargez un fichier audio pour activer la synchronisation audio ↔ CSV.</div>
+        </div>
+      </section>
+      <section class="panel sync-panel hidden" data-sync-panel>
+        <div class="sync-row">
+          <div class="sync-head">
+            <div class="sync-head-main">
+              <div class="sync-title">Synchronisation <span class="muted">audio ↔ CSV</span></div>
             </div>
           </div>
           <div class="sync-controls">
@@ -441,17 +466,6 @@ export class SeriesView {
             <button type="button" class="btn small primary" data-action="anchor" disabled title="Cale la ligne sélectionnée sur la position audio actuelle">Caler ici</button>
             <button type="button" class="btn small" data-action="reset-offset" title="Remet l'offset à 0">0</button>
             <span class="sync-sep"></span>
-            <label class="field-inline sync-field">Vitesse
-              <select data-rate>
-                <option value="0.5">0,5×</option>
-                <option value="0.75">0,75×</option>
-                <option value="1" selected>1×</option>
-                <option value="1.25">1,25×</option>
-                <option value="1.5">1,5×</option>
-                <option value="2">2×</option>
-              </select>
-            </label>
-            <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
             <button type="button" class="btn small sync-export" data-action="export-sync" disabled title="Enregistre un fichier .sync.json à conserver avec le CSV et l'audio">Export Synchronisation</button>
           </div>
           <div class="sync-hint" data-sync-hint></div>
@@ -610,6 +624,8 @@ export class SeriesView {
     this.datasetRow = query(container, '[data-dataset-row]');
     this.audioStatsBlock = query(container, '[data-audio-block]');
     this.audioPanel = query(container, '.audio-panel');
+    this.syncPanel = query(container, '[data-sync-panel]');
+    this.playbackHintEl = query(container, '[data-playback-hint]');
     this.transcribeBtn = query(container, '[data-action="transcribe"]');
     this.analyseBtn = query(container, '[data-action="analyse"]');
     this.interpretBtn = query(container, '[data-action="interpret"]');
@@ -2450,6 +2466,8 @@ export class SeriesView {
     this.playBtn.disabled = false;
     this.transcribeBtn.disabled = !hasAudio || this.transcribing;
     this.audioPanel.classList.toggle('hidden', !hasAudio);
+    this.syncPanel.classList.toggle('hidden', !hasAudio);
+    this.playbackHintEl.classList.toggle('hidden', hasAudio);
     this.audioStatsBlock.classList.toggle('hidden', !hasAudio);
     this.datasetRow.classList.toggle('no-audio', !hasAudio);
     if (!hasAudio && !this.timelinePlaying) this.playBtn.classList.remove('playing');
@@ -2904,8 +2922,7 @@ export class SeriesView {
       this.offsetInput.value = hasAudio ? String(Math.round(this.offsetSec * 1000)) : '0';
     }
     if (!hasAudio) {
-      this.syncHintEl.textContent =
-        'Lecture sur le temps relatif des mesures. Chargez un fichier audio pour le synchroniser.';
+      this.syncHintEl.textContent = '';
     } else if (this.selectedRowIndex == null) {
       this.syncHintEl.textContent =
         'Sélectionnez une ligne du tableau, positionnez l’audio sur l’onde, puis « Caler ici » pour caler cette ligne. ' +
