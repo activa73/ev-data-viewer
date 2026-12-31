@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCspLibraryFormulas,
+  buildCspLibraryUnits,
   convertCspFormula,
   parseCspFile,
 } from '../src/lib/csp';
@@ -144,6 +145,22 @@ describe('parseCspFile', () => {
     });
     expect(buildCspLibraryFormulas(entries, new Set([1]))).toEqual({
       'DA-F49A': 'byte(1)',
+    });
+  });
+
+  it('exporte uniquement les unités renseignées des lignes cochées', () => {
+    const entries = parseCspFile(sample);
+    const units = new Map<number, string>([
+      [0, ' % '],
+      [1, ''],
+      [2, '   '],
+      [3, 'kW'],
+    ]);
+    expect(buildCspLibraryUnits(entries, new Set([0, 1, 2]), units)).toEqual({
+      'DA-F4BE': '%',
+    });
+    expect(buildCspLibraryUnits(entries, new Set([0, 1, 2, 3]), units)).toEqual({
+      'DA-F4BE': '%',
     });
   });
 });

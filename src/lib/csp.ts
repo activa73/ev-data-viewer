@@ -206,3 +206,22 @@ export function buildCspLibraryFormulas(
   }
   return formulas;
 }
+
+/**
+ * Construit les unités à écrire dans la bibliothèque pour les lignes cochées.
+ * Les champs vides ou composés uniquement d'espaces sont ignorés.
+ */
+export function buildCspLibraryUnits(
+  entries: readonly CspEntry[],
+  selectedIndices: ReadonlySet<number>,
+  unitsByIndex: ReadonlyMap<number, string>,
+): Record<string, string> {
+  const units: Record<string, string> = {};
+  for (const entry of entries) {
+    if (!entry.exportable || !selectedIndices.has(entry.index)) continue;
+    const unit = (unitsByIndex.get(entry.index) ?? '').trim();
+    if (unit === '') continue;
+    units[entry.key] = unit;
+  }
+  return units;
+}

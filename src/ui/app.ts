@@ -2,7 +2,12 @@ import { AudioPlayer } from '../audio/audioPlayer';
 import { detectCsvKind, dragHasFiles, isAudioFileName } from '../lib/detect';
 import { saveTextWithPicker } from '../lib/fileSave';
 import { formatFileSize, formatOffsetMs } from '../lib/format';
-import { buildCspLibraryFormulas, parseCspFile, type CspEntry } from '../lib/csp';
+import {
+  buildCspLibraryFormulas,
+  buildCspLibraryUnits,
+  parseCspFile,
+  type CspEntry,
+} from '../lib/csp';
 import { isInterpretationReport } from '../lib/interpretation';
 import { isEcuDidKey } from '../lib/libraryKeys';
 import { parseCsvOffThread } from '../lib/parseClient';
@@ -128,6 +133,7 @@ export class App {
   private pendingInterpretation: { fileName: string; content: string } | null = null;
   private cspEntries: CspEntry[] = [];
   private readonly cspSelected = new Set<number>();
+  private readonly cspUnits = new Map<number, string>();
   private busyDepth = 0;
   private dragDepth = 0;
 
@@ -245,7 +251,7 @@ export class App {
                   <button type="button" class="btn small" data-action="export-library">Exporter la bibliothèque</button>
                   <button type="button" class="btn small" data-action="import-library">Importer une bibliothèque (.json ou .csp)</button>
                 </div>
-                <span class="settings-hint">Sauvegarde et restauration des formules et unités associées aux couples ECU/DID. Un fichier Car Scanner (.csp) ouvre un tableau permettant de choisir les formules à exporter vers la bibliothèque.</span>
+                <span class="settings-hint">Sauvegarde et restauration des formules et unités associées aux couples ECU/DID. Un fichier Car Scanner (.csp) ouvre un tableau permettant de choisir les formules et unités à exporter vers la bibliothèque.</span>
               </div>
               <div class="settings-actions">
                 <span class="settings-saved" data-settings-saved>Enregistré localement</span>
@@ -351,6 +357,7 @@ export class App {
                   <th>Commande</th>
                   <th>Formule CSP</th>
                   <th>Formule convertie</th>
+                  <th>Unité</th>
                   <th>Statut</th>
                   <th class="csp-check-col">Exporter vers la bibliothèque</th>
                 </tr>
@@ -359,7 +366,7 @@ export class App {
             </table>
           </div>
           <div class="modal-actions csp-actions">
-            <span class="csp-foot-note">Les unités (UN) ne sont pas exportées automatiquement. En cas de doublon ECU-DID, la dernière ligne cochée est retenue.</span>
+            <span class="csp-foot-note">Les unités saisies dans la colonne Unité sont exportées avec les formules (les champs vides sont ignorés). En cas de doublon ECU-DID, la dernière ligne cochée est retenue.</span>
             <button type="button" class="btn small" data-action="close-csp">Fermer</button>
           </div>
         </div>
@@ -484,6 +491,13 @@ export class App {
       if (input.checked) this.cspSelected.add(entryIndex);
       else this.cspSelected.delete(entryIndex);
       this.updateCspSelectionUi();
+    });
+    this.cspOverlay.addEventListener('input', (event) => {
+      const input = (event.target as HTMLElement).closest<HTMLInputElement>('[data-csp-unit]');
+      if (!input) return;
+      const entryIndex = Number(input.dataset.cspUnit);
+      if (!Number.isInteger(entryIndex)) return;
+      this.cspUnits.set(entryIndex, input.value);
     });
     this.settingsOverlay.addEventListener('input', (event) => {
       const input = event.target as HTMLInputElement;
@@ -747,6 +761,18 @@ export class App {
       const entries = parseCspFile(await file.text());
       this.cspEntries = entries;
       this.cspSelected.clear();
+      this.cspUnits.clear();
+      for (const entry of entries) {
+        let existingUnit = '';
+        if (entry.key) {
+          try {
+            existingUnit = localStorage.getItem(`${UNIT_KEY_PREFIX}${entry.key}`) ?? '';
+          } catch {
+            existingUnit = '';
+          }
+        }
+        this.cspUnits.set(entry.index, existingUnit);
+      }
       this.renderCspTable(entries);
       this.updateCspSelectionUi();
       this.cspOverlay.classList.remove('hidden');
@@ -826,6 +852,34 @@ export class App {
       if (entry.conversionError) convertedCode.title = entry.conversionError;
       addCell('csp-formula-cell csp-converted-cell', convertedCode, entry.convertedFormula ?? '');
 
+      const unitCell = document.createElement('td');
+      unitCell.className = 'csp-unit-cell';
+      const unitInput = document.createElement('input');
+      unitInput.type = 'text';
+      unitInput.className = 'csp-unit-input';
+      unitInput.value = this.cspUnits.get(entry.index) ?? '';
+      unitInput.placeholder = 'ex. kW';
+      unitInput.dataset.cspUnit = String(entry.index);
+      unitInput.disabled = !entry.exportable;
+      unitInput.spellcheck = false;
+      unitInput.autocomplete = 'off';
+      unitInput.setAttribute(
+        'aria-label',
+        `Unité pour ${entry.key || entry.name}`,
+      );
+      unitInput.title =
+        entry.unitCode != null
+          ? `Code UN Car Scanner : ${entry.unitCode} (unité modifiable)`
+          : 'Unité associée au couple ECU-DID';
+      unitCell.appendChild(unitInput);
+      if (entry.unitCode != null) {
+        const unitCode = document.createElement('div');
+        unitCode.className = 'csp-unit-code';
+        unitCode.textContent = `UN ${entry.unitCode}`;
+        unitCell.appendChild(unitCode);
+      }
+      tr.appendChild(unitCell);
+
       const status = entry.exportable ? 'Convertible' : (entry.conversionError ?? 'Non convertible');
       const statusCell = addCell(
         entry.exportable ? 'csp-status-ok' : 'csp-status-error',
@@ -881,6 +935,7 @@ export class App {
 
   private exportCspToLibrary(): void {
     const formulas = buildCspLibraryFormulas(this.cspEntries, this.cspSelected);
+    const units = buildCspLibraryUnits(this.cspEntries, this.cspSelected, this.cspUnits);
     const keys = Object.keys(formulas);
     if (keys.length === 0) {
       this.toast('Aucune formule sélectionnée à exporter.', 'info');
@@ -893,11 +948,17 @@ export class App {
         if (localStorage.getItem(storageKey) !== null) overwritten++;
         localStorage.setItem(storageKey, formulas[key]);
       }
+      let unitCount = 0;
+      for (const [key, unit] of Object.entries(units)) {
+        localStorage.setItem(`${UNIT_KEY_PREFIX}${key}`, unit);
+        unitCount++;
+      }
       this.seriesView?.reloadFormulaLibrary();
       this.logView?.reloadFormulaLibrary();
       this.closeCspModal();
       this.toast(
         `Bibliothèque mise à jour : ${keys.length} formule(s) exportée(s)` +
+          (unitCount > 0 ? ` et ${unitCount} unité(s)` : '') +
           (overwritten > 0 ? ` (${overwritten} remplacée(s))` : '') +
           '.',
         'success',
@@ -915,6 +976,7 @@ export class App {
     this.cspOverlay.classList.add('hidden');
     this.cspEntries = [];
     this.cspSelected.clear();
+    this.cspUnits.clear();
     this.cspTableBody.replaceChildren();
   }
 
