@@ -375,6 +375,7 @@ export class SeriesView {
   private readonly transcriptSearchCountEl: HTMLElement;
   private readonly transcriptEl: HTMLElement;
   private readonly interpretationWrap: HTMLElement;
+  private readonly interpretationStatusEl: HTMLElement;
   private readonly interpretationSynthesisEl: HTMLElement;
   private readonly interpretationEl: HTMLTextAreaElement;
   private readonly transcriptToggleBtn: HTMLButtonElement;
@@ -738,6 +739,7 @@ export class SeriesView {
               </div>
             </div>
             <div class="analysis-section-body hidden" id="analysis-interpretation-body" data-interpretation-body>
+              <div class="analysis-status hidden" data-interpretation-status></div>
               <div class="interpretation-wrap hidden" data-interpretation-wrap>
                 <div class="interpretation-hint">Cliquez sur une ligne horodatée du rapport ou sur une carte ci-dessous pour positionner la lecture et la carte GPS.</div>
                 <div class="interpretation-synthesis hidden" data-interpretation-synthesis></div>
@@ -909,6 +911,7 @@ export class SeriesView {
     this.transcriptSearchCountEl = query(container, '[data-transcript-search-count]');
     this.transcriptEl = query(container, '[data-transcript]');
     this.interpretationWrap = query(container, '[data-interpretation-wrap]');
+    this.interpretationStatusEl = query(container, '[data-interpretation-status]');
     this.interpretationSynthesisEl = query(
       container,
       '[data-interpretation-synthesis]',
@@ -3305,6 +3308,8 @@ export class SeriesView {
     this.interpretationEl.value = '';
     this.interpretationEl.style.height = '';
     this.interpretationWrap.classList.add('hidden');
+    this.interpretationStatusEl.textContent = '';
+    this.interpretationStatusEl.classList.add('hidden');
     this.interpretationSynthesisEl.classList.add('hidden');
     this.interpretationSynthesisEl.replaceChildren();
     this.exportInterpretationBtn.disabled = true;
@@ -3470,6 +3475,8 @@ export class SeriesView {
     this.interpretationSynthesisEl.classList.add('hidden');
     this.interpretationSynthesisEl.replaceChildren();
     this.interpretationWrap.classList.remove('hidden');
+    this.interpretationStatusEl.textContent = '';
+    this.interpretationStatusEl.classList.add('hidden');
     this.exportInterpretationBtn.disabled = false;
     this.interpretationEl.title = `${fileName} — cliquez sur une ligne horodatée pour positionner la lecture et la carte GPS`;
     this.setAnalysisSectionCollapsed('interpretation', false);
@@ -3647,6 +3654,7 @@ export class SeriesView {
       this.callbacks.onToast('Aucune donnée à interpréter.', 'error');
       return;
     }
+    const started = performance.now();
     const vehicle = loadVehicleSettings();
     const ecus = vehicle.ecuFileContent ? parseEcus(vehicle.ecuFileContent) : [];
     const formulas = Object.fromEntries(this.formulas);
@@ -3662,14 +3670,18 @@ export class SeriesView {
       audioOffsetSec: this.player.track ? this.offsetSec : undefined,
       objectDictionary: loadCustomObjectDictionary(),
     });
+    const elapsed = (performance.now() - started) / 1000;
+    const durationLabel = this.formatOperationDuration(elapsed);
     this.currentInterpretation = result.text;
     this.interpretationEl.value = result.text;
     this.renderInterpretationSynthesis(result);
     this.interpretationWrap.classList.remove('hidden');
+    this.interpretationStatusEl.textContent = `Interprétation terminée · ${durationLabel}.`;
+    this.interpretationStatusEl.classList.remove('hidden');
     this.exportInterpretationBtn.disabled = false;
     this.setAnalysisSectionCollapsed('interpretation', false);
     this.resizeInterpretation();
-    if (notify) this.callbacks.onToast('Interprétation générée.', 'success');
+    if (notify) this.callbacks.onToast(`Interprétation générée · ${durationLabel}.`, 'success');
     if (scroll) {
       requestAnimationFrame(() => {
         this.interpretationWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -3951,7 +3963,7 @@ export class SeriesView {
     this.transcriptProgressLabelEl.textContent = '0 %';
   }
 
-  private formatTranscriptionDuration(seconds: number): string {
+  private formatOperationDuration(seconds: number): string {
     if (!Number.isFinite(seconds) || seconds < 0) return '—';
     if (seconds < 60) {
       return `${seconds.toFixed(1).replace('.', ',')} s`;
@@ -4039,7 +4051,7 @@ export class SeriesView {
             ? [{ startSec: 0, endSec: null, text: fallbackText }]
             : [];
       const elapsed = (performance.now() - transcriptionStarted) / 1000;
-      const durationLabel = this.formatTranscriptionDuration(elapsed);
+      const durationLabel = this.formatOperationDuration(elapsed);
       if (segments.length > 0) {
         this.renderTranscriptSegments(segments);
         this.transcriptStatusEl.textContent = `Transcription terminée · ${segments.length} séquence(s) · ${durationLabel}.`;
