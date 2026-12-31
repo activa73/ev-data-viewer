@@ -33,7 +33,7 @@ import {
 import { evaluateFormula, formatComputedValue } from '../lib/formula';
 import { buildInterpretation } from '../lib/interpretation';
 import { computeParameterScaleRange } from '../lib/parseSeries';
-import { buildPdfReport } from '../lib/pdfReport';
+import { buildPdfReport, type PdfReportSections } from '../lib/pdfReport';
 import { loadVehicleSettings, parseEcus } from '../lib/vehicleSettings';
 import {
   attachResizeHandle,
@@ -415,6 +415,7 @@ export class SeriesView {
   private readonly filterSelectAllInput: HTMLInputElement;
   private readonly filterPopoverListEl: HTMLElement;
   private readonly dialogEl: HTMLElement;
+  private readonly pdfDialogEl: HTMLElement;
   private readonly dialogBodyEl: HTMLElement;
   private readonly dialogConfirmBtn: HTMLButtonElement;
   private readonly dialogCancelBtn: HTMLButtonElement;
@@ -672,7 +673,7 @@ export class SeriesView {
           </button>
           <div class="analysis-actions">
             <button type="button" class="btn small primary" data-action="analyse" disabled title="Lancer la transcription puis l’interprétation">Analyser</button>
-            <button type="button" class="btn small" data-action="export-pdf" disabled title="Générer le rapport complet PDF (données, transcript, interprétation, graphique et onde audio)">Rapport PDF</button>
+            <button type="button" class="btn small" data-action="export-pdf" disabled title="Choisir le contenu et générer le rapport PDF">Rapport PDF</button>
           </div>
         </div>
         <div class="analysis-body" data-panel-body="analysis">
@@ -808,6 +809,43 @@ export class SeriesView {
           </div>
         </div>
       </div>
+      <div class="modal-overlay hidden" data-pdf-dialog>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pdf-dialog-title">
+          <div class="modal-head">
+            <h3 id="pdf-dialog-title">Contenu du rapport PDF</h3>
+            <button type="button" class="btn icon-btn" data-pdf-dialog-close title="Fermer" aria-label="Fermer">${ICONS.close}</button>
+          </div>
+          <div class="modal-body">
+            <div class="pdf-options">
+              <label class="pdf-option">
+                <input type="checkbox" data-pdf-option="gps" checked />
+                <span><strong>GPS</strong><small data-pdf-hint="Trajet, drapeaux départ/arrivée, distance et durée">Trajet, drapeaux départ/arrivée, distance et durée</small></span>
+              </label>
+              <label class="pdf-option">
+                <input type="checkbox" data-pdf-option="transcript" checked />
+                <span><strong>Transcription</strong><small data-pdf-hint="Texte du transcript synchronisé">Texte du transcript synchronisé</small></span>
+              </label>
+              <label class="pdf-option">
+                <input type="checkbox" data-pdf-option="interpretation" checked />
+                <span><strong>Interprétation</strong><small data-pdf-hint="Rapport d’interprétation rédigé">Rapport d’interprétation rédigé</small></span>
+              </label>
+              <label class="pdf-option">
+                <input type="checkbox" data-pdf-option="measures" checked />
+                <span><strong>Mesures</strong><small data-pdf-hint="Synthèse des données, valeurs moyennes et chronologie des changements">Synthèse des données, valeurs moyennes et chronologie des changements</small></span>
+              </label>
+              <label class="pdf-option">
+                <input type="checkbox" data-pdf-option="charts" checked />
+                <span><strong>Graphiques</strong><small data-pdf-hint="Graphique principal, graphiques par unité et onde audio">Graphique principal, graphiques par unité et onde audio</small></span>
+              </label>
+            </div>
+            <div class="dialog-note" data-pdf-options-note></div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn" data-pdf-dialog-cancel>Annuler</button>
+            <button type="button" class="btn primary" data-pdf-dialog-confirm>Générer le PDF</button>
+          </div>
+        </div>
+      </div>
     `;
 
     this.statRows = query(container, '[data-stat="rows"]');
@@ -876,6 +914,7 @@ export class SeriesView {
     this.filterSelectAllInput = query(container, '[data-filter-select-all]');
     this.filterPopoverListEl = query(container, '[data-popover-list]');
     this.dialogEl = query(container, '[data-delete-dialog]');
+    this.pdfDialogEl = query(container, '[data-pdf-dialog]');
     this.dialogBodyEl = query(container, '[data-dialog-body]');
     this.dialogConfirmBtn = query(container, '[data-dialog-confirm]');
     this.dialogCancelBtn = query(container, '[data-dialog-cancel]');
@@ -1190,7 +1229,7 @@ export class SeriesView {
           void this.exportInterpretation();
           break;
         case 'export-pdf':
-          void this.exportPdfReport();
+          this.openPdfDialog();
           break;
         default:
           break;
@@ -1371,6 +1410,17 @@ export class SeriesView {
       }
       if (target.closest('[data-dialog-confirm]')) this.confirmDeleteRows();
     });
+    this.pdfDialogEl.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (
+        target === this.pdfDialogEl ||
+        target.closest('[data-pdf-dialog-cancel], [data-pdf-dialog-close]')
+      ) {
+        this.closePdfDialog();
+        return;
+      }
+      if (target.closest('[data-pdf-dialog-confirm]')) this.confirmPdfDialog();
+    });
     this.tableRows.addEventListener('input', (event) => {
       const target = event.target as HTMLElement;
       if (target.matches('.formula-input')) {
@@ -1467,6 +1517,13 @@ export class SeriesView {
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (!this.active || this.destroyed) return;
+    if (!this.pdfDialogEl.classList.contains('hidden')) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.closePdfDialog();
+      }
+      return;
+    }
     if (this.pendingDeleteIndexes != null) {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -3314,7 +3371,71 @@ export class SeriesView {
     }
   }
 
-  private async exportPdfReport(): Promise<void> {
+  private openPdfDialog(): void {
+    if (!this.series) return;
+    const inputs = [
+      ...this.pdfDialogEl.querySelectorAll<HTMLInputElement>('[data-pdf-option]'),
+    ];
+    const hasGps = this.gpx != null;
+    const hasTranscript = this.currentTranscript.length > 0;
+    for (const input of inputs) {
+      const option = input.dataset.pdfOption;
+      const disabled =
+        (option === 'gps' && !hasGps) ||
+        (option === 'transcript' && !hasTranscript);
+      input.disabled = disabled;
+      input.checked = !disabled;
+      const card = input.closest<HTMLElement>('.pdf-option');
+      card?.classList.toggle('disabled', disabled);
+      const hint = card?.querySelector<HTMLElement>('small');
+      if (hint) {
+        const base = hint.dataset.pdfHint ?? hint.textContent ?? '';
+        hint.dataset.pdfHint = base;
+        if (option === 'gps' && !hasGps) hint.textContent = 'Aucun fichier GPX chargé';
+        else if (option === 'transcript' && !hasTranscript) {
+          hint.textContent = 'Aucun transcript chargé';
+        } else {
+          hint.textContent = base;
+        }
+      }
+    }
+    const note = this.pdfDialogEl.querySelector<HTMLElement>('[data-pdf-options-note]');
+    if (note) {
+      note.textContent =
+        'Les sections Véhicule, Fichiers analysés et Calculateurs concernés sont toujours incluses. ' +
+        'Les options sans contenu disponible sont désactivées.';
+    }
+    this.pdfDialogEl.classList.remove('hidden');
+    const firstEnabled = inputs.find((input) => !input.disabled);
+    const confirm = this.pdfDialogEl.querySelector<HTMLButtonElement>(
+      '[data-pdf-dialog-confirm]',
+    );
+    (firstEnabled ?? confirm)?.focus();
+  }
+
+  private closePdfDialog(): void {
+    this.pdfDialogEl.classList.add('hidden');
+  }
+
+  private confirmPdfDialog(): void {
+    const sections: PdfReportSections = {
+      gps: false,
+      transcript: false,
+      interpretation: false,
+      measures: false,
+      charts: false,
+    };
+    for (const input of this.pdfDialogEl.querySelectorAll<HTMLInputElement>(
+      '[data-pdf-option]',
+    )) {
+      const key = input.dataset.pdfOption as keyof PdfReportSections | undefined;
+      if (key && key in sections) sections[key] = input.checked;
+    }
+    this.closePdfDialog();
+    void this.exportPdfReport(sections);
+  }
+
+  private async exportPdfReport(sections: PdfReportSections): Promise<void> {
     const series = this.series;
     if (!series) return;
     const fileName = `${series.fileName.replace(/\.csv$/i, '')}_Rapport.pdf`;
@@ -3383,6 +3504,10 @@ export class SeriesView {
         rawKeys: new Set(this.rawKeys),
         calcKeys: new Set(this.calcKeys),
         audio,
+        sections,
+        gpx: this.gpx
+          ? { fileName: this.gpx.name, track: this.gpx.track }
+          : null,
       });
       const result = destination
         ? await destination.write(bytes)

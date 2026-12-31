@@ -6,9 +6,11 @@ import {
   type PDFPage,
   type RGB,
 } from 'pdf-lib';
+import { niceStep } from './chartMath';
 import { groupVisibleCurvesByUnit } from './chartGroups';
 import { formatNumber } from './format';
 import { evaluateFormula } from './formula';
+import { mercatorX, mercatorY, type GpxTrack } from './gpx';
 import type { InterpretationResult } from './interpretation';
 import { formatClock, formatTimestampLocal } from './time';
 import type { ParameterSeries, SeriesData } from './types';
@@ -25,6 +27,19 @@ export interface PdfAudioInfo {
   peaks: Float32Array | null;
 }
 
+export interface PdfGpsInput {
+  fileName: string;
+  track: GpxTrack;
+}
+
+export interface PdfReportSections {
+  gps: boolean;
+  transcript: boolean;
+  interpretation: boolean;
+  measures: boolean;
+  charts: boolean;
+}
+
 export interface PdfReportInput {
   series: SeriesData;
   interpretation: InterpretationResult;
@@ -37,6 +52,8 @@ export interface PdfReportInput {
   rawKeys: Set<string>;
   calcKeys: Set<string>;
   audio: PdfAudioInfo | null;
+  gpx?: PdfGpsInput | null;
+  sections?: Partial<PdfReportSections>;
   generatedAt?: Date;
 }
 
@@ -725,12 +742,362 @@ function drawWaveformPage(
   }
 }
 
+function toRadians(degrees: number): number {
+  return (degrees * Math.PI) / 180;
+}
+
+function formatGpsDistance(meters: number): string {
+  if (!Number.isFinite(meters)) return '—';
+  if (meters < 1000) return `${formatNumber(Math.round(meters))} m`;
+  return `${(meters / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} km`;
+}
+
+function formatGpsCoord(value: number, axis: 'lat' | 'lon', step: number): string {
+  const decimals =
+    step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : step >= 0.001 ? 3 : step >= 0.0001 ? 4 : 5;
+  const suffix = axis === 'lat' ? (value >= 0 ? 'N' : 'S') : value >= 0 ? 'E' : 'O';
+  return `${Math.abs(value).toFixed(decimals)}°${suffix}`;
+}
+
+function drawPdfFlag(
+  page: PDFPage,
+  x: number,
+  y: number,
+  kind: 'start' | 'finish',
+): void {
+  const poleHeight = 18;
+  const flagW = 15;
+  const flagH = 10;
+  page.drawLine({
+    start: { x, y },
+    end: { x, y: y + poleHeight },
+    thickness: 1.2,
+    color: rgb(0.35, 0.4, 0.48),
+  });
+  if (kind === 'start') {
+    page.drawRectangle({
+      x: x + 1,
+      y: y + poleHeight - flagH,
+      width: flagW,
+      height: flagH,
+      color: rgb(0.18, 0.63, 0.26),
+      borderColor: rgb(0.08, 0.22, 0.12),
+      borderWidth: 0.5,
+    });
+  } else {
+    const columns = 4;
+    const rows = 2;
+    const cellW = flagW / columns;
+    const cellH = flagH / rows;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < columns; col++) {
+        page.drawRectangle({
+          x: x + 1 + col * cellW,
+          y: y + poleHeight - flagH + row * cellH,
+          width: cellW,
+          height: cellH,
+          color: (row + col) % 2 === 0 ? rgb(0.07, 0.09, 0.13) : rgb(0.97, 0.98, 0.99),
+        });
+      }
+    }
+    page.drawRectangle({
+      x: x + 1,
+      y: y + poleHeight - flagH,
+      width: flagW,
+      height: flagH,
+      borderColor: rgb(0.07, 0.09, 0.13),
+      borderWidth: 0.6,
+    });
+  }
+}
+
+function drawGpsPage(
+  pdf: PDFDocument,
+  font: PDFFont,
+  bold: PDFFont,
+  gps: PdfGpsInput,
+): void {
+  const page = pdf.addPage(PAGE_LANDSCAPE);
+  const width = PAGE_LANDSCAPE[0];
+  const height = PAGE_LANDSCAPE[1];
+  const margin = 42;
+  page.drawText(sanitizePdfText(`Annexe D - Trajet GPS - ${gps.fileName}`), {
+    x: margin,
+    y: height - 32,
+    size: 13,
+    font: bold,
+    color: rgb(0.08, 0.12, 0.2),
+  });
+  const track = gps.track;
+  const infoParts = [
+    `${track.points.length} point(s)`,
+    `distance ${formatGpsDistance(track.distanceMeters)}`,
+  ];
+  if (track.hasTimestamps) {
+    infoParts.push(
+      `durée ${formatClock(track.durationSec)}`,
+      `${track.startTimeMs != null ? formatTimestampLocal(track.startTimeMs) : '—'} → ${track.endTimeMs != null ? formatTimestampLocal(track.endTimeMs) : '—'}`,
+    );
+  } else {
+    infoParts.push('horodatages absents');
+  }
+  page.drawText(sanitizePdfText(infoParts.join(' · ')), {
+    x: margin,
+    y: height - 48,
+    size: 8.5,
+    font,
+    color: rgb(0.35, 0.4, 0.48),
+  });
+  const points = track.points;
+  if (points.length === 0) {
+    page.drawText(sanitizePdfText('Aucun point GPS.'), {
+      x: margin,
+      y: height / 2,
+      size: 11,
+      font,
+      color: rgb(0.3, 0.35, 0.42),
+    });
+    return;
+  }
+  let minLat = Number.POSITIVE_INFINITY;
+  let maxLat = Number.NEGATIVE_INFINITY;
+  let minLon = Number.POSITIVE_INFINITY;
+  let maxLon = Number.NEGATIVE_INFINITY;
+  for (const point of points) {
+    if (point.lat < minLat) minLat = point.lat;
+    if (point.lat > maxLat) maxLat = point.lat;
+    if (point.lon < minLon) minLon = point.lon;
+    if (point.lon > maxLon) maxLon = point.lon;
+  }
+  let minX = mercatorX(minLon);
+  let maxX = mercatorX(maxLon);
+  let minY = mercatorY(minLat);
+  let maxY = mercatorY(maxLat);
+  const minSpan = 20;
+  if (maxX - minX < minSpan) {
+    const center = (minX + maxX) / 2;
+    minX = center - minSpan / 2;
+    maxX = center + minSpan / 2;
+  }
+  if (maxY - minY < minSpan) {
+    const center = (minY + maxY) / 2;
+    minY = center - minSpan / 2;
+    maxY = center + minSpan / 2;
+  }
+  const plotLeft = 58;
+  const plotRight = width - 28;
+  const plotTop = height - 78;
+  const plotBottom = 48;
+  const plotWidth = plotRight - plotLeft;
+  const plotHeight = plotTop - plotBottom;
+  const spanX = Math.max(1, maxX - minX);
+  const spanY = Math.max(1, maxY - minY);
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  const scale = Math.min((plotWidth * 0.88) / spanX, (plotHeight * 0.88) / spanY);
+  const originX = plotLeft + plotWidth / 2;
+  const originY = plotBottom + plotHeight / 2;
+  const xOf = (lon: number): number => originX + (mercatorX(lon) - centerX) * scale;
+  const yOf = (lat: number): number => originY + (mercatorY(lat) - centerY) * scale;
+  const meanLat = (minLat + maxLat) / 2;
+
+  // Cadre et quadrillage géographique.
+  const gridColor = rgb(0.9, 0.92, 0.95);
+  const axisColor = rgb(0.75, 0.79, 0.85);
+  const textColor = rgb(0.35, 0.4, 0.48);
+  const metersPerDegreeProjected = mercatorX(1) - mercatorX(0);
+  const pxPerDegreeLon = metersPerDegreeProjected * scale;
+  const pxPerDegreeLat =
+    (metersPerDegreeProjected * scale) / Math.max(0.05, Math.cos(toRadians(meanLat)));
+  const latStep = niceStep(48 / pxPerDegreeLat);
+  const lonStep = niceStep(110 / pxPerDegreeLon);
+  const firstLon = Math.ceil((minLon - lonStep * 0.5) / lonStep) * lonStep;
+  for (let lon = firstLon; lon <= maxLon + lonStep * 0.5; lon += lonStep) {
+    const x = xOf(lon);
+    if (x < plotLeft - 1 || x > plotRight + 1) continue;
+    page.drawLine({
+      start: { x, y: plotBottom },
+      end: { x, y: plotTop },
+      thickness: 0.4,
+      color: gridColor,
+    });
+    const label = sanitizePdfText(formatGpsCoord(lon, 'lon', lonStep));
+    const labelWidth = font.widthOfTextAtSize(label, 6.5);
+    page.drawText(label, {
+      x: Math.max(plotLeft, Math.min(plotRight - labelWidth, x - labelWidth / 2)),
+      y: plotBottom - 11,
+      size: 6.5,
+      font,
+      color: textColor,
+    });
+  }
+  const firstLat = Math.ceil((minLat - latStep * 0.5) / latStep) * latStep;
+  for (let lat = firstLat; lat <= maxLat + latStep * 0.5; lat += latStep) {
+    const y = yOf(lat);
+    if (y < plotBottom - 1 || y > plotTop + 1) continue;
+    page.drawLine({
+      start: { x: plotLeft, y },
+      end: { x: plotRight, y },
+      thickness: 0.4,
+      color: gridColor,
+    });
+    page.drawText(sanitizePdfText(formatGpsCoord(lat, 'lat', latStep)), {
+      x: 10,
+      y: y - 2,
+      size: 6.5,
+      font,
+      color: textColor,
+    });
+  }
+  page.drawLine({
+    start: { x: plotLeft, y: plotBottom },
+    end: { x: plotRight, y: plotBottom },
+    thickness: 0.7,
+    color: axisColor,
+  });
+  page.drawLine({
+    start: { x: plotLeft, y: plotTop },
+    end: { x: plotRight, y: plotTop },
+    thickness: 0.7,
+    color: axisColor,
+  });
+  page.drawLine({
+    start: { x: plotLeft, y: plotBottom },
+    end: { x: plotLeft, y: plotTop },
+    thickness: 0.7,
+    color: axisColor,
+  });
+  page.drawLine({
+    start: { x: plotRight, y: plotBottom },
+    end: { x: plotRight, y: plotTop },
+    thickness: 0.7,
+    color: axisColor,
+  });
+
+  // Tracé des segments.
+  const trailColor = rgb(0.18, 0.48, 0.85);
+  for (const segment of track.segments) {
+    if (segment.end < segment.start) continue;
+    if (segment.start === segment.end) {
+      const point = points[segment.start];
+      if (point) {
+        page.drawCircle({ x: xOf(point.lon), y: yOf(point.lat), size: 2, color: trailColor });
+      }
+      continue;
+    }
+    const step = Math.max(1, Math.floor((segment.end - segment.start + 1) / 700));
+    const indexes: number[] = [];
+    for (let index = segment.start; index < segment.end; index += step) indexes.push(index);
+    indexes.push(segment.end);
+    for (let i = 1; i < indexes.length; i++) {
+      const from = points[indexes[i - 1]];
+      const to = points[indexes[i]];
+      if (!from || !to) continue;
+      page.drawLine({
+        start: { x: xOf(from.lon), y: yOf(from.lat) },
+        end: { x: xOf(to.lon), y: yOf(to.lat) },
+        thickness: 1.4,
+        color: trailColor,
+      });
+    }
+  }
+
+  // Drapeaux départ et arrivée.
+  const firstPoint = points[0];
+  const lastPoint = points[points.length - 1];
+  drawPdfFlag(page, xOf(firstPoint.lon), yOf(firstPoint.lat), 'start');
+  const lastX = xOf(lastPoint.lon);
+  const lastY = yOf(lastPoint.lat);
+  const sameSpot =
+    Math.hypot(lastX - xOf(firstPoint.lon), lastY - yOf(firstPoint.lat)) < 2;
+  drawPdfFlag(page, sameSpot ? lastX + 14 : lastX, lastY, 'finish');
+
+  // Échelle métrique.
+  const metersPerPixel = Math.cos(toRadians(meanLat)) / scale;
+  const candidates = [
+    1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000,
+    200000, 500000, 1000000,
+  ];
+  let scaleDistance = candidates[candidates.length - 1];
+  for (const candidate of candidates) {
+    if (candidate / metersPerPixel >= 55) {
+      scaleDistance = candidate;
+      break;
+    }
+  }
+  const barPx = Math.max(20, Math.min(plotWidth * 0.5, scaleDistance / metersPerPixel));
+  const scaleX = plotLeft + 10;
+  const scaleY = plotBottom + 12;
+  page.drawLine({
+    start: { x: scaleX, y: scaleY - 4 },
+    end: { x: scaleX, y: scaleY },
+    thickness: 0.8,
+    color: textColor,
+  });
+  page.drawLine({
+    start: { x: scaleX, y: scaleY },
+    end: { x: scaleX + barPx, y: scaleY },
+    thickness: 0.8,
+    color: textColor,
+  });
+  page.drawLine({
+    start: { x: scaleX + barPx, y: scaleY },
+    end: { x: scaleX + barPx, y: scaleY - 4 },
+    thickness: 0.8,
+    color: textColor,
+  });
+  page.drawText(sanitizePdfText(formatGpsDistance(scaleDistance)), {
+    x: scaleX + barPx + 5,
+    y: scaleY - 2,
+    size: 7,
+    font,
+    color: textColor,
+  });
+
+  // Flèche du nord.
+  const northX = plotRight - 16;
+  const northY = plotTop - 26;
+  page.drawLine({
+    start: { x: northX, y: northY },
+    end: { x: northX, y: northY + 14 },
+    thickness: 0.9,
+    color: textColor,
+  });
+  page.drawLine({
+    start: { x: northX, y: northY + 18 },
+    end: { x: northX - 4, y: northY + 11 },
+    thickness: 0.9,
+    color: textColor,
+  });
+  page.drawLine({
+    start: { x: northX, y: northY + 18 },
+    end: { x: northX + 4, y: northY + 11 },
+    thickness: 0.9,
+    color: textColor,
+  });
+  page.drawText('N', {
+    x: northX - 3,
+    y: northY + 20,
+    size: 8,
+    font: bold,
+    color: textColor,
+  });
+}
+
 export async function buildPdfReport(input: PdfReportInput): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const writer = new PdfWriter(pdf, font, bold);
   const { series, vehicle, ecus, formulas, units, interpretation } = input;
+  const sections: PdfReportSections = {
+    gps: true,
+    transcript: true,
+    interpretation: true,
+    measures: true,
+    charts: true,
+    ...input.sections,
+  };
   const generatedAt = input.generatedAt ?? new Date();
   const durationSec = series.durationMs / 1000;
   const rate = durationSec > 0 ? series.rows.length / durationSec : 0;
@@ -770,13 +1137,31 @@ export async function buildPdfReport(input: PdfReportInput): Promise<Uint8Array>
   } else {
     fileEntries.push(['Audio', 'Aucun']);
   }
+  if (input.gpx) {
+    fileEntries.push([
+      'GPS',
+      sections.gps
+        ? `${input.gpx.fileName} (${input.gpx.track.points.length} points)`
+        : `${input.gpx.fileName} (non inclus)`,
+    ]);
+  } else {
+    fileEntries.push(['GPS', 'Aucun']);
+  }
   fileEntries.push([
     'Transcript',
-    input.transcript.length > 0 ? `${input.transcript.length} séquence(s)` : 'Aucun',
+    !sections.transcript
+      ? 'Non inclus'
+      : input.transcript.length > 0
+        ? `${input.transcript.length} séquence(s)`
+        : 'Aucun',
   ]);
   fileEntries.push([
     'Interprétation',
-    input.interpretationText.trim() ? 'Incluse ci-dessous' : 'Aucune',
+    !sections.interpretation
+      ? 'Non incluse'
+      : input.interpretationText.trim()
+        ? 'Incluse ci-dessous'
+        : 'Aucune',
   ]);
   writer.keyValue(fileEntries);
 
@@ -809,118 +1194,130 @@ export async function buildPdfReport(input: PdfReportInput): Promise<Uint8Array>
     writer.table(['Calculateur', 'Détails'], rows, [2.2, 3.8], { size: 8.5 });
   }
 
-  writer.sectionTitle('Synthèse des données');
-  const ecuCount = new Set(series.rows.map((row) => normalizeEcuAddress(row.ecu))).size;
-  writer.bullets([
-    `Durée : ${formatClock(durationSec)}`,
-    `Mesures : ${series.rows.length} (${formatNumber(rate)} mesures/s)`,
-    `Paramètres suivis : ${series.parameters.length}`,
-    `ECU : ${ecuCount}`,
-    input.interpretation.analogSummaries.length > 0
-      ? `Paramètres analogiques moyennés : ${input.interpretation.analogSummaries.length}`
-      : 'Paramètres analogiques moyennés : aucun',
-  ]);
-  writer.table(
-    ['ECU/DID', 'Paramètre', 'Points', 'Formule', 'Unité'],
-    series.parameters.map((parameter) => [
-      `${parameter.ecu}/${parameter.did}`,
-      parameter.name,
-      String(parameter.points.length),
-      formulas[parameter.key]?.trim() || '—',
-      units[parameter.key]?.trim() || '—',
-    ]),
-    [1.1, 2.5, 0.6, 1.6, 0.7],
-    { size: 8 },
-  );
-
-  writer.sectionTitle('Valeurs moyennes (paramètres analogiques)');
-  if (interpretation.analogSummaries.length === 0) {
-    writer.paragraph('Aucun paramètre analogique détecté.', { size: 9.5 });
-  } else {
+  if (sections.measures) {
+    writer.sectionTitle('Synthèse des données');
+    const ecuCount = new Set(series.rows.map((row) => normalizeEcuAddress(row.ecu))).size;
+    writer.bullets([
+      `Durée : ${formatClock(durationSec)}`,
+      `Mesures : ${series.rows.length} (${formatNumber(rate)} mesures/s)`,
+      `Paramètres suivis : ${series.parameters.length}`,
+      `ECU : ${ecuCount}`,
+      input.interpretation.analogSummaries.length > 0
+        ? `Paramètres analogiques moyennés : ${input.interpretation.analogSummaries.length}`
+        : 'Paramètres analogiques moyennés : aucun',
+    ]);
     writer.table(
-      ['Paramètre', 'Moyenne', 'Min', 'Max', 'Mesures'],
-      interpretation.analogSummaries.map((summary) => {
-        const suffix = summary.unit ? ` ${summary.unit}` : '';
-        return [
-          summary.label,
-          `${formatNumber(summary.mean)}${suffix}`,
-          `${formatNumber(summary.min)}${suffix}`,
-          `${formatNumber(summary.max)}${suffix}`,
-          String(summary.count),
-        ];
-      }),
-      [3, 1.1, 1, 1, 0.7],
-      { size: 8 },
-    );
-  }
-
-  writer.sectionTitle('Chronologie des changements');
-  if (interpretation.transitions.length === 0) {
-    writer.paragraph("Aucun changement d'état détecté.", { size: 9.5 });
-  } else {
-    const maxTransitions = 150;
-    writer.table(
-      ['Temps', 'Paramètre', 'Transition'],
-      interpretation.transitions.slice(0, maxTransitions).map((transition) => [
-        formatClock(transition.timeSec),
-        transition.parameterLabel,
-        `${transition.from} -> ${transition.to}`,
+      ['ECU/DID', 'Paramètre', 'Points', 'Formule', 'Unité'],
+      series.parameters.map((parameter) => [
+        `${parameter.ecu}/${parameter.did}`,
+        parameter.name,
+        String(parameter.points.length),
+        formulas[parameter.key]?.trim() || '—',
+        units[parameter.key]?.trim() || '—',
       ]),
-      [0.9, 3, 1.5],
+      [1.1, 2.5, 0.6, 1.6, 0.7],
       { size: 8 },
     );
-    if (interpretation.transitions.length > maxTransitions) {
-      writer.paragraph(
-        `… et ${interpretation.transitions.length - maxTransitions} autre(s) changement(s) (liste tronquée).`,
-        { size: 8.5, color: rgb(0.4, 0.45, 0.52) },
+
+    writer.sectionTitle('Valeurs moyennes (paramètres analogiques)');
+    if (interpretation.analogSummaries.length === 0) {
+      writer.paragraph('Aucun paramètre analogique détecté.', { size: 9.5 });
+    } else {
+      writer.table(
+        ['Paramètre', 'Moyenne', 'Min', 'Max', 'Mesures'],
+        interpretation.analogSummaries.map((summary) => {
+          const suffix = summary.unit ? ` ${summary.unit}` : '';
+          return [
+            summary.label,
+            `${formatNumber(summary.mean)}${suffix}`,
+            `${formatNumber(summary.min)}${suffix}`,
+            `${formatNumber(summary.max)}${suffix}`,
+            String(summary.count),
+          ];
+        }),
+        [3, 1.1, 1, 1, 0.7],
+        { size: 8 },
       );
     }
-  }
 
-  writer.sectionTitle('Transcript');
-  if (input.transcript.length === 0) {
-    writer.paragraph('Aucun transcript disponible.', { size: 9.5 });
-  } else {
-    for (const entry of input.transcript) {
-      writer.paragraph(`${entry.time} — ${entry.text}`, {
-        size: 9,
-        lineHeight: 1.32,
-        gapAfter: 3,
-      });
+    writer.sectionTitle('Chronologie des changements');
+    if (interpretation.transitions.length === 0) {
+      writer.paragraph("Aucun changement d'état détecté.", { size: 9.5 });
+    } else {
+      const maxTransitions = 150;
+      writer.table(
+        ['Temps', 'Paramètre', 'Transition'],
+        interpretation.transitions.slice(0, maxTransitions).map((transition) => [
+          formatClock(transition.timeSec),
+          transition.parameterLabel,
+          `${transition.from} -> ${transition.to}`,
+        ]),
+        [0.9, 3, 1.5],
+        { size: 8 },
+      );
+      if (interpretation.transitions.length > maxTransitions) {
+        writer.paragraph(
+          `… et ${interpretation.transitions.length - maxTransitions} autre(s) changement(s) (liste tronquée).`,
+          { size: 8.5, color: rgb(0.4, 0.45, 0.52) },
+        );
+      }
     }
   }
 
-  writer.sectionTitle('Interprétation');
-  if (!input.interpretationText.trim()) {
-    writer.paragraph('Aucune interprétation générée.', { size: 9.5 });
-  } else {
-    writer.paragraph(input.interpretationText, { size: 9, lineHeight: 1.35, gapAfter: 4 });
+  if (sections.transcript) {
+    writer.sectionTitle('Transcript');
+    if (input.transcript.length === 0) {
+      writer.paragraph('Aucun transcript disponible.', { size: 9.5 });
+    } else {
+      for (const entry of input.transcript) {
+        writer.paragraph(`${entry.time} — ${entry.text}`, {
+          size: 9,
+          lineHeight: 1.32,
+          gapAfter: 3,
+        });
+      }
+    }
   }
 
-  const curves = buildCurves(input);
-  const chartDurationSec = series.durationMs / 1000;
-  drawChartPage(
-    pdf,
-    font,
-    bold,
-    `Annexe A - Graphique des paramètres - ${series.fileName}`,
-    curves.filter((curve) => curve.kind === 'raw'),
-    chartDurationSec,
-  );
-  const unitGroups = buildUnitChartGroups(input, curves);
-  unitGroups.forEach((group, index) => {
-    const suffix = unitGroups.length > 1 ? `.${index + 1}` : '';
+  if (sections.interpretation) {
+    writer.sectionTitle('Interprétation');
+    if (!input.interpretationText.trim()) {
+      writer.paragraph('Aucune interprétation générée.', { size: 9.5 });
+    } else {
+      writer.paragraph(input.interpretationText, { size: 9, lineHeight: 1.35, gapAfter: 4 });
+    }
+  }
+
+  if (sections.charts) {
+    const curves = buildCurves(input);
+    const chartDurationSec = series.durationMs / 1000;
     drawChartPage(
       pdf,
       font,
       bold,
-      `Annexe B${suffix} - Graphique par unité : ${group.label} - ${series.fileName}`,
-      group.curves,
+      `Annexe A - Graphique des paramètres - ${series.fileName}`,
+      curves.filter((curve) => curve.kind === 'raw'),
       chartDurationSec,
     );
-  });
-  if (input.audio) {
-    drawWaveformPage(pdf, font, bold, input.audio, unitGroups.length > 0 ? 'C' : 'B');
+    const unitGroups = buildUnitChartGroups(input, curves);
+    unitGroups.forEach((group, index) => {
+      const suffix = unitGroups.length > 1 ? `.${index + 1}` : '';
+      drawChartPage(
+        pdf,
+        font,
+        bold,
+        `Annexe B${suffix} - Graphique par unité : ${group.label} - ${series.fileName}`,
+        group.curves,
+        chartDurationSec,
+      );
+    });
+    if (input.audio) {
+      drawWaveformPage(pdf, font, bold, input.audio, unitGroups.length > 0 ? 'C' : 'B');
+    }
+  }
+
+  if (sections.gps && input.gpx) {
+    drawGpsPage(pdf, font, bold, input.gpx);
   }
 
   const pages = writer.pages;

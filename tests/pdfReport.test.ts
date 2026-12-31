@@ -1,5 +1,6 @@
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
+import { parseGpx } from '../src/lib/gpx';
 import { buildInterpretation } from '../src/lib/interpretation';
 import { buildPdfReport } from '../src/lib/pdfReport';
 import type { SeriesData, SeriesRow } from '../src/lib/types';
@@ -209,5 +210,116 @@ describe('buildPdfReport', () => {
     // Un seul groupe d'unité ajoute déjà une page, deux unités en ajoutent deux.
     expect(oneUnit.getPageCount()).toBe(withoutCalc.getPageCount() + 1);
     expect(twoUnits.getPageCount()).toBe(withoutCalc.getPageCount() + 2);
+  });
+
+  it('ajoute l’annexe GPS uniquement quand l’option GPS est active', async () => {
+    const track = parseGpx(
+      `<gpx version="1.1"><trk><trkseg>
+        <trkpt lat="48.85" lon="2.35"><time>2026-12-30T09:00:00Z</time></trkpt>
+        <trkpt lat="48.86" lon="2.36"><time>2026-12-30T09:01:00Z</time></trkpt>
+        <trkpt lat="48.87" lon="2.37"><time>2026-12-30T09:02:00Z</time></trkpt>
+      </trkseg></trk></gpx>`,
+      '20261229-175116_OBDCaptureSeries.gpx',
+    );
+    const interpretation = buildInterpretation(SERIES, [], {
+      vehicle: VEHICLE,
+      ecus: ECUS,
+      formulas: {},
+      units: { '0xDA/0129': 'V' },
+    });
+    const base = {
+      series: SERIES,
+      interpretation,
+      interpretationText: interpretation.text,
+      transcript: [],
+      vehicle: VEHICLE,
+      ecus: ECUS,
+      formulas: {},
+      units: { '0xDA/0129': 'V' },
+      rawKeys: new Set(['0xDA/0129']),
+      calcKeys: new Set<string>(),
+      audio: null,
+      gpx: { fileName: '20261229-175116_OBDCaptureSeries.gpx', track },
+    };
+    const withoutGps = await PDFDocument.load(
+      await buildPdfReport({ ...base, sections: { gps: false, charts: false } }),
+    );
+    const withGps = await PDFDocument.load(
+      await buildPdfReport({ ...base, sections: { gps: true, charts: false } }),
+    );
+    expect(withGps.getPageCount()).toBe(withoutGps.getPageCount() + 1);
+  });
+
+  it('respecte les options Mesures, Transcription, Interprétation et Graphiques', async () => {
+    const count = 42;
+    const rows: SeriesRow[] = [
+      {
+        index: 0,
+        timestampMs: 0,
+        ecu: '0xDA',
+        ecuName: 'EVC-HCM-VCM',
+        did: '0129',
+        parameterKey: '0xDA/0129',
+        parameterName: 'Paramètre 0',
+        rawValue: '120',
+        rawFrame: '62 01 29 120',
+        dataHex: '120',
+        nrc: '',
+        durationMs: null,
+        sentFrame: '22 0129',
+        message: '',
+        value: 120,
+      },
+    ];
+    const parameters = Array.from({ length: count }, (_, i) => ({
+      key: `0xDA/${(0x0100 + i).toString(16).toUpperCase()}`,
+      ecu: '0xDA',
+      did: (0x0100 + i).toString(16).toUpperCase(),
+      name: `Paramètre ${i}`,
+      points: [],
+      min: 0,
+      max: 1,
+      hasNumeric: true,
+      meanIntervalMs: null,
+      medianIntervalMs: null,
+    }));
+    const series: SeriesData = { ...SERIES, rows, parameters };
+    const interpretation = {
+      text: 'Interprétation',
+      transitions: [],
+      actions: [],
+      matches: [],
+      analogSummaries: [],
+    };
+    const transcript = Array.from({ length: 90 }, (_, i) => ({
+      time: '00:01.000',
+      text: `Séquence de transcription numéro ${i + 1} avec un texte suffisamment long pour occuper plusieurs lignes du rapport PDF.`,
+    }));
+    const longInterpretation = Array.from(
+      { length: 120 },
+      (_, i) => `Ligne d’interprétation numéro ${i + 1} avec un contenu détaillé.`,
+    ).join('\n');
+    const base = {
+      series,
+      interpretation,
+      interpretationText: longInterpretation,
+      transcript,
+      vehicle: VEHICLE,
+      ecus: ECUS,
+      formulas: {},
+      units: {},
+      rawKeys: new Set<string>(),
+      calcKeys: new Set<string>(),
+      audio: { name: 'audio.m4a', durationSec: 2, peaks: null },
+      gpx: null,
+    };
+    const full = await PDFDocument.load(await buildPdfReport(base));
+    const fullPages = full.getPageCount();
+    for (const option of ['charts', 'measures', 'transcript', 'interpretation'] as const) {
+      const limited = await PDFDocument.load(
+        await buildPdfReport({ ...base, sections: { [option]: false } }),
+      );
+      expect(limited.getPageCount()).toBeLessThan(fullPages);
+    }
   });
 });

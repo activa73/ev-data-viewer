@@ -89,9 +89,16 @@ reliés entre eux.
   **Interprétation** se replient et se déplient avec le bouton `+` / `−` placé
   devant leur titre. Ils sont repliés par défaut et s'ouvrent automatiquement
   lorsqu'un transcript ou une interprétation est généré ou importé.
-- **Rapport PDF** : en annexe, le graphique principal des valeurs brutes et un
-  graphique par unité pour les courbes calculées (échelle Y propre à chaque
-  unité), ainsi que l'onde audio si un fichier audio est chargé.
+- **Rapport PDF** : le bouton ouvre une fenêtre permettant de choisir les
+  éléments inclus : **GPS** (trajet, drapeaux départ/arrivée, distance et durée,
+  uniquement si un GPX est chargé), **Transcription**, **Interprétation**,
+  **Mesures** (synthèse des données, valeurs moyennes et chronologie des
+  changements) et **Graphiques** (graphique principal des valeurs brutes,
+  graphiques par unité et onde audio). Les sections **Véhicule**, **Fichiers
+  analysés** et **Calculateurs concernés** restent toujours incluses. Le rapport
+  ajoute une annexe **D – Trajet GPS** (tracé, drapeaux, échelle, quadrillage)
+  lorsque l’option GPS est cochée ; les options sans contenu disponible (GPS
+  sans GPX, Transcription sans transcript) sont désactivées.
 - **Masquage par clic droit** : un clic droit sur le tracé d'une courbe
   (graphique principal ou graphique par unité) la désélectionne, comme un clic
   droit sur sa ligne dans le sélecteur du graphique par unité ; la case

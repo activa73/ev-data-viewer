@@ -483,6 +483,7 @@ export class App {
                 <li><strong>Analyser</strong> : transcription audio puis interprétation</li>
                 <li><strong>Clic sur une séquence du transcript</strong> : aller à son temps relatif</li>
                 <li>Les volets Transcription et Interprétation sont repliés par défaut et s’ouvrent à la génération.</li>
+                <li><strong>Rapport PDF</strong> : choisir les sections incluses (GPS, transcription, interprétation, mesures, graphiques) ; véhicule, fichiers analysés et calculateurs concernés restent toujours inclus.</li>
                 <li>Le transcript et l’interprétation sont éditables ; exports en .txt / PDF.</li>
               </ul>
             </section>
