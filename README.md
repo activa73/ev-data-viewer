@@ -186,7 +186,9 @@ public/examples/ exemple chargeable depuis l'application (CSV simple, CSV série
 Les fixtures de `tests/fixtures/` (CSV réels au format unifié) servent à valider
 les parseurs ; `public/examples/` contient l'exemple complet (capture simple, capture
 continue et audio) chargé par le bouton **Exemple**, ainsi qu'un autre fichier
-d'exemple du format unifié.
+d'exemple du format unifié. Les captures de référence sont conservées hors versionnement
+dans `OBD2_decriptage/` (ignoré par Git) ; les exemples publiés en sont copiés à
+l'identique.
 
 ## Dépannage du glisser-déposer
 
