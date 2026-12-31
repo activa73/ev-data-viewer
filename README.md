@@ -63,9 +63,12 @@ reliés entre eux.
   - graphiques : molette, glisser, double-clic ou boutons `−` / `+` / `Vue complète` ;
   - audio : molette sur l'onde (zoom centré sous le curseur), glisser pour
     déplacer, clic pour la lecture, double-clic pour la vue complète ;
-  - carte GPS : molette pour zoomer temporairement autour du point survolé,
-    double-clic pour la vue complète ; la carte se recadre automatiquement sur
-    l'emprise du trajet correspondant à la fenêtre temporelle visible ;
+  - carte GPS : glisser pour déplacer la carte librement (sans changer la
+    lecture), molette pour zoomer temporairement autour du point survolé,
+    clic sur le trajet pour la lecture, double-clic pour la vue complète ; la
+    carte se recadre automatiquement sur l'emprise du trajet correspondant à la
+    fenêtre temporelle visible (tout déplacement manuel est réinitialisé au
+    prochain zoom ou double-clic) ;
   - mesures : boutons `−` / `+` / `Vue complète` dans l'en-tête du panneau,
     le tableau n'affichant que les mesures de la fenêtre visible (les filtres
     de colonnes restent appliqués aux graphiques).

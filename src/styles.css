@@ -4003,7 +4003,11 @@ body.col-resizing {
 }
 
 .gps-map-canvas {
-  cursor: zoom-in;
+  cursor: grab;
+}
+
+.gps-map-canvas.dragging {
+  cursor: grabbing;
 }
 
 .gps-map-canvas.near-track {

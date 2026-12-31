@@ -56,6 +56,26 @@ function toRadians(degrees: number): number {
   return (degrees * Math.PI) / 180;
 }
 
+const EARTH_RADIUS_M = 6378137;
+
+function lonFromMercatorX(x: number): number {
+  return (x / EARTH_RADIUS_M) * (180 / Math.PI);
+}
+
+function latFromMercatorY(y: number): number {
+  return (2 * Math.atan(Math.exp(y / EARTH_RADIUS_M)) - Math.PI / 2) * (180 / Math.PI);
+}
+
+interface MapDragState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  startPanX: number;
+  startPanY: number;
+  scale: number;
+  moved: boolean;
+}
+
 function niceStep(target: number): number {
   const steps = [
     10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001, 0.0005, 0.0002,
@@ -102,6 +122,10 @@ export class GpsMap {
   private seriesStartMs = 0;
   private gpxOffsetSec = 0;
   private timeWindow: { startSec: number; endSec: number } | null = null;
+  private panOffsetX = 0;
+  private panOffsetY = 0;
+  private lastScale = 1;
+  private dragState: MapDragState | null = null;
   private position: GpxPosition | null = null;
   private screenPoints: ScreenPoint[] = [];
   private width = 0;
@@ -131,20 +155,72 @@ export class GpsMap {
     if (!context) throw new Error('Canvas 2D indisponible.');
     this.ctx = context;
     this.readTheme();
+    this.canvas.title =
+      'Glisser : déplacer la carte · Molette : zoom temporel · clic sur le trajet : lecture · double-clic : vue complète';
     this.canvas.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) return;
-      const hit = this.findNearest(event.clientX, event.clientY);
-      if (!hit || !this.track) return;
-      const point = this.track.points[hit.index];
-      if (!point || point.timeMs == null) return;
-      this.callbacks.onSeek?.((point.timeMs - this.seriesStartMs) / 1000);
+      if (event.button !== 0 || !this.track) return;
+      this.canvas.setPointerCapture(event.pointerId);
+      this.dragState = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        startPanX: this.panOffsetX,
+        startPanY: this.panOffsetY,
+        scale: this.lastScale || 1,
+        moved: false,
+      };
     });
     this.canvas.addEventListener('pointermove', (event) => {
+      if (this.dragState) {
+        const drag = this.dragState;
+        const dx = event.clientX - drag.startX;
+        const dy = event.clientY - drag.startY;
+        if (!drag.moved && Math.hypot(dx, dy) > 3) {
+          drag.moved = true;
+          this.canvas.classList.add('dragging');
+          this.canvas.classList.remove('near-track');
+        }
+        if (drag.moved) {
+          this.panOffsetX = drag.startPanX - dx / drag.scale;
+          this.panOffsetY = drag.startPanY + dy / drag.scale;
+          this.render();
+        }
+        return;
+      }
       const hit = this.findNearest(event.clientX, event.clientY);
       this.canvas.classList.toggle('near-track', !!hit);
     });
+    const endDrag = (event: PointerEvent) => {
+      if (!this.dragState) return;
+      const drag = this.dragState;
+      this.dragState = null;
+      this.canvas.classList.remove('dragging');
+      if (this.canvas.hasPointerCapture(drag.pointerId)) {
+        this.canvas.releasePointerCapture(drag.pointerId);
+      }
+      if (!drag.moved && !this.track) return;
+      if (!drag.moved && this.track) {
+        const hit = this.findNearest(event.clientX, event.clientY);
+        const point = hit ? this.track.points[hit.index] : null;
+        if (point && point.timeMs != null) {
+          this.callbacks.onSeek?.((point.timeMs - this.seriesStartMs) / 1000);
+        }
+      }
+      const hit = this.findNearest(event.clientX, event.clientY);
+      this.canvas.classList.toggle('near-track', !!hit);
+    };
+    this.canvas.addEventListener('pointerup', endDrag);
+    this.canvas.addEventListener('pointercancel', () => {
+      if (!this.dragState) return;
+      const drag = this.dragState;
+      this.dragState = null;
+      this.canvas.classList.remove('dragging');
+      if (this.canvas.hasPointerCapture(drag.pointerId)) {
+        this.canvas.releasePointerCapture(drag.pointerId);
+      }
+    });
     this.canvas.addEventListener('pointerleave', () => {
-      this.canvas.classList.remove('near-track');
+      if (!this.dragState) this.canvas.classList.remove('near-track');
     });
     this.canvas.addEventListener(
       'wheel',
@@ -180,6 +256,8 @@ export class GpsMap {
     this.track = track;
     this.seriesStartMs = seriesStartMs;
     this.timeWindow = null;
+    this.panOffsetX = 0;
+    this.panOffsetY = 0;
     this.position = null;
     this.screenPoints = [];
     this.render();
@@ -200,6 +278,8 @@ export class GpsMap {
       startSec != null && endSec != null && endSec > startSec
         ? { startSec, endSec }
         : null;
+    this.panOffsetX = 0;
+    this.panOffsetY = 0;
     this.render();
   }
 
@@ -228,6 +308,7 @@ export class GpsMap {
 
   destroy(): void {
     this.destroyed = true;
+    this.dragState = null;
     this.resizeObserver?.disconnect();
     window.removeEventListener('resize', this.onWindowResize);
     this.canvas.remove();
@@ -344,12 +425,16 @@ export class GpsMap {
     const savedDark = this.darkTheme;
     const savedScreenPoints = this.screenPoints;
     const savedTimeWindow = this.timeWindow;
+    const savedPanX = this.panOffsetX;
+    const savedPanY = this.panOffsetY;
     this.ctx = exportCtx;
     this.width = EXPORT_WIDTH;
     this.height = EXPORT_HEIGHT;
     this.theme = LIGHT_MAP_THEME;
     this.darkTheme = false;
     this.timeWindow = null;
+    this.panOffsetX = 0;
+    this.panOffsetY = 0;
     try {
       this.render();
       const deadline = performance.now() + 5000;
@@ -378,6 +463,8 @@ export class GpsMap {
       this.darkTheme = savedDark;
       this.screenPoints = savedScreenPoints;
       this.timeWindow = savedTimeWindow;
+      this.panOffsetX = savedPanX;
+      this.panOffsetY = savedPanY;
       if (!this.destroyed) this.render();
     }
   }
@@ -525,15 +612,24 @@ export class GpsMap {
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
     const scale = Math.min((plotWidth * 0.88) / spanX, (plotHeight * 0.88) / spanY);
+    this.lastScale = scale;
     const originX = plotLeft + plotWidth / 2;
     const originY = plotTop + plotHeight / 2;
+    const viewCenterX = centerX + this.panOffsetX;
+    const viewCenterY = centerY + this.panOffsetY;
     const project = (lat: number, lon: number): { x: number; y: number } => ({
-      x: originX + (mercatorX(lon) - centerX) * scale,
-      y: originY - (mercatorY(lat) - centerY) * scale,
+      x: originX + (mercatorX(lon) - viewCenterX) * scale,
+      y: originY - (mercatorY(lat) - viewCenterY) * scale,
     });
 
     const meanLat = (minLat + maxLat) / 2;
-    const baseMapDrawn = this.drawTileLayer({ centerX, centerY, originX, originY, scale });
+    const baseMapDrawn = this.drawTileLayer({
+      centerX: viewCenterX,
+      centerY: viewCenterY,
+      originX,
+      originY,
+      scale,
+    });
     this.baseMapVisible = baseMapDrawn;
 
     // Sans tuiles disponibles (hors-ligne ou fond désactivé), quadrillage local.
@@ -544,14 +640,26 @@ export class GpsMap {
         (metersPerDegreeProjected * scale) / Math.max(0.05, Math.cos(toRadians(meanLat)));
       const latStep = niceStep(48 / pxPerDegreeLat);
       const lonStep = niceStep(110 / pxPerDegreeLon);
+      const visibleMinLon = lonFromMercatorX(viewCenterX - originX / scale);
+      const visibleMaxLon = lonFromMercatorX(
+        viewCenterX + (this.width - originX) / scale,
+      );
+      const visibleMaxLat = latFromMercatorY(
+        viewCenterY + originY / scale,
+      );
+      const visibleMinLat = latFromMercatorY(
+        viewCenterY - (this.height - originY) / scale,
+      );
       ctx.save();
       ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.lineWidth = 1;
       ctx.strokeStyle = this.theme.grid;
       ctx.fillStyle = this.theme.muted;
       ctx.textBaseline = 'middle';
-      const firstLon = Math.ceil((minLon - lonStep * 0.5) / lonStep) * lonStep;
-      for (let lon = firstLon; lon <= maxLon + lonStep * 0.5; lon += lonStep) {
+      const firstLon =
+        Math.ceil((Math.min(minLon, visibleMinLon) - lonStep * 0.5) / lonStep) * lonStep;
+      const lastLon = Math.max(maxLon, visibleMaxLon) + lonStep * 0.5;
+      for (let lon = firstLon; lon <= lastLon; lon += lonStep) {
         const x = project(0, lon).x;
         if (x < plotLeft - 1 || x > plotRight + 1) continue;
         ctx.beginPath();
@@ -561,8 +669,10 @@ export class GpsMap {
         ctx.textAlign = 'center';
         ctx.fillText(formatCoordinate(lon, 'lon', lonStep), x, this.height - 9);
       }
-      const firstLat = Math.ceil((minLat - latStep * 0.5) / latStep) * latStep;
-      for (let lat = firstLat; lat <= maxLat + latStep * 0.5; lat += latStep) {
+      const firstLat =
+        Math.ceil((Math.min(minLat, visibleMinLat) - latStep * 0.5) / latStep) * latStep;
+      const lastLat = Math.max(maxLat, visibleMaxLat) + latStep * 0.5;
+      for (let lat = firstLat; lat <= lastLat; lat += latStep) {
         const y = project(lat, 0).y;
         if (y < plotTop - 1 || y > plotBottom + 1) continue;
         ctx.beginPath();
