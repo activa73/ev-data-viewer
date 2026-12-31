@@ -144,9 +144,12 @@ interface UnitChartEntry {
   group: UnitCurveGroup;
   card: HTMLElement;
   wrap: HTMLElement;
+  curvesEl: HTMLElement;
   titleEl: HTMLElement;
   countEl: HTMLElement;
   chart: TimeSeriesChart;
+  /** Clés des courbes cochées dans le sélecteur du graphique. */
+  selectedKeys: Set<string>;
 }
 
 function loadUnitChartsCollapsed(): boolean {
@@ -741,6 +744,20 @@ export class SeriesView {
       this.persistCurveSelection(key);
       this.refreshChipStates();
       this.refreshChartVisibility();
+    });
+    this.unitChartsGrid.addEventListener('change', (event) => {
+      const input = (event.target as HTMLElement).closest<HTMLInputElement>(
+        '[data-unit-curve-key]',
+      );
+      if (!input) return;
+      const card = input.closest<HTMLElement>('.unit-chart-card');
+      const groupId = card?.dataset.unitGroup;
+      const entry = groupId ? this.unitCharts.get(groupId) : undefined;
+      const key = input.dataset.unitCurveKey;
+      if (!entry || !key) return;
+      if (input.checked) entry.selectedKeys.add(key);
+      else entry.selectedKeys.delete(key);
+      this.applyUnitChartSelection(entry);
     });
     this.chipsEl.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
@@ -1606,7 +1623,7 @@ export class SeriesView {
       '<th>ECU/DID</th>' +
       '<th>Paramètre</th>' +
       '<th class="param-check-head" title="Afficher la valeur brute (trait plein)"><label class="param-head-label" title="Tout sélectionner / désélectionner les courbes brutes"><input type="checkbox" class="chip-raw-all" aria-label="Tout sélectionner ou désélectionner les courbes brutes" /><span class="line-swatch solid"></span> Brut</label></th>' +
-      '<th class="param-check-head" title="Afficher la valeur calculée (trait pointillé)"><label class="param-head-label" title="Tout sélectionner / désélectionner les courbes calculées"><input type="checkbox" class="chip-calc-all" aria-label="Tout sélectionner ou désélectionner les courbes calculées" /><span class="line-swatch dashed"></span> Calc</label></th>' +
+      '<th class="param-check-head" title="Afficher la valeur calculée dans les graphiques par unité"><label class="param-head-label" title="Tout sélectionner / désélectionner les courbes calculées dans les graphiques par unité"><input type="checkbox" class="chip-calc-all" aria-label="Tout sélectionner ou désélectionner les courbes calculées" /><span class="line-swatch dashed"></span> Calc</label></th>' +
       '</tr></thead>';
     const tbody = document.createElement('tbody');
     series.parameters.forEach((parameter, index) => {
@@ -1656,6 +1673,7 @@ export class SeriesView {
       calcCell.className = 'param-check-cell';
       const calcLabel = document.createElement('label');
       calcLabel.className = 'chip-flag chip-calc';
+      calcLabel.title = 'Afficher la valeur calculée dans les graphiques par unité';
       const calcInput = document.createElement('input');
       calcInput.type = 'checkbox';
       calcInput.className = 'chip-calc-toggle';
@@ -1685,9 +1703,9 @@ export class SeriesView {
   }
 
   private refreshChartVisibility(): void {
-    // Les valeurs brutes ne concernent que le graphique principal : les
-    // graphiques par unité ne contiennent que des grandeurs calculées.
-    this.chart.setVisibleCurves(this.rawKeys, this.calcKeys);
+    // Le graphique principal n'affiche que les valeurs brutes : les grandeurs
+    // calculées sont réservées aux graphiques par unité.
+    this.chart.setVisibleCurves(this.rawKeys, new Set<string>());
   }
 
   private setAllCalcCurves(checked: boolean): void {
@@ -1824,7 +1842,9 @@ export class SeriesView {
     this.computedParameters = computed;
     this.chart.setData(series);
     this.chart.setComputedData(computed);
-    this.chart.setVisibleCurves(this.rawKeys, this.calcKeys);
+    // Le graphique principal n'affiche que les valeurs brutes ; les courbes
+    // calculées apparaissent uniquement dans les graphiques par unité.
+    this.chart.setVisibleCurves(this.rawKeys, new Set<string>());
     this.refreshUnitCharts(true);
   }
 
@@ -1868,14 +1888,21 @@ export class SeriesView {
   ): void {
     const series = this.series;
     if (!series) return;
+    const previousKeys = new Set(entry.group.parameterKeys);
+    for (const key of group.parameterKeys) {
+      if (!previousKeys.has(key)) entry.selectedKeys.add(key);
+    }
+    for (const key of [...entry.selectedKeys]) {
+      if (!group.parameterKeys.includes(key)) entry.selectedKeys.delete(key);
+    }
     entry.group = group;
     const chart = entry.chart;
     if (applyData) {
       chart.setData(series);
       chart.setComputedData(this.computedParameters);
     }
-    chart.setVisibleCurves(new Set<string>(), this.calcKeys);
     chart.setParameterFilter(new Set(group.parameterKeys));
+    this.renderUnitChartCurves(entry);
     if (initialize) {
       chart.setDomain(this.domain.start, this.domain.end);
       chart.setViewport(this.viewport);
@@ -1885,8 +1912,36 @@ export class SeriesView {
       group.unit === ''
         ? `<span class="unit-chart-unit">${escapeHtml(group.label)}</span>`
         : `Unité <span class="unit-chart-unit">${escapeHtml(group.label)}</span>`;
+    this.applyUnitChartSelection(entry);
+  }
+
+  private renderUnitChartCurves(entry: UnitChartEntry): void {
+    const fragment = document.createDocumentFragment();
+    for (const key of entry.group.parameterKeys) {
+      const label = document.createElement('label');
+      label.className = 'unit-chart-curve';
+      label.title = key;
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.dataset.unitCurveKey = key;
+      input.checked = entry.selectedKeys.has(key);
+      const code = document.createElement('span');
+      code.textContent = key;
+      label.append(input, code);
+      fragment.appendChild(label);
+    }
+    entry.curvesEl.replaceChildren(fragment);
+  }
+
+  private applyUnitChartSelection(entry: UnitChartEntry): void {
+    entry.chart.setVisibleCurves(new Set<string>(), entry.selectedKeys);
+    const total = entry.group.curveCount;
+    const selected = entry.group.parameterKeys.filter((key) =>
+      entry.selectedKeys.has(key),
+    ).length;
+    const totalLabel = total > 1 ? `${total} courbes` : `${total} courbe`;
     entry.countEl.textContent =
-      group.curveCount > 1 ? `${group.curveCount} courbes` : `${group.curveCount} courbe`;
+      selected === total ? totalLabel : `${selected}/${totalLabel}`;
   }
 
   private createUnitChartEntry(group: UnitCurveGroup): UnitChartEntry {
@@ -1900,9 +1955,14 @@ export class SeriesView {
     const count = document.createElement('span');
     count.className = 'unit-chart-count';
     head.append(title, count);
+    const body = document.createElement('div');
+    body.className = 'unit-chart-body';
     const wrap = document.createElement('div');
     wrap.className = 'unit-chart-wrap';
-    card.append(head, wrap);
+    const curves = document.createElement('div');
+    curves.className = 'unit-chart-curves';
+    body.append(wrap, curves);
+    card.append(head, body);
     this.unitChartsGrid.appendChild(card);
     const chart = new TimeSeriesChart(wrap, {
       onSeek: (rel) => this.handleChartSeek(rel),
@@ -1914,9 +1974,11 @@ export class SeriesView {
       group,
       card,
       wrap,
+      curvesEl: curves,
       titleEl: title,
       countEl: count,
       chart,
+      selectedKeys: new Set(group.parameterKeys),
     };
     this.applyUnitChartState(entry, group, true, true);
     return entry;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupVisibleCurvesByUnit } from '../src/lib/chartGroups';
+import { MIN_UNIT_CHART_GROUPS, groupVisibleCurvesByUnit } from '../src/lib/chartGroups';
 import type { ParameterSeries } from '../src/lib/types';
 
 function parameter(key: string, hasNumeric = true): ParameterSeries {
@@ -104,5 +104,9 @@ describe('groupVisibleCurvesByUnit', () => {
         units: new Map(),
       }),
     ).toEqual([]);
+  });
+
+  it('affiche un graphique par unité dès le premier groupe', () => {
+    expect(MIN_UNIT_CHART_GROUPS).toBe(1);
   });
 });

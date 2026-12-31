@@ -25,7 +25,8 @@ export interface UnitGroupingInput {
  *
  * Les valeurs brutes ne sont pas réparties par unité : une valeur brute n'a de
  * sens qu'accompagnée de sa formule de conversion. Elles restent uniquement sur
- * le graphique principal.
+ * le graphique principal, tandis que les courbes calculées sont uniquement
+ * tracées dans les graphiques par unité.
  *
  * - l'unité est celle saisie dans le tableau (colonne Unité) pour le couple
  *   ECU/DID ;
@@ -67,6 +68,7 @@ export function groupVisibleCurvesByUnit(input: UnitGroupingInput): UnitCurveGro
 
 /**
  * Nombre de groupes distincts nécessaires pour afficher les graphiques par
- * unité : en dessous de deux, le graphique principal suffit.
+ * unité : les courbes calculées n'étant plus tracées sur le graphique
+ * principal, un seul groupe (une seule unité sélectionnée) suffit.
  */
-export const MIN_UNIT_CHART_GROUPS = 2;
+export const MIN_UNIT_CHART_GROUPS = 1;

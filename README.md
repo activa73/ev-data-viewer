@@ -55,14 +55,18 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   courbes calculées comportant peu de points (dont un seul) affichent des
   marqueurs pour rester visibles.
 - **Graphiques par unité des grandeurs calculées** (section repliable sous le
-  graphique principal, deux colonnes sur écran large) : dès qu'au moins deux
-  unités différentes sont affichées parmi les courbes **calculées**, un
-  graphique par unité (`V`, `A`, `%`, **Sans unité**…) est ajouté avec sa propre
-  échelle Y et l'unité rappelée une seule fois dans l'en-tête du graphique. Les valeurs brutes
-  ne sont pas réparties par unité et restent uniquement sur le graphique
-  principal, qui reste inchangé. Le curseur de lecture, le survol, le clic de
-  positionnement ainsi que le zoom et le déplacement de la fenêtre temporelle
-  sont synchronisés sur tous les graphiques ; l'état replié/déplié est mémorisé.
+  graphique principal, deux colonnes sur écran large) : le graphique principal
+  n'affiche que les valeurs brutes ; les courbes **calculées** sont tracées
+  uniquement dans un graphique par unité (`V`, `A`, `%`, **Sans unité**…), avec
+  sa propre échelle Y et l'unité rappelée une seule fois dans l'en-tête du
+  graphique. Un graphique d'unité est ajouté dès qu'une courbe calculée est
+  sélectionnée, même si une seule unité est présente. Les valeurs brutes ne
+  sont pas réparties par unité et restent uniquement sur le graphique
+  principal. Le curseur de lecture, le survol, le clic de positionnement ainsi
+  que le zoom et le déplacement de la fenêtre temporelle sont synchronisés sur
+  tous les graphiques ; chaque graphique dispose sur son bord droit d'un
+  sélecteur compact à cases à cocher (`ECU-DID`) avec ascenseur pour masquer ou
+  afficher ses courbes ; l'état replié/déplié est mémorisé.
 - Tableau virtuel (jusqu'à 100 000 lignes) avec filtres type Excel (y compris sur
   la colonne **Unité**) : une flèche dans
   l'en-tête des colonnes (ECU, DID, Paramètre, Valeur brute, Hex, Trame brute, Valeur
