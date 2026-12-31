@@ -1148,9 +1148,30 @@ select {
   gap: 6px;
 }
 
-.sync-head .play-btn {
-  width: 30px;
-  height: 30px;
+.playback-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.playback-controls > .sync-controls {
+  margin-left: auto;
+}
+
+.transport-buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.transport-buttons .btn.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
 }
 
 .waveform-wrap {

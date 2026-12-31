@@ -421,25 +421,33 @@ export class SeriesView {
         <div class="sync-row">
           <div class="sync-head">
             <div class="sync-head-main">
-              <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
               <div class="sync-title">Lecture <span class="muted">audio et temps relatif</span></div>
             </div>
             <div class="time-readouts">
               <div class="time-line"><span class="time-label">Temps relatif</span><span class="time-value mono" data-time-master>00:00.000 / 00:00.000</span></div>
             </div>
           </div>
-          <div class="sync-controls">
-            <label class="field-inline sync-field">Vitesse
-              <select data-rate>
-                <option value="0.5">0,5×</option>
-                <option value="0.75">0,75×</option>
-                <option value="1" selected>1×</option>
-                <option value="1.25">1,25×</option>
-                <option value="1.5">1,5×</option>
-                <option value="2">2×</option>
-              </select>
-            </label>
-            <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
+          <div class="playback-controls">
+            <div class="transport-buttons" role="group" aria-label="Commandes de lecture">
+              <button type="button" class="btn icon-btn" data-action="play-start" title="Retour au début" aria-label="Retour au début">${ICONS.skipStart}</button>
+              <button type="button" class="btn icon-btn" data-action="play-back" title="Reculer de 5 s (Maj + ←)" aria-label="Reculer de 5 secondes">${ICONS.rewind}</button>
+              <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
+              <button type="button" class="btn icon-btn" data-action="play-forward" title="Avancer de 5 s (Maj + →)" aria-label="Avancer de 5 secondes">${ICONS.forward}</button>
+              <button type="button" class="btn icon-btn" data-action="play-end" title="Aller à la fin" aria-label="Aller à la fin">${ICONS.skipEnd}</button>
+            </div>
+            <div class="sync-controls">
+              <label class="field-inline sync-field">Vitesse
+                <select data-rate>
+                  <option value="0.5">0,5×</option>
+                  <option value="0.75">0,75×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="1.25">1,25×</option>
+                  <option value="1.5">1,5×</option>
+                  <option value="2">2×</option>
+                </select>
+              </label>
+              <label class="check-inline"><input type="checkbox" data-follow checked /> Suivre le tableau</label>
+            </div>
           </div>
           <div class="sync-hint" data-playback-hint>Lecture sur le temps relatif des mesures. Chargez un fichier audio pour activer la synchronisation audio ↔ CSV.</div>
         </div>
@@ -867,6 +875,18 @@ export class SeriesView {
           break;
         case 'play':
           this.togglePlayback();
+          break;
+        case 'play-start':
+          this.seekToMaster(0);
+          break;
+        case 'play-back':
+          this.seekToMaster(this.masterSec - 5);
+          break;
+        case 'play-forward':
+          this.seekToMaster(this.masterSec + 5);
+          break;
+        case 'play-end':
+          if (this.series) this.seekToMaster(this.series.durationMs / 1000);
           break;
         case 'change-data':
           this.callbacks.onRequestData();
