@@ -1252,9 +1252,11 @@ export class SeriesView {
           void this.runAnalysis();
           break;
         case 'transcribe':
+          this.setAnalysisSectionCollapsed('transcript', false);
           void this.transcribeAudio();
           break;
         case 'interpret':
+          this.setAnalysisSectionCollapsed('interpretation', false);
           this.interpretTest();
           break;
         case 'toggle-transcript':
@@ -3630,6 +3632,8 @@ export class SeriesView {
     const previousLabel = button.textContent ?? 'Analyser';
     button.disabled = true;
     button.textContent = 'Analyse…';
+    if (this.player.track) this.setAnalysisSectionCollapsed('transcript', false);
+    this.setAnalysisSectionCollapsed('interpretation', false);
     try {
       if (this.player.track) {
         try {
