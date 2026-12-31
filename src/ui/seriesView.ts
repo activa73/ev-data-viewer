@@ -3951,10 +3951,22 @@ export class SeriesView {
     this.transcriptProgressLabelEl.textContent = '0 %';
   }
 
+  private formatTranscriptionDuration(seconds: number): string {
+    if (!Number.isFinite(seconds) || seconds < 0) return '—';
+    if (seconds < 60) {
+      return `${seconds.toFixed(1).replace('.', ',')} s`;
+    }
+    const total = Math.round(seconds);
+    const minutes = Math.floor(total / 60);
+    const rest = total % 60;
+    return `${minutes} min ${rest.toString().padStart(2, '0')} s`;
+  }
+
   private async transcribeAudio(): Promise<void> {
     const track = this.player.track;
     if (!track || this.transcribing) return;
     const token = this.audioToken;
+    const transcriptionStarted = performance.now();
     this.transcribing = true;
     this.transcribeBtn.disabled = true;
     this.transcribeBtn.textContent = 'Transcription…';
@@ -4026,11 +4038,13 @@ export class SeriesView {
           : fallbackText
             ? [{ startSec: 0, endSec: null, text: fallbackText }]
             : [];
+      const elapsed = (performance.now() - transcriptionStarted) / 1000;
+      const durationLabel = this.formatTranscriptionDuration(elapsed);
       if (segments.length > 0) {
         this.renderTranscriptSegments(segments);
-        this.transcriptStatusEl.textContent = `Transcription terminée · ${segments.length} séquence(s).`;
+        this.transcriptStatusEl.textContent = `Transcription terminée · ${segments.length} séquence(s) · ${durationLabel}.`;
       } else {
-        this.transcriptStatusEl.textContent = 'Aucune parole détectée dans cet audio.';
+        this.transcriptStatusEl.textContent = `Aucune parole détectée dans cet audio · ${durationLabel}.`;
       }
     } catch (error) {
       stopPrepareTimer();
