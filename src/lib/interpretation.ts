@@ -208,7 +208,11 @@ export function buildInterpretation(
         numeric = Number.isFinite(parsed) ? parsed : null;
       }
       if (formula) {
-        const evaluated = evaluateFormula(formula, { raw: row.value, hex: row.value });
+        const evaluated = evaluateFormula(formula, {
+          raw: row.value,
+          hex: row.value,
+          dataHex: row.dataHex,
+        });
         if (evaluated.ok && evaluated.value != null) {
           value = `${formatComputedValue(evaluated.value)}${unit ? ` ${unit}` : ''}`;
           numeric = evaluated.value;

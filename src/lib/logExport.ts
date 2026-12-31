@@ -30,7 +30,11 @@ function rowKey(row: LogRow): string {
 
 function computedText(formula: string, row: LogRow): string {
   if (formula.trim() === '') return '';
-  const result = evaluateFormula(formula, { raw: rowValue(row), hex: rowValue(row) });
+  const result = evaluateFormula(formula, {
+    raw: rowValue(row),
+    hex: rowValue(row),
+    dataHex: row.data,
+  });
   if (!result.ok) return 'Erreur';
   if (result.value == null) return '';
   return formatComputedValue(result.value);

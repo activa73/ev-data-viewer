@@ -38,6 +38,35 @@ describe('evaluateFormula', () => {
     expect(evaluateFormula('~0', ctx(null))).toEqual({ ok: true, value: -1 });
   });
 
+  it('extrait les octets, signe et flottant depuis dataHex', () => {
+    const data = { raw: 0x0e005a6d, hex: 0x0e005a6d, dataHex: '0E 00 5A 6D' };
+    expect(evaluateFormula('byte(0)', data)).toEqual({ ok: true, value: 0x0e });
+    expect(evaluateFormula('byte(2) * 256 + byte(3)', data)).toEqual({
+      ok: true,
+      value: 0x5a6d,
+    });
+    expect(evaluateFormula('signed8(byte(0))', { raw: 0, hex: 0, dataHex: 'FF' })).toEqual({
+      ok: true,
+      value: -1,
+    });
+    expect(evaluateFormula('signed8(byte(0))', { raw: 0, hex: 0, dataHex: '80' })).toEqual({
+      ok: true,
+      value: -128,
+    });
+    expect(
+      evaluateFormula('float32(byte(0), byte(1), byte(2), byte(3))', {
+        raw: 0,
+        hex: 0,
+        dataHex: '3F 80 00 00',
+      }),
+    ).toEqual({ ok: true, value: 1 });
+    expect(evaluateFormula('byte(4)', data)).toMatchObject({ ok: false });
+    expect(evaluateFormula('byte(0)', { raw: null, hex: null })).toEqual({
+      ok: true,
+      value: null,
+    });
+  });
+
   it('gère formule vide et valeur brute absente', () => {
     expect(evaluateFormula('', ctx(10))).toEqual({ ok: true, value: null });
     expect(evaluateFormula('   ', ctx(10))).toEqual({ ok: true, value: null });

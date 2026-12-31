@@ -94,7 +94,7 @@ const FORMULA_HELP_HTML = `
   <div class="ft-row"><strong>Variables :</strong> <code>raw</code> (valeur brute décimale) · <code>hex</code> (valeur hexadécimale)</div>
   <div class="ft-row"><strong>Littéraux :</strong> <code>0xFF</code>, <code>0x0BB8</code></div>
   <div class="ft-row"><strong>Opérateurs :</strong> <code>+ - * / % **</code> · bit à bit <code>&amp; | ^ &lt;&lt; &gt;&gt; ~</code> · parenthèses</div>
-  <div class="ft-row"><strong>Fonctions :</strong> <code>abs</code>, <code>round(x[, n])</code>, <code>floor</code>, <code>ceil</code>, <code>trunc</code>, <code>sqrt</code>, <code>sign</code>, <code>min</code>, <code>max</code>, <code>clamp(x, min, max)</code>, <code>pow</code></div>
+  <div class="ft-row"><strong>Fonctions :</strong> <code>abs</code>, <code>round(x[, n])</code>, <code>floor</code>, <code>ceil</code>, <code>trunc</code>, <code>sqrt</code>, <code>sign</code>, <code>min</code>, <code>max</code>, <code>clamp(x, min, max)</code>, <code>pow</code>, <code>byte(n)</code> (octet 0 = A), <code>signed8(x)</code>, <code>float32(b0, b1, b2, b3)</code></div>
   <div class="ft-row"><strong>Exemples :</strong> <code>(raw - 300) * 0.01</code> · <code>(hex &gt;&gt; 8) &amp; 0xFF</code></div>
 `;
 
@@ -1686,7 +1686,11 @@ export class SeriesView {
       const formula = this.formulas.get(parameter.key) ?? '';
       if (formula.trim() === '') continue;
       const points = parameter.points.map((point) => {
-        const evaluation = evaluateFormula(formula, { raw: point.value, hex: point.value });
+        const evaluation = evaluateFormula(formula, {
+          raw: point.value,
+          hex: point.value,
+          dataHex: series.rows[point.rowIndex]?.dataHex ?? null,
+        });
         if (!evaluation.ok) {
           return {
             ...point,
@@ -2646,7 +2650,11 @@ export class SeriesView {
     row: SeriesRow,
   ): { text: string; error: boolean; title: string } {
     if (formulaText.trim() === '') return { text: '', error: false, title: '' };
-    const result = evaluateFormula(formulaText, { raw: row.value, hex: row.value });
+    const result = evaluateFormula(formulaText, {
+      raw: row.value,
+      hex: row.value,
+      dataHex: row.dataHex,
+    });
     if (!result.ok) return { text: 'Erreur', error: true, title: result.error };
     if (result.value == null) {
       return { text: '—', error: false, title: 'Valeur brute absente pour cette ligne' };
@@ -2671,7 +2679,11 @@ export class SeriesView {
     const editedRowIndex = Number(input.dataset.rowIndex);
     const editedRow = series.rows[editedRowIndex];
     const probe = editedRow
-      ? evaluateFormula(formula, { raw: editedRow.value, hex: editedRow.value })
+      ? evaluateFormula(formula, {
+          raw: editedRow.value,
+          hex: editedRow.value,
+          dataHex: editedRow.dataHex,
+        })
       : null;
     const syntaxError = probe != null && !probe.ok;
     const errorMessage = probe != null && !probe.ok ? probe.error : '';

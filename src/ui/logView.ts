@@ -531,7 +531,11 @@ export class LogView {
     const formula = key ? (this.formulas.get(key) ?? '') : '';
     if (formula.trim() === '') return { text: '', error: false, title: '' };
     const parsed = parseHexData(row.data);
-    const result = evaluateFormula(formula, { raw: parsed.value, hex: parsed.value });
+    const result = evaluateFormula(formula, {
+      raw: parsed.value,
+      hex: parsed.value,
+      dataHex: row.data,
+    });
     if (!result.ok) return { text: 'Erreur', error: true, title: result.error };
     if (result.value == null) {
       return { text: '—', error: false, title: 'Valeur brute absente pour cette ligne' };

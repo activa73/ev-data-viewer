@@ -10,6 +10,8 @@ export interface FormulaContext {
   raw: number | null;
   /** Valeur brute hexadécimale (même entier que raw, fournie comme alias explicite). */
   hex: number | null;
+  /** Contenu hexadécimal de `data` (octets), utilisé par `byte(n)`. */
+  dataHex?: string | null;
 }
 
 export type FormulaResult =
@@ -39,13 +41,83 @@ const VARIABLES: Record<string, 'raw' | 'hex'> = {
   hexa: 'hex',
 };
 
+interface EvalState {
+  context: FormulaContext;
+  bytesResolved: boolean;
+  bytes: number[] | null;
+}
+
 interface FunctionDef {
   minArgs: number;
   maxArgs: number;
-  fn: (args: number[]) => number;
+  fn: (args: number[], state: EvalState) => number;
+}
+
+function bytesFromHex(dataHex: string | null | undefined): number[] | null {
+  if (dataHex == null) return null;
+  const cleaned = dataHex.trim().replace(/^0x/i, '').replace(/\s+/g, '');
+  if (cleaned === '' || !/^[0-9a-fA-F]+$/.test(cleaned)) return null;
+  const padded = cleaned.length % 2 === 0 ? cleaned : `0${cleaned}`;
+  const bytes: number[] = [];
+  for (let index = 0; index < padded.length; index += 2) {
+    bytes.push(Number.parseInt(padded.slice(index, index + 2), 16));
+  }
+  return bytes;
+}
+
+function bytesFromRaw(raw: number | null): number[] | null {
+  if (raw == null || !Number.isFinite(raw) || raw < 0) return null;
+  let value = Math.trunc(raw);
+  if (value === 0) return [0];
+  const bytes: number[] = [];
+  while (value > 0 && bytes.length < 8) {
+    bytes.unshift(value % 256);
+    value = Math.floor(value / 256);
+  }
+  return bytes;
+}
+
+function resolveBytes(state: EvalState): number[] | null {
+  if (state.bytesResolved) return state.bytes;
+  state.bytesResolved = true;
+  state.bytes = bytesFromHex(state.context.dataHex) ?? bytesFromRaw(state.context.raw);
+  return state.bytes;
 }
 
 const FUNCTIONS: Record<string, FunctionDef> = {
+  byte: {
+    minArgs: 1,
+    maxArgs: 1,
+    fn: ([index], state) => {
+      const bytes = resolveBytes(state);
+      if (!bytes) throw new MissingInputError();
+      const position = Math.trunc(index);
+      if (position < 0 || position >= bytes.length) {
+        throw new FormulaError(`Octet ${position + 1} absent des données.`);
+      }
+      return bytes[position];
+    },
+  },
+  signed8: {
+    minArgs: 1,
+    maxArgs: 1,
+    fn: ([value]) => {
+      const octet = Math.trunc(value) & 0xff;
+      return octet >= 0x80 ? octet - 0x100 : octet;
+    },
+  },
+  float32: {
+    minArgs: 4,
+    maxArgs: 4,
+    fn: ([a, b, c, d]) => {
+      const view = new DataView(new ArrayBuffer(4));
+      view.setUint8(0, Math.trunc(a) & 0xff);
+      view.setUint8(1, Math.trunc(b) & 0xff);
+      view.setUint8(2, Math.trunc(c) & 0xff);
+      view.setUint8(3, Math.trunc(d) & 0xff);
+      return view.getFloat32(0, false);
+    },
+  },
   abs: { minArgs: 1, maxArgs: 1, fn: ([x]) => Math.abs(x) },
   round: {
     minArgs: 1,
@@ -247,26 +319,26 @@ class Parser {
   }
 }
 
-function evaluateNode(node: Node, context: FormulaContext): number {
+function evaluateNode(node: Node, state: EvalState): number {
   switch (node.type) {
     case 'number':
       return node.value;
     case 'variable': {
       const target = VARIABLES[node.name];
       if (!target) throw new FormulaError(`Variable inconnue : « ${node.name} ».`);
-      const value = context[target];
+      const value = state.context[target];
       if (value == null) throw new MissingInputError();
       return value;
     }
     case 'unary': {
-      const value = evaluateNode(node.operand, context);
+      const value = evaluateNode(node.operand, state);
       if (node.op === '-') return -value;
       if (node.op === '~') return ~value;
       return value;
     }
     case 'binary': {
-      const left = evaluateNode(node.left, context);
-      const right = evaluateNode(node.right, context);
+      const left = evaluateNode(node.left, state);
+      const right = evaluateNode(node.right, state);
       switch (node.op) {
         case '+':
           return left + right;
@@ -306,9 +378,58 @@ function evaluateNode(node: Node, context: FormulaContext): number {
             ').',
         );
       }
-      const args = node.args.map((arg) => evaluateNode(arg, context));
-      return def.fn(args);
+      const args = node.args.map((arg) => evaluateNode(arg, state));
+      return def.fn(args, state);
     }
+  }
+}
+
+function parseFormula(expression: string): Node {
+  const source = expression.trim();
+  if (source.length > 300) throw new FormulaError('Formule trop longue (300 caractères maximum).');
+  return new Parser(tokenize(source)).parse();
+}
+
+/** Vérifie uniquement la syntaxe et les fonctions d'une formule. Retourne l'erreur ou null. */
+export function validateFormula(expression: string): string | null {
+  const source = expression.trim();
+  if (source === '') return null;
+  try {
+    const ast = parseFormula(source);
+    // Parcours de l'AST pour rejeter les fonctions ou variables inconnues sans évaluer.
+    const check = (node: Node): void => {
+      switch (node.type) {
+        case 'variable':
+          if (!VARIABLES[node.name]) throw new FormulaError(`Variable inconnue : « ${node.name} ».`);
+          return;
+        case 'unary':
+          check(node.operand);
+          return;
+        case 'binary':
+          check(node.left);
+          check(node.right);
+          return;
+        case 'call': {
+          const def = FUNCTIONS[node.name];
+          if (!def) throw new FormulaError(`Fonction inconnue : « ${node.name} ».`);
+          if (node.args.length < def.minArgs || node.args.length > def.maxArgs) {
+            throw new FormulaError(
+              `Nombre d'arguments invalide pour ${node.name}() (attendu : ${def.minArgs}` +
+                (def.maxArgs === def.minArgs ? '' : ` à ${def.maxArgs}`) +
+                ').',
+            );
+          }
+          for (const arg of node.args) check(arg);
+          return;
+        }
+        default:
+          return;
+      }
+    };
+    check(ast);
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : 'Formule invalide.';
   }
 }
 
@@ -316,9 +437,9 @@ export function evaluateFormula(expression: string, context: FormulaContext): Fo
   const source = expression.trim();
   if (source === '') return { ok: true, value: null };
   try {
-    if (source.length > 300) throw new FormulaError('Formule trop longue (300 caractères maximum).');
-    const ast = new Parser(tokenize(source)).parse();
-    const value = evaluateNode(ast, context);
+    const ast = parseFormula(source);
+    const state: EvalState = { context, bytesResolved: false, bytes: null };
+    const value = evaluateNode(ast, state);
     if (typeof value !== 'number' || !Number.isFinite(value)) {
       throw new FormulaError('Résultat non fini (division par zéro ou racine négative ?).');
     }

@@ -2,6 +2,7 @@ import { AudioPlayer } from '../audio/audioPlayer';
 import { detectCsvKind, dragHasFiles, isAudioFileName } from '../lib/detect';
 import { saveTextWithPicker } from '../lib/fileSave';
 import { formatFileSize, formatOffsetMs } from '../lib/format';
+import { buildCspLibraryFormulas, parseCspFile, type CspEntry } from '../lib/csp';
 import { isInterpretationReport } from '../lib/interpretation';
 import { isEcuDidKey } from '../lib/libraryKeys';
 import { parseCsvOffThread } from '../lib/parseClient';
@@ -58,6 +59,10 @@ function isJsonCandidate(file: File): boolean {
   return /\.json$/i.test(file.name) || file.type === 'application/json' || file.type.endsWith('+json');
 }
 
+function isCspCandidate(file: File): boolean {
+  return /\.csp$/i.test(file.name);
+}
+
 function isTranscriptCandidate(file: File): boolean {
   return /\.txt$/i.test(file.name) && !/\.csv\.txt$/i.test(file.name);
 }
@@ -96,6 +101,10 @@ export class App {
   private readonly defaultAccept: string;
   private readonly settingsOverlay: HTMLElement;
   private readonly helpOverlay: HTMLElement;
+  private readonly cspOverlay: HTMLElement;
+  private readonly cspTableBody: HTMLElement;
+  private readonly cspSummary: HTMLElement;
+  private readonly cspExportBtn: HTMLButtonElement;
   private readonly settingsInputs: Record<string, HTMLInputElement>;
   private readonly ecuFileInput: HTMLInputElement;
   private readonly ecuFileLink: HTMLButtonElement;
@@ -117,6 +126,8 @@ export class App {
   private pendingSync: SyncSidecar | null = null;
   private pendingTranscript: { fileName: string; content: string } | null = null;
   private pendingInterpretation: { fileName: string; content: string } | null = null;
+  private cspEntries: CspEntry[] = [];
+  private readonly cspSelected = new Set<number>();
   private busyDepth = 0;
   private dragDepth = 0;
 
@@ -230,11 +241,11 @@ export class App {
               <div class="settings-field settings-field-wide">
                 <span class="settings-label">Bibliothèque de formules et unités</span>
                 <div class="ecu-file-row">
-                  <input type="file" hidden accept=".json,application/json" data-library-input />
+                  <input type="file" hidden accept=".json,.csp,application/json" data-library-input />
                   <button type="button" class="btn small" data-action="export-library">Exporter la bibliothèque</button>
-                  <button type="button" class="btn small" data-action="import-library">Importer une bibliothèque</button>
+                  <button type="button" class="btn small" data-action="import-library">Importer une bibliothèque (.json ou .csp)</button>
                 </div>
-                <span class="settings-hint">Sauvegarde et restauration des formules et unités associées aux couples ECU/DID.</span>
+                <span class="settings-hint">Sauvegarde et restauration des formules et unités associées aux couples ECU/DID. Un fichier Car Scanner (.csp) ouvre un tableau permettant de choisir les formules à exporter vers la bibliothèque.</span>
               </div>
               <div class="settings-actions">
                 <span class="settings-saved" data-settings-saved>Enregistré localement</span>
@@ -314,6 +325,45 @@ export class App {
           </div>
         </div>
       </div>
+      <div class="modal-overlay csp-overlay hidden" data-csp-overlay>
+        <div class="modal-card csp-card" role="dialog" aria-modal="true" aria-labelledby="csp-title">
+          <div class="modal-head">
+            <h3 id="csp-title">Importer un fichier Car Scanner (.csp)</h3>
+            <button type="button" class="btn icon-btn" data-action="close-csp" title="Fermer" aria-label="Fermer">${ICONS.close}</button>
+          </div>
+          <div class="csp-toolbar">
+            <div class="csp-toolbar-info">
+              <span data-csp-summary></span>
+              <span class="csp-hint">Cochez les lignes à exporter vers la bibliothèque de formules.</span>
+            </div>
+            <div class="csp-toolbar-actions">
+              <button type="button" class="btn small" data-action="csp-select-all">Tout sélectionner</button>
+              <button type="button" class="btn small" data-action="csp-select-none">Tout désélectionner</button>
+              <button type="button" class="btn small primary" data-action="csp-export" data-csp-export disabled>Exporter</button>
+            </div>
+          </div>
+          <div class="csp-table-wrap">
+            <table class="csp-table">
+              <thead>
+                <tr>
+                  <th>ECU-DID</th>
+                  <th>Paramètre</th>
+                  <th>Commande</th>
+                  <th>Formule CSP</th>
+                  <th>Formule convertie</th>
+                  <th>Statut</th>
+                  <th class="csp-check-col">Exporter vers la bibliothèque</th>
+                </tr>
+              </thead>
+              <tbody data-csp-tbody></tbody>
+            </table>
+          </div>
+          <div class="modal-actions csp-actions">
+            <span class="csp-foot-note">Les unités (UN) ne sont pas exportées automatiquement. En cas de doublon ECU-DID, la dernière ligne cochée est retenue.</span>
+            <button type="button" class="btn small" data-action="close-csp">Fermer</button>
+          </div>
+        </div>
+      </div>
     `;
 
     this.seriesMount = query(root, '[data-view="series"]');
@@ -331,6 +381,10 @@ export class App {
     this.defaultAccept = this.fileInput.accept;
     this.settingsOverlay = query(root, '[data-settings-overlay]');
     this.helpOverlay = query(root, '[data-help-overlay]');
+    this.cspOverlay = query(root, '[data-csp-overlay]');
+    this.cspTableBody = query(root, '[data-csp-tbody]');
+    this.cspSummary = query(root, '[data-csp-summary]');
+    this.cspExportBtn = query(root, '[data-csp-export]');
     this.settingsInputs = Object.fromEntries(
       [...root.querySelectorAll<HTMLInputElement>('[data-setting]')].map((input) => [
         input.dataset.setting ?? '',
@@ -396,6 +450,18 @@ export class App {
         case 'import-library':
           this.libraryInput.click();
           break;
+        case 'close-csp':
+          this.closeCspModal();
+          break;
+        case 'csp-export':
+          this.exportCspToLibrary();
+          break;
+        case 'csp-select-all':
+          this.setCspSelection(true);
+          break;
+        case 'csp-select-none':
+          this.setCspSelection(false);
+          break;
         default:
           break;
       }
@@ -406,6 +472,18 @@ export class App {
     });
     this.helpOverlay.addEventListener('click', (event) => {
       if (event.target === this.helpOverlay) this.closeHelp();
+    });
+    this.cspOverlay.addEventListener('click', (event) => {
+      if (event.target === this.cspOverlay) this.closeCspModal();
+    });
+    this.cspOverlay.addEventListener('change', (event) => {
+      const input = (event.target as HTMLElement).closest<HTMLInputElement>('[data-csp-check]');
+      if (!input) return;
+      const entryIndex = Number(input.dataset.cspCheck);
+      if (!Number.isInteger(entryIndex)) return;
+      if (input.checked) this.cspSelected.add(entryIndex);
+      else this.cspSelected.delete(entryIndex);
+      this.updateCspSelectionUi();
     });
     this.settingsOverlay.addEventListener('input', (event) => {
       const input = event.target as HTMLInputElement;
@@ -427,6 +505,10 @@ export class App {
       void this.importFormulaLibrary(file);
     });
     window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !this.cspOverlay.classList.contains('hidden')) {
+        this.closeCspModal();
+        return;
+      }
       if (event.key === 'Escape' && !this.helpOverlay.classList.contains('hidden')) {
         this.closeHelp();
         return;
@@ -622,6 +704,10 @@ export class App {
   }
 
   private async importFormulaLibrary(file: File): Promise<void> {
+    if (isCspCandidate(file)) {
+      await this.openCspPreview(file);
+      return;
+    }
     try {
       const parsed = JSON.parse(await file.text()) as {
         formulas?: unknown;
@@ -654,6 +740,182 @@ export class App {
         6500,
       );
     }
+  }
+
+  private async openCspPreview(file: File): Promise<void> {
+    try {
+      const entries = parseCspFile(await file.text());
+      this.cspEntries = entries;
+      this.cspSelected.clear();
+      this.renderCspTable(entries);
+      this.updateCspSelectionUi();
+      this.cspOverlay.classList.remove('hidden');
+    } catch (error) {
+      this.toast(
+        `${file.name} : ${error instanceof Error ? error.message : 'fichier .csp invalide.'}`,
+        'error',
+        6500,
+      );
+    }
+  }
+
+  private renderCspTable(entries: CspEntry[]): void {
+    const keyCounts = new Map<string, number>();
+    for (const entry of entries) {
+      if (!entry.key) continue;
+      keyCounts.set(entry.key, (keyCounts.get(entry.key) ?? 0) + 1);
+    }
+    const fragment = document.createDocumentFragment();
+    for (const entry of entries) {
+      const tr = document.createElement('tr');
+      if (!entry.exportable) tr.className = 'csp-row-disabled';
+
+      const addCell = (
+        className: string,
+        content: string | Node,
+        title?: string,
+      ): HTMLTableCellElement => {
+        const td = document.createElement('td');
+        if (className) td.className = className;
+        td.append(content);
+        if (title) td.title = title;
+        tr.appendChild(td);
+        return td;
+      };
+
+      const keyCell = document.createElement('td');
+      keyCell.className = 'csp-key-cell mono';
+      const keyText = document.createElement('span');
+      keyText.textContent = entry.key || '—';
+      keyCell.appendChild(keyText);
+      const duplicates = entry.key ? (keyCounts.get(entry.key) ?? 0) : 0;
+      if (duplicates > 1) {
+        const badge = document.createElement('span');
+        badge.className = 'csp-badge';
+        badge.textContent = `Doublon ×${duplicates}`;
+        badge.title = 'Plusieurs lignes partagent cette clé ECU-DID ; la dernière ligne cochée sera retenue.';
+        keyCell.appendChild(badge);
+      }
+      tr.appendChild(keyCell);
+
+      const nameCell = document.createElement('td');
+      const nameMain = document.createElement('div');
+      nameMain.className = 'csp-cell-main';
+      nameMain.textContent = entry.name;
+      nameCell.appendChild(nameMain);
+      if (entry.shortName && entry.shortName !== entry.name) {
+        const nameSub = document.createElement('div');
+        nameSub.className = 'csp-cell-sub mono';
+        nameSub.textContent = entry.shortName;
+        nameCell.appendChild(nameSub);
+      }
+      tr.appendChild(nameCell);
+
+      const commandCell = document.createElement('td');
+      commandCell.className = 'mono';
+      commandCell.textContent = entry.command || '—';
+      if (entry.header) commandCell.title = `HDR ${entry.header}`;
+      tr.appendChild(commandCell);
+
+      const baseCode = document.createElement('code');
+      baseCode.textContent = entry.baseFormula || '—';
+      addCell('csp-formula-cell', baseCode, entry.baseFormula);
+
+      const convertedCode = document.createElement('code');
+      convertedCode.textContent = entry.convertedFormula ?? '—';
+      if (entry.conversionError) convertedCode.title = entry.conversionError;
+      addCell('csp-formula-cell csp-converted-cell', convertedCode, entry.convertedFormula ?? '');
+
+      const status = entry.exportable ? 'Convertible' : (entry.conversionError ?? 'Non convertible');
+      const statusCell = addCell(
+        entry.exportable ? 'csp-status-ok' : 'csp-status-error',
+        status,
+        status,
+      );
+      statusCell.classList.add('csp-status-cell');
+
+      const checkCell = document.createElement('td');
+      checkCell.className = 'csp-check-col';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.dataset.cspCheck = String(entry.index);
+      checkbox.disabled = !entry.exportable;
+      checkbox.checked = false;
+      checkbox.setAttribute(
+        'aria-label',
+        entry.exportable
+          ? `Exporter ${entry.key} — ${entry.name} vers la bibliothèque`
+          : `Ligne non exportable : ${entry.name}`,
+      );
+      if (!entry.exportable) checkbox.title = entry.conversionError ?? 'Ligne non exportable.';
+      checkCell.appendChild(checkbox);
+      tr.appendChild(checkCell);
+
+      fragment.appendChild(tr);
+    }
+    this.cspTableBody.replaceChildren(fragment);
+  }
+
+  private setCspSelection(select: boolean): void {
+    this.cspSelected.clear();
+    if (select) {
+      for (const entry of this.cspEntries) {
+        if (entry.exportable) this.cspSelected.add(entry.index);
+      }
+    }
+    for (const input of this.cspTableBody.querySelectorAll<HTMLInputElement>('[data-csp-check]')) {
+      const entryIndex = Number(input.dataset.cspCheck);
+      input.checked = this.cspSelected.has(entryIndex);
+    }
+    this.updateCspSelectionUi();
+  }
+
+  private updateCspSelectionUi(): void {
+    const exportable = this.cspEntries.filter((entry) => entry.exportable);
+    const selected = exportable.filter((entry) => this.cspSelected.has(entry.index)).length;
+    this.cspSummary.textContent =
+      `${this.cspEntries.length} entrée(s) · ${exportable.length} convertible(s) · ` +
+      `${selected} sélectionnée(s)`;
+    this.cspExportBtn.disabled = selected === 0;
+  }
+
+  private exportCspToLibrary(): void {
+    const formulas = buildCspLibraryFormulas(this.cspEntries, this.cspSelected);
+    const keys = Object.keys(formulas);
+    if (keys.length === 0) {
+      this.toast('Aucune formule sélectionnée à exporter.', 'info');
+      return;
+    }
+    try {
+      let overwritten = 0;
+      for (const key of keys) {
+        const storageKey = `${FORMULA_KEY_PREFIX}${key}`;
+        if (localStorage.getItem(storageKey) !== null) overwritten++;
+        localStorage.setItem(storageKey, formulas[key]);
+      }
+      this.seriesView?.reloadFormulaLibrary();
+      this.logView?.reloadFormulaLibrary();
+      this.closeCspModal();
+      this.toast(
+        `Bibliothèque mise à jour : ${keys.length} formule(s) exportée(s)` +
+          (overwritten > 0 ? ` (${overwritten} remplacée(s))` : '') +
+          '.',
+        'success',
+      );
+    } catch {
+      this.toast(
+        'Stockage local indisponible : impossible d’écrire dans la bibliothèque.',
+        'error',
+        6500,
+      );
+    }
+  }
+
+  private closeCspModal(): void {
+    this.cspOverlay.classList.add('hidden');
+    this.cspEntries = [];
+    this.cspSelected.clear();
+    this.cspTableBody.replaceChildren();
   }
 
   private openEcuViewer(): void {

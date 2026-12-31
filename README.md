@@ -72,9 +72,10 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   (valeur brute décimale) et `hex` (même valeur en hexadécimal) ; opérateurs
   `+ - * / % ** & | ^ << >> ~`, parenthèses, littéraux `0x…`, fonctions `abs`,
   `round(x[, n])`, `floor`, `ceil`, `trunc`, `sqrt`, `sign`, `min`, `max`,
-  `clamp(x, min, max)`, `pow`. Exemples : `(raw - 300) * 0.01`,
-  `(hex >> 8) & 0xFF`, `round(raw / 10, 1)`. Une formule invalide affiche `Erreur`
-  avec le détail au survol ; une ligne sans valeur brute affiche `—`.
+  `clamp(x, min, max)`, `pow`, `byte(n)` (octet `n` de `data`, 0 = premier octet),
+  `signed8(x)`, `float32(b0, b1, b2, b3)`. Exemples : `(raw - 300) * 0.01`,
+  `(hex >> 8) & 0xFF`, `round(raw / 10, 1)`, `byte(1) * 0.4`. Une formule invalide
+  affiche `Erreur` avec le détail au survol ; une ligne sans valeur brute affiche `—`.
 - Ligne courante surlignée pendant la lecture, défilement automatique optionnel
   (« Suivre le tableau »).
 - Statistiques : nombre de mesures, durée, paramètres/ECU, cadence, audio, offset.
@@ -132,6 +133,27 @@ restent fixes.
   `Data`.
 - Détail complet d'une entrée au clic (trames envoyée/reçue, NRC, data, message…).
 
+### Bibliothèque de formules et import Car Scanner (`.csp`)
+
+- Dans **Paramètres → Bibliothèque de formules et unités**, le bouton
+  **Importer une bibliothèque** accepte les sauvegardes JSON de l'application ainsi
+  que les fichiers `.csp` de **Car Scanner ELM OBD2** (tableau JSON, BOM UTF-8 toléré).
+- Un fichier `.csp` ouvre un tableau de prévisualisation avec, pour chaque ligne :
+  clé `ECU-DID` (extraite de `NM`, ou à défaut de `HDR`/`CMD`), paramètre, commande,
+  **formule CSP de base (`FR`)**, **formule convertie**, statut et colonne
+  **Exporter vers la bibliothèque** avec une case à cocher par ligne.
+- La conversion traduit les octets Car Scanner en `byte(n)` (`A` = `byte(0)`, `B` =
+  `byte(1)`, …, `AA` = `byte(26)`), `SIGNED(x)` en `signed8(x)`, `FLOAT32(A,B,C,D)`
+  en `float32(byte(0), byte(1), byte(2), byte(3))` et les opérateurs bit à bit `@&`,
+  `@^`, `@|`, `@<<`, `@>>`, `@~`. Les références croisées `{…}` ne sont pas
+  convertibles et restent désactivées.
+- Le bouton **Exporter** (en haut) écrit les lignes cochées dans la bibliothèque
+  locale (`localStorage`) et met à jour les tableaux des captures ouvertes. Les cases
+  sont décochées par défaut ; **Tout sélectionner** / **Tout désélectionner** sont
+  disponibles. En cas de doublon `ECU-DID`, la dernière ligne cochée l'emporte.
+- Les codes d'unité `UN` de Car Scanner ne sont pas exportés automatiquement (leur
+  correspondance avec les unités de l'application n'est pas fiable).
+
 ### Interface
 
 - Import par glisser-déposer ou sélection de fichiers ; détection du type par
@@ -175,7 +197,7 @@ navigateur), mais l'import manuel de fichiers fonctionne.
 
 ```
 src/
-  lib/          parseurs CSV, horodatage, formules, export CSV, édition, synchro, onde, maths graphique
+  lib/          parseurs CSV et .csp, horodatage, formules, export CSV, édition, synchro, onde, maths graphique
   workers/      parsing CSV et calcul des pics audio hors thread principal
   audio/        lecteur audio HTML5 et décodage de l'onde
   ui/           application, capture continue, capture simple, graphique Canvas, onde

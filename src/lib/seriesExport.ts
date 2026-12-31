@@ -27,7 +27,11 @@ function escapeCsvField(raw: string): string {
 
 function computedText(formula: string, row: SeriesRow): string {
   if (formula.trim() === '') return '';
-  const result = evaluateFormula(formula, { raw: row.value, hex: row.value });
+  const result = evaluateFormula(formula, {
+    raw: row.value,
+    hex: row.value,
+    dataHex: row.dataHex,
+  });
   if (!result.ok) return 'Erreur';
   if (result.value == null) return '';
   return formatComputedValue(result.value);

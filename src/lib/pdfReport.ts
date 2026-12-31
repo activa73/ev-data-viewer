@@ -393,7 +393,11 @@ function buildCurves(input: PdfReportInput): CurveData[] {
     if (calcKeys.has(parameter.key) && formula) {
       const values = rows.map((row) => {
         if (row.rawValue.trim() === '' || row.value == null) return null;
-        const evaluated = evaluateFormula(formula, { raw: row.value, hex: row.value });
+        const evaluated = evaluateFormula(formula, {
+          raw: row.value,
+          hex: row.value,
+          dataHex: row.dataHex,
+        });
         return evaluated.ok && evaluated.value != null && Number.isFinite(evaluated.value)
           ? evaluated.value
           : null;

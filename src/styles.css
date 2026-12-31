@@ -2690,3 +2690,197 @@ body.col-resizing {
 .label-lower {
   text-transform: lowercase;
 }
+
+/* ---------- Car Scanner .csp import ---------- */
+
+.csp-overlay {
+  z-index: 340;
+}
+
+.csp-card {
+  display: flex;
+  flex-direction: column;
+  width: min(1240px, 100%);
+  height: min(780px, calc(100vh - 32px));
+  overflow: hidden;
+}
+
+.csp-card .modal-head {
+  flex: none;
+}
+
+.csp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-soft);
+  flex: none;
+}
+
+.csp-toolbar-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.csp-toolbar-info [data-csp-summary] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.csp-hint {
+  font-size: 11px;
+}
+
+.csp-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.csp-toolbar-actions .btn[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.csp-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.csp-table {
+  width: 100%;
+  min-width: 1050px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+.csp-table th,
+.csp-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.csp-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-panel-2);
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.csp-table th:nth-child(1) {
+  width: 125px;
+}
+
+.csp-table th:nth-child(2) {
+  width: 28%;
+}
+
+.csp-table th:nth-child(3) {
+  width: 82px;
+}
+
+.csp-table th:nth-child(6) {
+  width: 135px;
+}
+
+.csp-table tbody tr:hover {
+  background: var(--bg-panel-2);
+}
+
+.csp-key-cell {
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.csp-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.csp-cell-main {
+  line-height: 1.35;
+}
+
+.csp-cell-sub {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.csp-formula-cell code {
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.csp-status-cell {
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.csp-status-ok {
+  color: var(--muted);
+}
+
+.csp-status-error {
+  color: var(--error);
+}
+
+.csp-row-disabled {
+  opacity: 0.72;
+}
+
+.csp-check-col {
+  width: 150px;
+  text-align: center !important;
+}
+
+.csp-check-col input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.csp-check-col input[type='checkbox']:disabled {
+  cursor: not-allowed;
+}
+
+.csp-actions {
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.csp-foot-note {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+  padding-right: 12px;
+}
