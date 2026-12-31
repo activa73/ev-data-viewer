@@ -312,6 +312,7 @@ export class TimeSeriesChart {
           const frame = point.rawFrame ? ` title="${escapeHtml(point.rawFrame)}"` : '';
           rows.push(
             `<div class="tip-row"><span class="tip-dot" style="background:${color}"></span>` +
+              `<span class="tip-id" title="ECU/DID">${escapeHtml(parameter.ecu)}/${escapeHtml(parameter.did)}</span>` +
               `<span class="tip-name">${escapeHtml(parameter.name)}</span>` +
               `<span class="tip-value"${frame}>${escapeHtml(valueText)}${hex ? ` <em>${hex}</em>` : ''}</span></div>`,
           );
@@ -326,6 +327,7 @@ export class TimeSeriesChart {
           const frame = point.rawFrame ? ` title="${escapeHtml(point.rawFrame)}"` : '';
           rows.push(
             `<div class="tip-row"><span class="tip-dot calc" style="border-color:${color}"></span>` +
+              `<span class="tip-id" title="ECU/DID">${escapeHtml(parameter.ecu)}/${escapeHtml(parameter.did)}</span>` +
               `<span class="tip-name">${escapeHtml(parameter.name)} <em>calc</em></span>` +
               `<span class="tip-value"${frame}>${escapeHtml(valueText)}${sub ? ` <em>${escapeHtml(sub)}</em>` : ''}</span></div>`,
           );
