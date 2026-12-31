@@ -1794,6 +1794,7 @@ export class SeriesView {
       this.updateSyncPanels();
       this.updateSyncUi();
       this.syncGpsPosition();
+      this.resetInterpretation();
       if (this.series && !gpxMatchesCsvName(fileName, this.series.fileName)) {
         this.callbacks.onToast(
           `Le nom du GPX (${fileName}) ne correspond pas au CSV (${this.series.fileName.replace(/\.csv$/i, '')}.gpx).`,
@@ -1821,6 +1822,7 @@ export class SeriesView {
     this.updateGpsHeader();
     this.updateSyncPanels();
     this.updateSyncUi();
+    this.resetInterpretation();
   }
 
   private updateGpsHeader(): void {
@@ -1918,9 +1920,11 @@ export class SeriesView {
   private setGpxOffset(valueSec: number, options: { save?: boolean; notify?: boolean } = {}): void {
     if (!this.gpx) return;
     const next = roundOffsetSec(valueSec);
+    const changed = next !== this.gpxOffsetSec;
     this.gpxOffsetSec = next;
     this.gpxOffsetInput.value = String(Math.round(next * 1000));
     this.syncGpsPosition();
+    if (changed) this.resetInterpretation();
     if (options.save !== false) this.saveGpxOffset();
     if (options.notify) {
       this.callbacks.onToast(`Offset GPS appliqué : ${formatOffsetMs(next)}`, 'info');
@@ -3393,6 +3397,9 @@ export class SeriesView {
       ecus,
       formulas,
       units,
+      gps: this.gpx
+        ? { fileName: this.gpx.name, track: this.gpx.track, offsetSec: this.gpxOffsetSec }
+        : null,
     });
     this.currentInterpretation = result.text;
     this.interpretationEl.value = result.text;
@@ -3503,6 +3510,9 @@ export class SeriesView {
         ecus,
         formulas,
         units,
+        gps: this.gpx
+          ? { fileName: this.gpx.name, track: this.gpx.track, offsetSec: this.gpxOffsetSec }
+          : null,
       });
       const interpretationText = this.currentInterpretation.trim()
         ? this.currentInterpretation

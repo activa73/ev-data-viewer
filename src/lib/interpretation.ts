@@ -1,6 +1,7 @@
 import { formatNumber } from './format';
 import { evaluateFormula, formatComputedValue } from './formula';
-import { formatClock } from './time';
+import { gpxPositionAt, haversineMeters, type GpxTrack } from './gpx';
+import { formatClock, formatTimestampLocal } from './time';
 import type { TranscriptSegment } from './transcript';
 import type { SeriesData } from './types';
 import type { EcuEntry, VehicleSettings } from './vehicleSettings';
@@ -11,6 +12,13 @@ export function isInterpretationReport(fileName: string, content: string): boole
   return content.replace(/^\uFEFF/, '').trimStart().startsWith('Interprétation du test');
 }
 
+export interface InterpretationGpsInput {
+  fileName: string;
+  track: GpxTrack;
+  /** Décalage appliqué : temps GPX = début CSV + (temps relatif CSV + offsetSec). */
+  offsetSec?: number;
+}
+
 export interface InterpretationContext {
   vehicle?: VehicleSettings;
   ecus?: EcuEntry[];
@@ -18,6 +26,8 @@ export interface InterpretationContext {
   formulas?: Record<string, string>;
   /** Unités par clé de paramètre (ECU/DID). */
   units?: Record<string, string>;
+  /** Trace GPS synchronisée avec la capture. */
+  gps?: InterpretationGpsInput | null;
 }
 
 export type TransitionKind = 'on' | 'off' | 'up' | 'down' | 'change';
@@ -145,6 +155,42 @@ function formatSigned(seconds: number): string {
 
 function formatRate(value: number): string {
   return value.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+}
+
+function formatGpsDistance(meters: number): string {
+  if (meters < 1000) {
+    return `${Math.round(meters).toLocaleString('fr-FR')} m`;
+  }
+  return `${(meters / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} km`;
+}
+
+function formatGpsSpeed(metersPerSecond: number): string {
+  const kmh = metersPerSecond * 3.6;
+  return `${kmh.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km/h`;
+}
+
+function formatCoordinate(lat: number, lon: number): string {
+  return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+}
+
+function computeGpsSpeeds(track: GpxTrack): {
+  average: number | null;
+  max: number | null;
+} {
+  if (!track.hasTimestamps || track.durationSec <= 0) return { average: null, max: null };
+  const average = track.distanceMeters / track.durationSec;
+  let max: number | null = null;
+  const timed = track.timedPoints;
+  for (let index = 1; index < timed.length; index++) {
+    const before = timed[index - 1];
+    const after = timed[index];
+    if (before.segment !== after.segment) continue;
+    const dt = (after.timeMs - before.timeMs) / 1000;
+    if (dt <= 0) continue;
+    const speed = haversineMeters(before.lat, before.lon, after.lat, after.lon) / dt;
+    if (max == null || speed > max) max = speed;
+  }
+  return { average, max };
 }
 
 function normalizeEcuAddress(value: string): string {
@@ -292,6 +338,14 @@ export function buildInterpretation(
     });
   }
 
+  const gps = context.gps ?? null;
+  const gpsOffsetSec = gps?.offsetSec ?? 0;
+  const gpsPositionAtMaster = (timeSec: number) => {
+    if (!gps || !gps.track.hasTimestamps) return null;
+    const targetMs = series.startMs + (timeSec + gpsOffsetSec) * 1000;
+    return gpxPositionAt(gps.track, targetMs);
+  };
+
   const lines: string[] = [];
   lines.push(`Interprétation du test — ${series.fileName}`);
   lines.push('');
@@ -389,6 +443,57 @@ export function buildInterpretation(
     for (const row of rows) lines.push(formatRow(row));
   }
   lines.push('');
+  lines.push('Trajet GPS');
+  if (!gps) {
+    lines.push('- Aucun fichier GPX chargé : interprétation limitée aux données OBD et au transcript.');
+  } else {
+    const track = gps.track;
+    const timed = track.timedPoints;
+    lines.push(
+      `- Fichier : ${gps.fileName} — ${track.points.length} point(s)${
+        track.hasTimestamps
+          ? ` dont ${timed.length} horodaté(s)`
+          : ' (horodatages absents)'
+      }`,
+    );
+    lines.push(`- Distance : ${formatGpsDistance(track.distanceMeters)}`);
+    if (track.hasTimestamps && track.startTimeMs != null && track.endTimeMs != null) {
+      lines.push(
+        `- Durée de la trace : ${formatClock(track.durationSec)} (${formatTimestampLocal(track.startTimeMs)} → ${formatTimestampLocal(track.endTimeMs)})`,
+      );
+      const speeds = computeGpsSpeeds(track);
+      if (speeds.average != null) {
+        const maxPart = speeds.max != null ? ` · maximale ${formatGpsSpeed(speeds.max)}` : '';
+        lines.push(`- Vitesse : moyenne ${formatGpsSpeed(speeds.average)}${maxPart}`);
+      }
+      const elevations = track.points
+        .map((point) => point.ele)
+        .filter((ele): ele is number => ele != null && Number.isFinite(ele));
+      if (elevations.length > 0) {
+        lines.push(
+          `- Altitude : min ${Math.round(Math.min(...elevations))} m · max ${Math.round(Math.max(...elevations))} m`,
+        );
+      }
+      const sign = gpsOffsetSec > 0 ? '+' : '';
+      lines.push(
+        `- Synchronisation : décalage GPX ${sign}${gpsOffsetSec.toFixed(2).replace('.', ',')} s par rapport à la capture`,
+      );
+      const first = timed[0];
+      const last = timed[timed.length - 1];
+      lines.push(
+        `- Départ : ${formatCoordinate(first.lat, first.lon)}${
+          first.ele != null ? ` (${Math.round(first.ele)} m)` : ''
+        } · Arrivée : ${formatCoordinate(last.lat, last.lon)}${
+          last.ele != null ? ` (${Math.round(last.ele)} m)` : ''
+        }`,
+      );
+    } else {
+      lines.push(
+        '- Horodatages absents : la corrélation temporelle du trajet avec la capture est impossible.',
+      );
+    }
+  }
+  lines.push('');
   lines.push('Chronologie des changements');
   if (transitions.length === 0) {
     lines.push("- Aucun changement d'état détecté sur la période analysée.");
@@ -410,7 +515,13 @@ export function buildInterpretation(
     for (const match of matches) matchByAction.set(match.action, match);
     for (const action of actions) {
       const match = matchByAction.get(action);
-      const head = `- ${formatClock(action.timeSec)} — ${actionLabel(action.kind)} (« ${action.segmentText} »)`;
+      const position = gpsPositionAtMaster(action.timeSec);
+      const gpsNote = position
+        ? ` · GPS ${formatCoordinate(position.lat, position.lon)}${
+            position.ele != null ? ` (${Math.round(position.ele)} m)` : ''
+          } · ${formatGpsDistance(position.distanceMeters)} du départ`
+        : '';
+      const head = `- ${formatClock(action.timeSec)} — ${actionLabel(action.kind)} (« ${action.segmentText} »)${gpsNote}`;
       if (match) {
         lines.push(
           `${head} → ${formatClock(match.transition.timeSec)} ${match.transition.parameterLabel} : ${match.transition.from} → ${match.transition.to} (décalage ${formatSigned(match.deltaSec)}).`,
@@ -452,7 +563,7 @@ export function buildInterpretation(
     lines.push("- Aucun changement d'état n'a été détecté pendant la période analysée.");
   }
   lines.push(
-    `- Limites : analyse locale par règles (mots-clés et fenêtre de corrélation de ${CORRELATION_WINDOW_SEC} s), cadence de ${formatRate(rate)} mesures/s${calculatedParameters > 0 ? ', valeurs calculées via les formules saisies' : ''}.`,
+    `- Limites : analyse locale par règles (mots-clés et fenêtre de corrélation de ${CORRELATION_WINDOW_SEC} s), cadence de ${formatRate(rate)} mesures/s${calculatedParameters > 0 ? ', valeurs calculées via les formules saisies' : ''}${gps ? ', positions GPS interpolées sur la trace synchronisée' : ', aucune donnée GPS fournie'}.`,
   );
 
   return { text: lines.join('\n'), transitions, actions, matches, analogSummaries };

@@ -91,7 +91,11 @@ reliés entre eux.
   lorsqu'un transcript ou une interprétation est généré ou importé. Dans la
   transcription, une croix `×` en fin de séquence (visible au survol) supprime
   la ligne complète, horodatage compris, sans confirmation ; l'export et
-  l'interprétation tiennent compte de cette suppression.
+  l'interprétation tiennent compte de cette suppression. L'interprétation
+  intègre aussi le **trajet GPS** lorsqu'un GPX synchronisé est chargé
+  (distance, durée, vitesses, altitude, coordonnées départ/arrivée, décalage de
+  synchronisation) et ajoute la position GPS interpolée à chaque annonce du
+  transcript.
 - **Rapport PDF** : le bouton ouvre une fenêtre permettant de choisir les
   éléments inclus : **Graphiques** (graphique principal des valeurs brutes,
   graphiques par unité et onde audio), **GPS** (trajet, drapeaux

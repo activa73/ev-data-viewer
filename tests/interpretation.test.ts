@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseGpx } from '../src/lib/gpx';
 import { buildInterpretation, isInterpretationReport } from '../src/lib/interpretation';
 import type { SeriesData, SeriesRow } from '../src/lib/types';
 
@@ -305,5 +306,54 @@ describe('buildInterpretation', () => {
     expect(result.text).toContain('- 00:46.000 —');
     expect(result.text).toContain('- 00:45.000 — ON (« ON »)');
     expect(result.text).not.toContain('autre(s)');
+  });
+
+  it('intègre le trajet GPS et les positions aux annonces du transcript', () => {
+    const gpx = parseGpx(
+      `<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>
+        <trkpt lat="45.00000" lon="6.00000"><ele>250</ele><time>1970-01-01T00:00:00Z</time></trkpt>
+        <trkpt lat="45.00050" lon="6.00050"><ele>260</ele><time>1970-01-01T00:00:10Z</time></trkpt>
+        <trkpt lat="45.00100" lon="6.00100"><ele>255</ele><time>1970-01-01T00:00:25Z</time></trkpt>
+      </trkseg></trk></gpx>`,
+      'test.gpx',
+    );
+    const result = buildInterpretation(SERIES, SEGMENTS, {
+      gps: { fileName: 'test.gpx', track: gpx },
+    });
+    expect(result.text).toContain('Trajet GPS');
+    expect(result.text).toContain(
+      '- Fichier : test.gpx — 3 point(s) dont 3 horodaté(s)',
+    );
+    expect(result.text).toContain('- Distance :');
+    expect(result.text).toContain('- Vitesse : moyenne');
+    expect(result.text).toContain('- Altitude : min 250 m · max 260 m');
+    expect(result.text).toContain(
+      '- Synchronisation : décalage GPX 0,00 s par rapport à la capture',
+    );
+    expect(result.text).toContain('- Départ : 45.00000, 6.00000 (250 m)');
+    expect(result.text).toMatch(/GPS 45\.\d{5}, 6\.\d{5}.* du départ/);
+    expect(result.text).toContain('positions GPS interpolées');
+
+    const shifted = buildInterpretation(SERIES, SEGMENTS, {
+      gps: { fileName: 'test.gpx', track: gpx, offsetSec: -20 },
+    });
+    expect(shifted.text).toContain('décalage GPX -20,00 s');
+    expect(shifted.text).not.toContain('GPS 45.');
+  });
+
+  it('signale l’absence de GPS ou d’horodatage', () => {
+    const withoutGps = buildInterpretation(SERIES, SEGMENTS);
+    expect(withoutGps.text).toContain('- Aucun fichier GPX chargé');
+    expect(withoutGps.text).toContain('aucune donnée GPS fournie');
+
+    const untimed = parseGpx(
+      '<gpx><trk><trkseg><trkpt lat="45" lon="6"/><trkpt lat="45.001" lon="6.001"/></trkseg></trk></gpx>',
+      'untimed.gpx',
+    );
+    const result = buildInterpretation(SERIES, SEGMENTS, {
+      gps: { fileName: 'untimed.gpx', track: untimed },
+    });
+    expect(result.text).toContain('horodatages absents');
+    expect(result.text).toContain('corrélation temporelle du trajet');
   });
 });
