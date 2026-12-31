@@ -642,7 +642,7 @@ export class SeriesView {
         <div class="playback-body" data-panel-body="playback">
           <div class="playback-controls">
             <div class="transport-buttons" role="group" aria-label="Commandes de lecture">
-              <button type="button" class="btn icon-btn" data-action="play-restart" title="Recommencer depuis le début" aria-label="Recommencer depuis le début">${ICONS.replay}</button>
+              <button type="button" class="btn icon-btn" data-action="play-restart" title="Retour au début" aria-label="Retour au début">${ICONS.replay}</button>
               <button type="button" class="btn icon-btn" data-action="play-back" title="Reculer de 5 s (Maj + ←)" aria-label="Reculer de 5 secondes">${ICONS.rewind}</button>
               <button type="button" class="play-btn" data-action="play" title="Lecture / pause (Espace)" disabled>${ICONS.play}</button>
               <button type="button" class="btn icon-btn" data-action="play-forward" title="Avancer de 5 s (Maj + →)" aria-label="Avancer de 5 secondes">${ICONS.forward}</button>
@@ -1465,7 +1465,6 @@ export class SeriesView {
     const durationSec = (this.series?.durationMs ?? 0) / 1000;
     if (durationSec <= 0) return;
     this.seekToMaster(0);
-    if (!this.timelinePlaying) this.togglePlayback();
   }
 
   private togglePlayback(): void {

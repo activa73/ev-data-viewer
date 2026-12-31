@@ -153,7 +153,7 @@ reliés entre eux.
   l'en-tête enregistre un unique fichier `.sync.json` contenant l'offset audio et
   l'offset GPS.
 - **Lecture** : titre de panneau identique aux autres panneaux, boutons de
-  transport centrés (recommencer depuis le début, reculer 5 s, lecture/pause,
+  transport centrés (retour au début, reculer 5 s, lecture/pause,
   avancer 5 s), vitesse et « Suivre le tableau ».
 - **Panneaux repliables** : les grands panneaux **Graphiques**, **Audio**,
   **GPS**, **Synchronisation**, **Lecture**, **Analyse** et **Mesures** se
