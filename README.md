@@ -65,8 +65,8 @@ Le fichier audio est associé au CSV continu ; son onde est décodée via Web Au
   principal. Le curseur de lecture, le survol, le clic de positionnement ainsi
   que le zoom et le déplacement de la fenêtre temporelle sont synchronisés sur
   tous les graphiques ; chaque graphique dispose sur son bord droit d'un
-  sélecteur compact à cases à cocher (`ECU-DID`) avec ascenseur pour masquer ou
-  afficher ses courbes ; l'état replié/déplié est mémorisé.
+  sélecteur compact à cases à cocher (`ECU-DID`) avec ascenseur et case « Tout »
+  pour masquer ou afficher ses courbes ; l'état replié/déplié est mémorisé.
 - Tableau virtuel (jusqu'à 100 000 lignes) avec filtres type Excel (y compris sur
   la colonne **Unité**) : une flèche dans
   l'en-tête des colonnes (ECU, DID, Paramètre, Valeur brute, Hex, Trame brute, Valeur

@@ -1101,6 +1101,18 @@ select {
   color: var(--accent);
 }
 
+.unit-chart-curve-all {
+  position: sticky;
+  top: -3px;
+  z-index: 1;
+  margin: -3px -4px 0;
+  padding: 3px 4px 2px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--bg-panel);
+  color: var(--muted);
+  font-size: 9px;
+}
+
 .unit-chart-curve input {
   flex: 0 0 auto;
   width: 11px;

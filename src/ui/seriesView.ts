@@ -746,15 +746,30 @@ export class SeriesView {
       this.refreshChartVisibility();
     });
     this.unitChartsGrid.addEventListener('change', (event) => {
-      const input = (event.target as HTMLElement).closest<HTMLInputElement>(
-        '[data-unit-curve-key]',
-      );
-      if (!input) return;
-      const card = input.closest<HTMLElement>('.unit-chart-card');
+      const target = event.target as HTMLElement;
+      const card = target.closest<HTMLElement>('.unit-chart-card');
       const groupId = card?.dataset.unitGroup;
       const entry = groupId ? this.unitCharts.get(groupId) : undefined;
+      if (!entry) return;
+      const allInput = target.closest<HTMLInputElement>('[data-unit-curve-all]');
+      if (allInput) {
+        if (allInput.checked) {
+          for (const key of entry.group.parameterKeys) entry.selectedKeys.add(key);
+        } else {
+          entry.selectedKeys.clear();
+        }
+        for (const box of entry.curvesEl.querySelectorAll<HTMLInputElement>(
+          '[data-unit-curve-key]',
+        )) {
+          box.checked = entry.selectedKeys.has(box.dataset.unitCurveKey ?? '');
+        }
+        this.applyUnitChartSelection(entry);
+        return;
+      }
+      const input = target.closest<HTMLInputElement>('[data-unit-curve-key]');
+      if (!input) return;
       const key = input.dataset.unitCurveKey;
-      if (!entry || !key) return;
+      if (!key) return;
       if (input.checked) entry.selectedKeys.add(key);
       else entry.selectedKeys.delete(key);
       this.applyUnitChartSelection(entry);
@@ -1917,6 +1932,16 @@ export class SeriesView {
 
   private renderUnitChartCurves(entry: UnitChartEntry): void {
     const fragment = document.createDocumentFragment();
+    const allLabel = document.createElement('label');
+    allLabel.className = 'unit-chart-curve unit-chart-curve-all';
+    allLabel.title = 'Tout sélectionner / désélectionner les courbes';
+    const allInput = document.createElement('input');
+    allInput.type = 'checkbox';
+    allInput.dataset.unitCurveAll = '1';
+    const allCode = document.createElement('span');
+    allCode.textContent = 'Tout';
+    allLabel.append(allInput, allCode);
+    fragment.appendChild(allLabel);
     for (const key of entry.group.parameterKeys) {
       const label = document.createElement('label');
       label.className = 'unit-chart-curve';
@@ -1942,6 +1967,11 @@ export class SeriesView {
     const totalLabel = total > 1 ? `${total} courbes` : `${total} courbe`;
     entry.countEl.textContent =
       selected === total ? totalLabel : `${selected}/${totalLabel}`;
+    const allInput = entry.curvesEl.querySelector<HTMLInputElement>('[data-unit-curve-all]');
+    if (allInput) {
+      allInput.checked = total > 0 && selected === total;
+      allInput.indeterminate = selected > 0 && selected < total;
+    }
   }
 
   private createUnitChartEntry(group: UnitCurveGroup): UnitChartEntry {
