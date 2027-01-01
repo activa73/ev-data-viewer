@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ev-data-viewer-v0.7.1';
+const CACHE_NAME = 'ev-data-viewer-v0.7.2';
 const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -34,7 +34,7 @@ self.addEventListener('fetch', (event) => {
       // Navigation : toujours privilégier le réseau pour charger le dernier index.html.
       if (request.mode === 'navigate') {
         try {
-          const response = await fetch(request);
+          const response = await fetch(request, { cache: 'no-store' });
           if (response && response.ok) {
             cache.put(request, response.clone()).catch(() => undefined);
             cache.put('./index.html', response.clone()).catch(() => undefined);
@@ -51,7 +51,7 @@ self.addEventListener('fetch', (event) => {
       const cached = await cache.match(request);
       if (cached) return cached;
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, { cache: 'no-store' });
         if (response && response.ok && response.type === 'basic') {
           if (!/\.(m4a|mp3|wav|ogg|aac|flac|opus)$/i.test(url.pathname)) {
             cache.put(request, response.clone()).catch(() => undefined);
