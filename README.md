@@ -371,6 +371,18 @@ quel hébergement statique. Servez-le via HTTP(S) ; ouvert directement en `file:
 le bouton **Exemple** ne peut pas charger les fichiers (restriction CORS du
 navigateur), mais l'import manuel de fichiers fonctionne.
 
+### Déploiement GitHub Pages
+
+Chaque push sur `main` exécute les tests, construit le site et le déploie sur
+GitHub Pages via `.github/workflows/deploy.yml` :
+https://activa73.github.io/ev-data-viewer/
+
+`scripts/finish.sh <none|patch|minor|major|X.Y.Z> "<message>"` automatise le bump
+de version (`package.json`, cache du service worker), les tests, le build, le commit,
+le push et la vérification du déploiement. Options : `--preview` (vérification locale
+via `vite preview`), `--publish` (release GitHub avec archive zip de `dist/`),
+`--no-push`, `--strict`.
+
 ## Raccourcis clavier (vue continue)
 
 | Touche | Action |
