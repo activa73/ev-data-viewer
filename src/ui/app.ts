@@ -417,16 +417,6 @@ export class App {
                   <select data-setting="country">${optionList(VEHICLE_COUNTRIES)}</select>
                 </label>
               </div>
-              <div class="settings-field settings-field-wide">
-                <span class="settings-label">Calculateur (ECU)</span>
-                <div class="ecu-file-row">
-                  <input type="file" hidden accept="${ECUS_FILE_ACCEPT}" data-ecu-file-input />
-                  <button type="button" class="link-btn" data-action="pick-ecu-file">Ouvrir un fichier .txt…</button>
-                  <button type="button" class="link-btn hidden" data-action="view-ecu-file"></button>
-                  <button type="button" class="btn small hidden" data-action="change-ecu-file">Changer</button>
-                </div>
-                <span class="settings-hint">Extrait des calculateurs généré par OBD Scanner.</span>
-              </div>
               <label class="settings-field">Nom du dongle OBD2
                 <input type="text" data-setting="dongle" placeholder="Vgate vLinker MC" autocomplete="off" />
               </label>
@@ -434,28 +424,6 @@ export class App {
                 <span class="settings-saved" data-settings-saved>Enregistré localement</span>
                 <button type="button" class="btn small primary" data-action="close-settings">Fermer</button>
               </div>
-            </section>
-            <section class="settings-section hidden" data-ecu-viewer-section>
-              <div class="ecu-viewer-head">
-                <h4 data-ecu-viewer-title>Calculateurs</h4>
-                <button type="button" class="btn small" data-action="close-ecu-viewer">Retour</button>
-              </div>
-              <div class="ecu-table-wrap">
-                <table class="ecu-table">
-                  <thead>
-                    <tr>
-                      <th>Calculateur</th>
-                      <th>Adresse / CAN</th>
-                      <th>Bus</th>
-                      <th>Fournisseur</th>
-                      <th>Version logicielle</th>
-                      <th>Réf. pièce / étalonnage</th>
-                    </tr>
-                  </thead>
-                  <tbody data-ecu-table-body></tbody>
-                </table>
-              </div>
-              <div class="settings-hint" data-ecu-count></div>
             </section>
           </div>
         </div>
@@ -467,6 +435,7 @@ export class App {
             <button type="button" class="btn small icon-btn" data-action="close-tools" title="Fermer" aria-label="Fermer">${ICONS.close}</button>
           </div>
           <div class="settings-body">
+            <div data-tools-main>
             <section class="settings-section">
               <h4>Transcription</h4>
               <label class="settings-field">Qualité du modèle Whisper
@@ -510,9 +479,45 @@ export class App {
                 <span class="settings-hint">Le fichier s’ouvre dans un tableau filtrable colonne par colonne ; vous pouvez ensuite exporter uniquement les lignes filtrées, au même format que le fichier primaire, vers l’emplacement de votre choix.</span>
               </div>
             </section>
+            <section class="settings-section">
+              <h4>Calculateur (ECU)</h4>
+              <div class="settings-field settings-field-wide">
+                <span class="settings-label">Fichier des calculateurs</span>
+                <div class="ecu-file-row">
+                  <input type="file" hidden accept="${ECUS_FILE_ACCEPT}" data-ecu-file-input />
+                  <button type="button" class="link-btn" data-action="pick-ecu-file">Ouvrir un fichier .txt…</button>
+                  <button type="button" class="link-btn hidden" data-action="view-ecu-file"></button>
+                  <button type="button" class="btn small hidden" data-action="change-ecu-file">Changer</button>
+                </div>
+                <span class="settings-hint">Extrait des calculateurs généré par OBD Scanner (nom, adresse/CAN, bus, fournisseur, version logicielle, référence pièce).</span>
+              </div>
+            </section>
             <div class="settings-actions">
               <button type="button" class="btn small primary" data-action="close-tools">Fermer</button>
             </div>
+            </div>
+            <section class="settings-section hidden" data-ecu-viewer-section>
+              <div class="ecu-viewer-head">
+                <h4 data-ecu-viewer-title>Calculateurs</h4>
+                <button type="button" class="btn small" data-action="close-ecu-viewer">Retour</button>
+              </div>
+              <div class="ecu-table-wrap">
+                <table class="ecu-table">
+                  <thead>
+                    <tr>
+                      <th>Calculateur</th>
+                      <th>Adresse / CAN</th>
+                      <th>Bus</th>
+                      <th>Fournisseur</th>
+                      <th>Version logicielle</th>
+                      <th>Réf. pièce / étalonnage</th>
+                    </tr>
+                  </thead>
+                  <tbody data-ecu-table-body></tbody>
+                </table>
+              </div>
+              <div class="settings-hint" data-ecu-count></div>
+            </section>
           </div>
         </div>
       </div>
@@ -1149,7 +1154,8 @@ export class App {
         return;
       }
       if (event.key === 'Escape' && !this.toolsOverlay.classList.contains('hidden')) {
-        this.closeTools();
+        if (!this.ecuFileViewerSection.classList.contains('hidden')) this.closeEcuViewer();
+        else this.closeTools();
         return;
       }
       if (event.key !== 'Escape' || this.settingsOverlay.classList.contains('hidden')) {
@@ -1293,15 +1299,18 @@ export class App {
   }
 
   private openTools(): void {
+    this.populateSettingsForm();
     const objectDictionary = this.root.querySelector<HTMLTextAreaElement>(
       '[data-object-dictionary]',
     );
     if (objectDictionary) objectDictionary.value = loadObjectDictionaryText();
+    this.closeEcuViewer();
     this.toolsOverlay.classList.remove('hidden');
     objectDictionary?.focus();
   }
 
   private closeTools(): void {
+    this.closeEcuViewer();
     this.toolsOverlay.classList.add('hidden');
   }
 
@@ -2473,8 +2482,7 @@ export class App {
     }
     this.ecuTableBody.appendChild(fragment);
     this.ecuCountEl.textContent = `${ecus.length} calculateur(s) détecté(s).`;
-    const main = this.root.querySelector<HTMLElement>('[data-settings-main]');
-    main?.classList.add('hidden');
+    this.root.querySelector<HTMLElement>('[data-tools-main]')?.classList.add('hidden');
     this.ecuFileViewerSection.classList.remove('hidden');
     this.ecuFileViewerSection
       .closest<HTMLElement>('.settings-dialog')
@@ -2486,8 +2494,7 @@ export class App {
     this.ecuFileViewerSection
       .closest<HTMLElement>('.settings-dialog')
       ?.classList.remove('ecu-open');
-    const main = this.root.querySelector<HTMLElement>('[data-settings-main]');
-    main?.classList.remove('hidden');
+    this.root.querySelector<HTMLElement>('[data-tools-main]')?.classList.remove('hidden');
   }
 
   private getTheme(): 'dark' | 'light' {
