@@ -61,11 +61,28 @@ import {
   syncMatchesCsv,
   syncMatchesGps,
   syncSidecarFileName,
-  type OffsetStorageLike,
   type SyncSidecar,
 } from '../lib/sync';
 import { parseTranscriptText } from '../lib/transcript';
 import { removeSeriesRows } from '../lib/seriesEdit';
+import {
+  PANEL_LABELS,
+  SELECT_COLUMN_WIDTH,
+  SERIES_COLUMN_DEFAULTS,
+  SERIES_COLUMNS_KEY,
+  curvesStorageKey,
+  formatRelative,
+  formulaStorageKey,
+  getStorage,
+  loadCollapsedPanels,
+  loadUnitChartsCollapsed,
+  readStoredItem,
+  saveCollapsedPanels,
+  saveUnitChartsCollapsed,
+  unitStorageKey,
+  type PanelKey,
+} from '../lib/seriesPreferences';
+
 import { buildSeriesExportCsv, seriesExportFileName } from '../lib/seriesExport';
 import { formatClock, formatTimestampLocal } from '../lib/time';
 import type { ParameterSeries, SeriesData, SeriesRow } from '../lib/types';
@@ -122,17 +139,6 @@ type ColumnFilterKey =
   | 'computed'
   | 'unit';
 type AnalysisSectionKind = 'transcript' | 'interpretation';
-type PanelKey = 'charts' | 'audio' | 'gps' | 'sync' | 'playback' | 'analysis' | 'measures';
-const PANEL_LABELS: Record<PanelKey, string> = {
-  charts: 'Graphiques',
-  audio: 'Audio',
-  gps: 'GPS',
-  sync: 'Synchronisation',
-  playback: 'Lecture',
-  analysis: 'Analyse',
-  measures: 'Mesures',
-};
-const PANELS_COLLAPSED_KEY = 'ev-data-viewer.panels-collapsed-v1';
 const FILTER_TITLES: Record<ColumnFilterKey, string> = {
   ecu: 'ECU (0x)',
   did: 'DID (0x)',
@@ -142,9 +148,6 @@ const FILTER_TITLES: Record<ColumnFilterKey, string> = {
   computed: 'Data calculé',
   unit: 'Unité',
 };
-const FORMULA_KEY_PREFIX = 'ev-data-viewer.formula.v1.';
-const CURVES_KEY_PREFIX = 'ev-data-viewer.curves.v1.';
-const UNIT_KEY_PREFIX = 'ev-data-viewer.unit.v1.';
 const FORMULA_HELP_HTML = `
   <div class="ft-title">Formule — couple ECU/DID</div>
   <div class="ft-row"><strong>Variables :</strong> <code>raw</code> (valeur brute décimale) · <code>hex</code> (valeur hexadécimale)</div>
@@ -154,64 +157,7 @@ const FORMULA_HELP_HTML = `
   <div class="ft-row"><strong>Exemples :</strong> <code>(raw - 300) * 0.01</code> · <code>(hex &gt;&gt; 8) &amp; 0xFF</code></div>
 `;
 
-function formulaStorageKey(parameterKey: string): string {
-  return `${FORMULA_KEY_PREFIX}${parameterKey}`;
-}
 
-function curvesStorageKey(parameterKey: string): string {
-  return `${CURVES_KEY_PREFIX}${parameterKey}`;
-}
-
-function unitStorageKey(parameterKey: string): string {
-  return `${UNIT_KEY_PREFIX}${parameterKey}`;
-}
-
-function readStoredItem(key: string): string | null {
-  const storage = getStorage();
-  if (!storage) return null;
-  try {
-    return storage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function loadCollapsedPanels(): Set<PanelKey> {
-  const stored = readStoredItem(PANELS_COLLAPSED_KEY);
-  if (!stored) return new Set();
-  try {
-    const parsed = JSON.parse(stored) as unknown;
-    if (!Array.isArray(parsed)) return new Set();
-    return new Set(
-      parsed.filter(
-        (value): value is PanelKey =>
-          typeof value === 'string' && value in PANEL_LABELS,
-      ),
-    );
-  } catch {
-    return new Set();
-  }
-}
-
-function saveCollapsedPanels(panels: ReadonlySet<PanelKey>): void {
-  const storage = getStorage();
-  if (!storage) return;
-  try {
-    storage.setItem(PANELS_COLLAPSED_KEY, JSON.stringify([...panels]));
-  } catch {
-    // Stockage indisponible.
-  }
-}
-
-function formatRelative(relSec: number): string {
-  return relSec < 0 ? `-${formatClock(-relSec)}` : formatClock(relSec);
-}
-
-const SERIES_COLUMNS_KEY = 'ev-data-viewer.series-column-widths';
-const SERIES_COLUMN_DEFAULTS = [82, 172, 52, 104, 64, 180, 82, 90, 150, 108, 68];
-const SELECT_COLUMN_WIDTH = 34;
-
-const UNIT_CHARTS_COLLAPSED_KEY = 'ev-data-viewer.unit-charts-collapsed-v1';
 
 interface UnitChartEntry {
   group: UnitCurveGroup;
@@ -226,34 +172,6 @@ interface UnitChartEntry {
   chart: TimeSeriesChart;
   /** Clés des courbes cochées dans le sélecteur du graphique. */
   selectedKeys: Set<string>;
-}
-
-function loadUnitChartsCollapsed(): boolean {
-  const storage = getStorage();
-  if (!storage) return false;
-  try {
-    return storage.getItem(UNIT_CHARTS_COLLAPSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function saveUnitChartsCollapsed(collapsed: boolean): void {
-  const storage = getStorage();
-  if (!storage) return;
-  try {
-    storage.setItem(UNIT_CHARTS_COLLAPSED_KEY, collapsed ? '1' : '0');
-  } catch {
-    // stockage indisponible
-  }
-}
-
-function getStorage(): OffsetStorageLike | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
 }
 
 export class SeriesView {
