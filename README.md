@@ -296,6 +296,9 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
 - **Interprétation** : dictionnaire d’objets pour l’interprétation.
 - **Unités** : bibliothèque de formules et unités (ouvrir/modifier, exporter,
   importer).
+- **Calculateur (ECU)** : ouverture d’un fichier des calculateurs (`.txt` généré
+  par OBD Scanner), affichage dans un tableau élargi sans scroll horizontal
+  (nom, adresse/CAN, bus, fournisseur, version logicielle, référence pièce).
 - **Générateur de fichier** : choix d’un fichier primaire (type `pids-29bit.csv`),
   affichage plein écran dans un tableau filtrable colonne par colonne (filtres
   type Excel), boutons de préfiltre par ECU devant la recherche (`Tous` + un
@@ -309,9 +312,6 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
   ne modifient pas l’export). Le bouton d’export propose l’emplacement
   d’enregistrement via le sélecteur natif du navigateur (ou une boîte de dialogue
   de téléchargement).
-- **Calculateur (ECU)** : ouverture d’un fichier des calculateurs (`.txt` généré
-  par OBD Scanner), affichage dans un tableau élargi sans scroll horizontal
-  (nom, adresse/CAN, bus, fournisseur, version logicielle, référence pièce).
 
 ### Bibliothèque de formules et import Car Scanner (`.csp`) / PID CSV
 

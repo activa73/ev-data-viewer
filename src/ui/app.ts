@@ -469,17 +469,6 @@ export class App {
               </div>
             </section>
             <section class="settings-section">
-              <h4>Générateur de fichier</h4>
-              <div class="settings-field settings-field-wide">
-                <span class="settings-label">Fichier primaire (type pids-29bit.csv)</span>
-                <div class="ecu-file-row">
-                  <input type="file" hidden accept=".csv,text/csv" data-gen-input />
-                  <button type="button" class="btn small" data-action="pick-gen-file">Choisir un fichier primaire…</button>
-                </div>
-                <span class="settings-hint">Le fichier s’ouvre dans un tableau filtrable colonne par colonne ; vous pouvez ensuite exporter uniquement les lignes filtrées, au même format que le fichier primaire, vers l’emplacement de votre choix.</span>
-              </div>
-            </section>
-            <section class="settings-section">
               <h4>Calculateur (ECU)</h4>
               <div class="settings-field settings-field-wide">
                 <span class="settings-label">Fichier des calculateurs</span>
@@ -490,6 +479,17 @@ export class App {
                   <button type="button" class="btn small hidden" data-action="change-ecu-file">Changer</button>
                 </div>
                 <span class="settings-hint">Extrait des calculateurs généré par OBD Scanner (nom, adresse/CAN, bus, fournisseur, version logicielle, référence pièce).</span>
+              </div>
+            </section>
+            <section class="settings-section">
+              <h4>Générateur de fichier</h4>
+              <div class="settings-field settings-field-wide">
+                <span class="settings-label">Fichier primaire (type pids-29bit.csv)</span>
+                <div class="ecu-file-row">
+                  <input type="file" hidden accept=".csv,text/csv" data-gen-input />
+                  <button type="button" class="btn small" data-action="pick-gen-file">Choisir un fichier primaire…</button>
+                </div>
+                <span class="settings-hint">Le fichier s’ouvre dans un tableau filtrable colonne par colonne ; vous pouvez ensuite exporter uniquement les lignes filtrées, au même format que le fichier primaire, vers l’emplacement de votre choix.</span>
               </div>
             </section>
             <div class="settings-actions">
