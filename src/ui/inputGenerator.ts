@@ -31,6 +31,8 @@ export class InputGenerator {
   private readonly fileEl: HTMLElement;
   private readonly headEl: HTMLElement;
   private readonly bodyEl: HTMLElement;
+  private readonly colgroupEl: HTMLTableColElement;
+  private readonly tableEl: HTMLTableElement;
   private readonly clearBtn: HTMLButtonElement;
   private readonly exportBtn: HTMLButtonElement;
   private readonly popover: HTMLElement;
@@ -43,6 +45,10 @@ export class InputGenerator {
   private tableData: InputTable | null = null;
   private filters = new Map<number, Set<string>>();
   private filterColumn: number | null = null;
+  private visibleColumns: number[] = [];
+  private columnWidths: number[] = [];
+  private dragColumn: number | null = null;
+  private resizeState: { column: number; startX: number; startWidth: number } | null = null;
 
   constructor(private readonly callbacks: InputGeneratorCallbacks) {
     this.overlay = document.createElement('div');
@@ -64,6 +70,7 @@ export class InputGenerator {
         </div>
         <div class="library-table-wrap">
           <table class="library-table inputgen-table">
+            <colgroup data-inputgen-colgroup></colgroup>
             <thead data-inputgen-head></thead>
             <tbody data-inputgen-body></tbody>
           </table>
@@ -80,6 +87,8 @@ export class InputGenerator {
     this.fileEl = query(this.overlay, '[data-inputgen-file]');
     this.headEl = query(this.overlay, '[data-inputgen-head]');
     this.bodyEl = query(this.overlay, '[data-inputgen-body]');
+    this.colgroupEl = query(this.overlay, '[data-inputgen-colgroup]');
+    this.tableEl = query(this.overlay, '.inputgen-table');
     this.clearBtn = query(this.overlay, '[data-inputgen-clear]');
     this.exportBtn = query(this.overlay, '[data-inputgen-export]');
     document.body.appendChild(this.overlay);
@@ -127,6 +136,8 @@ export class InputGenerator {
       }
       this.tableData = table;
       this.filters = new Map();
+      this.visibleColumns = table.header.map((_, index) => index);
+      this.columnWidths = this.computeColumnWidths(table);
       this.closeFilterPopover();
       const search = this.overlay.querySelector<HTMLInputElement>('[data-inputgen-search]');
       if (search) search.value = '';
@@ -166,6 +177,86 @@ export class InputGenerator {
       }
       if (target.closest('[data-inputgen-export]')) {
         this.exportFiltered();
+      }
+    });
+
+    this.headEl.addEventListener('pointerdown', (event) => {
+      const handle = (event.target as HTMLElement).closest<HTMLElement>('.inputgen-col-resize');
+      if (!handle) return;
+      const column = Number(handle.dataset.inputgenResize);
+      if (!Number.isInteger(column) || !this.tableData) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.resizeState = {
+        column,
+        startX: event.clientX,
+        startWidth: this.columnWidths[column] ?? 120,
+      };
+      this.overlay.classList.add('resizing-col');
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    });
+    const onPointerMove = (event: PointerEvent) => {
+      const state = this.resizeState;
+      if (!state) return;
+      const width = Math.max(48, Math.min(900, Math.round(state.startWidth + event.clientX - state.startX)));
+      this.columnWidths[state.column] = width;
+      this.applyColumnWidths();
+    };
+    const onPointerUp = () => {
+      this.resizeState = null;
+      this.overlay.classList.remove('resizing-col');
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+    this.headEl.addEventListener('dragstart', (event) => {
+      if (this.resizeState) {
+        event.preventDefault();
+        return;
+      }
+      const th = (event.target as HTMLElement).closest<HTMLElement>('th[data-gen-col]');
+      if (!th) return;
+      const column = Number(th.dataset.genCol);
+      if (!Number.isInteger(column)) return;
+      this.dragColumn = column;
+      th.classList.add('dragging');
+      event.dataTransfer?.setData('text/plain', String(column));
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    });
+    this.headEl.addEventListener('dragend', (event) => {
+      (event.target as HTMLElement)
+        .closest<HTMLElement>('th[data-gen-col]')
+        ?.classList.remove('dragging');
+      this.headEl
+        .querySelectorAll('.drag-over')
+        .forEach((el) => el.classList.remove('drag-over'));
+    });
+    this.headEl.addEventListener('dragover', (event) => {
+      const th = (event.target as HTMLElement).closest<HTMLElement>('th[data-gen-col]');
+      if (!th || this.dragColumn == null) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      this.headEl
+        .querySelectorAll('.drag-over')
+        .forEach((el) => el.classList.remove('drag-over'));
+      th.classList.add('drag-over');
+    });
+    this.headEl.addEventListener('drop', (event) => {
+      const th = (event.target as HTMLElement).closest<HTMLElement>('th[data-gen-col]');
+      const dragged = this.dragColumn;
+      this.dragColumn = null;
+      if (!th || dragged == null) return;
+      event.preventDefault();
+      const target = Number(th.dataset.genCol);
+      if (!Number.isInteger(target) || target === dragged) return;
+      const from = this.visibleColumns.indexOf(dragged);
+      const to = this.visibleColumns.indexOf(target);
+      if (from < 0 || to < 0) return;
+      this.visibleColumns.splice(from, 1);
+      this.visibleColumns.splice(to, 0, dragged);
+      if (this.tableData) {
+        this.renderHead(this.tableData);
+        this.renderTable();
       }
     });
 
@@ -295,7 +386,7 @@ export class InputGenerator {
     const fragment = document.createDocumentFragment();
     for (const { row, index } of entries) {
       const tr = document.createElement('tr');
-      for (let column = 0; column < table.header.length; column++) {
+      for (const column of this.visibleColumns) {
         const td = document.createElement('td');
         const value = row[column] ?? '';
         td.textContent = value;
@@ -315,10 +406,61 @@ export class InputGenerator {
     this.exportBtn.disabled = entries.length === 0;
   }
 
+  private fitTextWidth(text: string): number {
+    if (typeof document === 'undefined') return Math.min(360, Math.ceil(text.length * 6.9) + 40);
+    const canvas = this.measureCanvas ?? (this.measureCanvas = document.createElement('canvas'));
+    const context = canvas.getContext('2d');
+    if (!context) return Math.min(360, Math.ceil(text.length * 6.9) + 40);
+    context.font = '12px system-ui, sans-serif';
+    return Math.ceil(context.measureText(text).width);
+  }
+
+  private measureCanvas: HTMLCanvasElement | null = null;
+
+  private computeColumnWidths(table: InputTable): number[] {
+    return table.header.map((label, column) => {
+      let width = this.fitTextWidth(label) + 58;
+      for (const row of table.rows) {
+        const value = row[column] ?? '';
+        if (value === '') continue;
+        width = Math.max(width, this.fitTextWidth(value) + 20);
+      }
+      return Math.max(56, Math.min(380, width));
+    });
+  }
+
+  private renderColgroup(): void {
+    const fragment = document.createDocumentFragment();
+    for (const column of this.visibleColumns) {
+      const col = document.createElement('col');
+      col.style.width = `${this.columnWidths[column] ?? 120}px`;
+      fragment.appendChild(col);
+    }
+    this.colgroupEl.replaceChildren(fragment);
+    this.applyColumnWidths();
+  }
+
+  private applyColumnWidths(): void {
+    const cols = this.colgroupEl.children;
+    this.visibleColumns.forEach((column, position) => {
+      const col = cols[position] as HTMLElement | undefined;
+      if (col) col.style.width = `${this.columnWidths[column] ?? 120}px`;
+    });
+    const total = this.visibleColumns.reduce(
+      (sum, column) => sum + (this.columnWidths[column] ?? 120),
+      0,
+    );
+    this.tableEl.style.width = `${total}px`;
+  }
+
   private renderHead(table: InputTable): void {
     const tr = document.createElement('tr');
-    table.header.forEach((label, column) => {
+    for (const column of this.visibleColumns) {
+      const label = table.header[column];
       const th = document.createElement('th');
+      th.draggable = true;
+      th.dataset.genCol = String(column);
+      th.title = `${label} — glisser pour réordonner les colonnes`;
       const inner = document.createElement('div');
       inner.className = 'csp-th-inner';
       const text = document.createElement('span');
@@ -334,10 +476,15 @@ export class InputGenerator {
       button.textContent = '▾';
       this.refreshFilterButton(column, button);
       inner.append(text, button);
-      th.appendChild(inner);
+      const resize = document.createElement('span');
+      resize.className = 'inputgen-col-resize';
+      resize.dataset.inputgenResize = String(column);
+      resize.title = 'Glisser pour redimensionner la colonne';
+      th.append(inner, resize);
       tr.appendChild(th);
-    });
+    }
     this.headEl.replaceChildren(tr);
+    this.renderColgroup();
   }
 
   private refreshFilterButton(column: number, provided?: HTMLButtonElement): void {

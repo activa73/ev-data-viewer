@@ -296,11 +296,15 @@ Le bouton **Outils** de l’en-tête regroupe trois sections :
 - **Unités** : dictionnaire d’objets pour l’interprétation et bibliothèque de
   formules et unités (ouvrir/modifier, exporter, importer).
 - **Générateur de fichier** : choix d’un fichier primaire (type `pids-29bit.csv`),
-  affichage dans un tableau filtrable colonne par colonne (filtres type Excel),
-  cellules éditables en cliquant dedans, puis export des seules lignes filtrées
-  au même format que le fichier primaire (même en-tête, séparateur, fins de ligne
-  et BOM). Le bouton d’export propose l’emplacement d’enregistrement via le
-  sélecteur natif du navigateur (ou une boîte de dialogue de téléchargement).
+  affichage plein écran dans un tableau filtrable colonne par colonne (filtres
+  type Excel), largeurs de colonnes ajustées automatiquement et redimensionnables
+  (poignée sur le bord droit de chaque en-tête), colonnes réordonnables par
+  glisser-déposer, cellules éditables en cliquant dedans, puis export des seules
+  lignes filtrées au même format que le fichier primaire (même en-tête, ordre des
+  colonnes, séparateur, fins de ligne et BOM — l’ordre d’affichage et les largeurs
+  ne modifient pas l’export). Le bouton d’export propose l’emplacement
+  d’enregistrement via le sélecteur natif du navigateur (ou une boîte de dialogue
+  de téléchargement).
 
 ### Bibliothèque de formules et import Car Scanner (`.csp`) / PID CSV
 

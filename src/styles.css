@@ -2397,22 +2397,73 @@ select {
 
 .inputgen-overlay {
   z-index: 350;
+  padding: 8px;
 }
 
 .inputgen-card {
-  width: min(1180px, 100%);
+  width: 100%;
+  max-width: none;
+  height: calc(100vh - 16px);
 }
 
 .inputgen-table {
-  table-layout: auto;
+  table-layout: fixed;
+  min-width: 100%;
 }
 
 .inputgen-table th,
 .inputgen-table td {
   white-space: nowrap;
-  max-width: 340px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.inputgen-table th {
+  cursor: grab;
+  user-select: none;
+  padding-right: 12px;
+}
+
+.inputgen-table th:active {
+  cursor: grabbing;
+}
+
+.inputgen-table th.dragging {
+  opacity: 0.45;
+}
+
+.inputgen-table th.drag-over {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.inputgen-table th .csp-th-inner {
+  overflow: hidden;
+}
+
+.inputgen-table .table-header-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inputgen-col-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.inputgen-col-resize:hover,
+.resizing-col .inputgen-col-resize:active {
+  background: var(--accent-soft);
+}
+
+.resizing-col {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .inputgen-table td[contenteditable='true'] {
