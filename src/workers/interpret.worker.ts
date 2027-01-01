@@ -1,5 +1,9 @@
 import { env, pipeline, TextStreamer } from '@huggingface/transformers';
-import { AI_INTERPRETATION_MODEL, type AiChatMessage } from '../lib/interpretationAi';
+import {
+  AI_INTERPRETATION_FALLBACK_MODEL,
+  AI_INTERPRETATION_MODEL,
+  type AiChatMessage,
+} from '../lib/interpretationAi';
 
 interface InterpretRequest {
   id: number;
@@ -20,6 +24,50 @@ type Generator = any;
 
 let generatorPromise: Promise<Generator> | null = null;
 
+interface ModelAttempt {
+  model: string;
+  label: string;
+  device: 'webgpu' | 'wasm';
+  dtype: 'q4f16' | 'q4';
+}
+
+function modelAttempts(): ModelAttempt[] {
+  const hasWebGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
+  const attempts: ModelAttempt[] = [];
+  if (hasWebGpu) {
+    attempts.push(
+      {
+        model: AI_INTERPRETATION_MODEL,
+        label: 'Qwen2.5 1.5B (WebGPU)',
+        device: 'webgpu',
+        dtype: 'q4f16',
+      },
+      {
+        model: AI_INTERPRETATION_FALLBACK_MODEL,
+        label: 'Qwen2.5 0.5B (WebGPU)',
+        device: 'webgpu',
+        dtype: 'q4f16',
+      },
+      {
+        model: AI_INTERPRETATION_FALLBACK_MODEL,
+        label: 'Qwen2.5 0.5B (WASM)',
+        device: 'wasm',
+        dtype: 'q4',
+      },
+    );
+  } else {
+    // Sans WebGPU, le 1.5B WASM (~1,8 Go) provoque souvent std::bad_alloc :
+    // on tente directement le modèle léger 0.5B (~0,8 Go).
+    attempts.push({
+      model: AI_INTERPRETATION_FALLBACK_MODEL,
+      label: 'Qwen2.5 0.5B (WASM)',
+      device: 'wasm',
+      dtype: 'q4',
+    });
+  }
+  return attempts;
+}
+
 async function getGenerator(id: number): Promise<Generator> {
   if (generatorPromise) return generatorPromise;
   const progressCallback = (event: unknown) => {
@@ -28,18 +76,30 @@ async function getGenerator(id: number): Promise<Generator> {
       ctx.postMessage({ id, type: 'progress', file: data.file ?? '', progress: data.progress });
     }
   };
-  const create = async (device: 'webgpu' | 'wasm'): Promise<Generator> => {
-    const dtype = device === 'webgpu' ? 'q4f16' : 'q4';
-    return await pipeline('text-generation', AI_INTERPRETATION_MODEL, {
-      device,
-      dtype,
-      progress_callback: progressCallback,
-    });
-  };
-  const hasWebGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
-  const promise = (
-    hasWebGpu ? create('webgpu').catch(() => create('wasm')) : create('wasm')
-  ).catch((error) => {
+  const promise = (async () => {
+    let lastError: unknown = null;
+    const attempts = modelAttempts();
+    for (let index = 0; index < attempts.length; index++) {
+      const attempt = attempts[index];
+      ctx.postMessage({
+        id,
+        type: 'status',
+        label: `Chargement du modèle IA local ${attempt.label}${index > 0 ? ' (repli mémoire)' : ''}…`,
+      });
+      try {
+        return await pipeline('text-generation', attempt.model, {
+          device: attempt.device,
+          dtype: attempt.dtype,
+          progress_callback: progressCallback,
+        });
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError instanceof Error
+      ? lastError
+      : new Error('Impossible de charger un modèle IA local compatible avec ce navigateur.');
+  })().catch((error) => {
     generatorPromise = null;
     throw error;
   });
@@ -50,7 +110,6 @@ async function getGenerator(id: number): Promise<Generator> {
 ctx.onmessage = async (event) => {
   const { id, messages } = event.data;
   try {
-    ctx.postMessage({ id, type: 'status', label: 'Chargement du modèle IA local (Qwen2.5 1.5B)…' });
     const generator = await getGenerator(id);
     ctx.postMessage({ id, type: 'status', label: 'Génération de l’analyse IA locale…' });
     let tokens = 0;

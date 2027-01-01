@@ -4,6 +4,7 @@ import type { TranscriptSegment } from './transcript';
 import type { SeriesData } from './types';
 
 export const AI_INTERPRETATION_MODEL = 'onnx-community/Qwen2.5-1.5B-Instruct';
+export const AI_INTERPRETATION_FALLBACK_MODEL = 'onnx-community/Qwen2.5-0.5B-Instruct';
 
 export interface AiChatMessage {
   role: 'system' | 'user' | 'assistant';

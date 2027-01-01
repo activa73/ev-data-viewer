@@ -351,7 +351,9 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
 
 - Le bouton **Analyse IA** dans la section **Interprétation** lance un LLM local
   (Qwen2.5 1.5B Instruct via transformers.js, WebGPU avec repli WASM, téléchargé
-  à la demande puis mis en cache par le navigateur).
+  à la demande puis mis en cache par le navigateur). En cas de mémoire
+  insuffisante (`std::bad_alloc`) ou sans WebGPU, le moteur bascule
+  automatiquement sur le modèle léger Qwen2.5 0.5B (WebGPU/WASM) compatible.
 - Le modèle reçoit uniquement les faits calculés localement (véhicule,
   paramètres, actions du transcript, associations, transitions, statistiques et
   impacts analogiques, corrélations entre paramètres, changements simultanés,
