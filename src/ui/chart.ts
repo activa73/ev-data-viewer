@@ -18,6 +18,8 @@ export interface ChartCallbacks {
   onViewportChange?: (viewport: Viewport) => void;
   onResetViewport?: () => void;
   onHover?: (relSec: number | null, source: TimeSeriesChart) => void;
+  /** Positionnement/déplacement du second curseur (tiret-point). */
+  onSecondCursorChange?: (relSec: number) => void;
   /** Clic droit sur le tracé d'une courbe (désélection). */
   onCurveRightClick?: (key: string, kind: 'raw' | 'calc') => void;
 }
@@ -36,7 +38,7 @@ interface DragState {
   startX: number;
   startViewport: Viewport;
   moved: boolean;
-  mode: 'pan' | 'seek';
+  mode: 'pan' | 'seek' | 'second';
 }
 
 function formatRelative(relSec: number): string {
@@ -130,6 +132,7 @@ export class TimeSeriesChart {
   private viewportState: Viewport = { start: 0, end: 1 };
   private playhead: number | null = null;
   private hoverRel: number | null = null;
+  private secondCursorRel: number | null = null;
   private drag: DragState | null = null;
   private width = 0;
   private height = 0;
@@ -177,17 +180,37 @@ export class TimeSeriesChart {
     return Math.abs(clientX - x) <= 9;
   }
 
+  private isNearSecondCursor(clientX: number): boolean {
+    if (this.secondCursorRel == null) return false;
+    const rect = this.canvas.getBoundingClientRect();
+    const left = PLOT_PADDING.left;
+    const plotWidth = rect.width - left - PLOT_PADDING.right;
+    if (plotWidth <= 0) return false;
+    const span = this.viewportState.end - this.viewportState.start;
+    if (span <= 0) return false;
+    const x =
+      rect.left + left + ((this.secondCursorRel - this.viewportState.start) / span) * plotWidth;
+    return Math.abs(clientX - x) <= 8;
+  }
+
+  setSecondCursor(relSec: number | null): void {
+    if (this.secondCursorRel === relSec) return;
+    this.secondCursorRel = relSec;
+    this.render();
+  }
+
   private bindEvents(): void {
     this.canvas.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !this.series) return;
-      const seekMode = this.isNearPlayhead(event.clientX);
+      const secondMode = this.isNearSecondCursor(event.clientX);
+      const seekMode = !secondMode && this.isNearPlayhead(event.clientX);
       this.canvas.setPointerCapture(event.pointerId);
       this.drag = {
         pointerId: event.pointerId,
         startX: event.clientX,
         startViewport: { ...this.viewportState },
         moved: false,
-        mode: seekMode ? 'seek' : 'pan',
+        mode: secondMode ? 'second' : seekMode ? 'seek' : 'pan',
       };
       this.hideTooltip();
       if (this.hoverRel != null) {
@@ -202,6 +225,12 @@ export class TimeSeriesChart {
     });
     this.canvas.addEventListener('pointermove', (event) => {
       if (this.drag) {
+        if (this.drag.mode === 'second') {
+          this.drag.moved = true;
+          const rel = this.relFromClientX(event.clientX);
+          if (rel != null) this.callbacks.onSecondCursorChange?.(rel);
+          return;
+        }
         if (this.drag.mode === 'seek') {
           this.drag.moved = true;
           const rel = this.relFromClientX(event.clientX);
@@ -240,9 +269,12 @@ export class TimeSeriesChart {
       if (this.canvas.hasPointerCapture(drag.pointerId)) {
         this.canvas.releasePointerCapture(drag.pointerId);
       }
-      if (!drag.moved && drag.mode !== 'seek') {
+      if (!drag.moved && drag.mode === 'pan') {
         const rel = this.relFromClientX(event.clientX);
-        if (rel != null) this.callbacks.onSeek?.(rel);
+        if (rel != null) {
+          this.callbacks.onSeek?.(rel);
+          this.callbacks.onSecondCursorChange?.(rel);
+        }
       }
       this.updateHover(event.clientX, event.clientY);
     };
@@ -821,6 +853,30 @@ export class TimeSeriesChart {
         ctx.moveTo(x, top);
         ctx.lineTo(x, top + plotHeight);
         ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Second curseur de type oscilloscope (tiret-point), posé par clic.
+    if (this.secondCursorRel != null) {
+      const x = xOf(this.secondCursorRel);
+      if (x >= left - 1 && x <= left + plotWidth + 1) {
+        ctx.save();
+        ctx.setLineDash([8, 3, 2, 3]);
+        ctx.strokeStyle = this.theme.muted;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, top + plotHeight);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = this.theme.muted;
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x - 4, top - 6);
+        ctx.lineTo(x + 4, top - 6);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       }
     }

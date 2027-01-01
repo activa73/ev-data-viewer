@@ -127,6 +127,8 @@ export class GpsMap {
   private lastScale = 1;
   private dragState: MapDragState | null = null;
   private position: GpxPosition | null = null;
+  private hoverPosition: GpxPosition | null = null;
+  private secondPosition: GpxPosition | null = null;
   private screenPoints: ScreenPoint[] = [];
   private width = 0;
   private height = 0;
@@ -259,6 +261,8 @@ export class GpsMap {
     this.panOffsetX = 0;
     this.panOffsetY = 0;
     this.position = null;
+    this.hoverPosition = null;
+    this.secondPosition = null;
     this.screenPoints = [];
     this.render();
   }
@@ -285,6 +289,40 @@ export class GpsMap {
 
   setPosition(position: GpxPosition | null): void {
     this.position = position;
+    this.render();
+  }
+
+  /** Second marqueur (tiret-point) synchronisé avec le second curseur. */
+  setSecondPosition(position: GpxPosition | null): void {
+    const previous = this.secondPosition;
+    if (position == null && previous == null) return;
+    if (
+      position &&
+      previous &&
+      position.timeMs === previous.timeMs &&
+      position.lat === previous.lat &&
+      position.lon === previous.lon
+    ) {
+      return;
+    }
+    this.secondPosition = position;
+    this.render();
+  }
+
+  /** Marqueur de survol synchronisé avec le curseur pointillé des graphiques. */
+  setHoverPosition(position: GpxPosition | null): void {
+    const previous = this.hoverPosition;
+    if (position == null && previous == null) return;
+    if (
+      position &&
+      previous &&
+      position.timeMs === previous.timeMs &&
+      position.lat === previous.lat &&
+      position.lon === previous.lon
+    ) {
+      return;
+    }
+    this.hoverPosition = position;
     this.render();
   }
 
@@ -771,6 +809,48 @@ export class GpsMap {
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Point de survol synchronisé avec le curseur gris pointillé des graphiques.
+    if (this.hoverPosition) {
+      const hover = project(this.hoverPosition.lat, this.hoverPosition.lon);
+      ctx.save();
+      ctx.strokeStyle = this.theme.muted;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(hover.x, hover.y, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = this.theme.muted;
+      ctx.beginPath();
+      ctx.arc(hover.x, hover.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = this.theme.bg;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Second marqueur (tiret-point) synchronisé avec le second curseur.
+    if (this.secondPosition) {
+      const second = project(this.secondPosition.lat, this.secondPosition.lon);
+      ctx.save();
+      ctx.strokeStyle = this.theme.muted;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 2, 2, 2]);
+      ctx.beginPath();
+      ctx.arc(second.x, second.y, 9.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = this.theme.muted;
+      ctx.beginPath();
+      ctx.arc(second.x, second.y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = this.theme.bg;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.restore();
     }

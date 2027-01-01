@@ -19,6 +19,8 @@ export interface WaveformCallbacks {
   onSeek?: (audioSec: number) => void;
   onViewportChange?: (viewport: Viewport) => void;
   onResetViewport?: () => void;
+  /** Positionnement/déplacement du second curseur (tiret-point). */
+  onSecondCursorChange?: (csvRelSec: number) => void;
 }
 
 interface WaveformDrag {
@@ -26,7 +28,7 @@ interface WaveformDrag {
   startX: number;
   startViewport: Viewport;
   moved: boolean;
-  mode: 'seek' | 'pan';
+  mode: 'seek' | 'pan' | 'second';
 }
 
 interface WaveformTheme {
@@ -52,6 +54,8 @@ export class WaveformView {
   private domain: Viewport = { start: 0, end: 1 };
   private viewportState: Viewport = { start: 0, end: 1 };
   private playheadAudio: number | null = null;
+  private hoverRel: number | null = null;
+  private secondCursorRel: number | null = null;
   private statusText: string | null = null;
   private drag: WaveformDrag | null = null;
   private width = 0;
@@ -99,6 +103,18 @@ export class WaveformView {
     return Math.abs(clientX - x) <= 9;
   }
 
+  private isNearSecondCursor(clientX: number): boolean {
+    if (this.secondCursorRel == null) return false;
+    const rect = this.canvas.getBoundingClientRect();
+    const plotWidth = rect.width - WAVEFORM_PADDING.left - WAVEFORM_PADDING.right;
+    if (plotWidth <= 0) return false;
+    const span = this.viewportState.end - this.viewportState.start;
+    if (span <= 0) return false;
+    const x =
+      rect.left + WAVEFORM_PADDING.left + ((this.secondCursorRel - this.viewportState.start) / span) * plotWidth;
+    return Math.abs(clientX - x) <= 8;
+  }
+
   private relFromClientX(clientX: number): number | null {
     const rect = this.canvas.getBoundingClientRect();
     const plotWidth = rect.width - WAVEFORM_PADDING.left - WAVEFORM_PADDING.right;
@@ -122,14 +138,15 @@ export class WaveformView {
     };
     this.canvas.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !this.track) return;
-      const seekMode = this.isNearCursor(event.clientX);
+      const secondMode = this.isNearSecondCursor(event.clientX);
+      const seekMode = !secondMode && this.isNearCursor(event.clientX);
       this.canvas.setPointerCapture(event.pointerId);
       this.drag = {
         pointerId: event.pointerId,
         startX: event.clientX,
         startViewport: { ...this.viewportState },
         moved: false,
-        mode: seekMode ? 'seek' : 'pan',
+        mode: secondMode ? 'second' : seekMode ? 'seek' : 'pan',
       };
       if (seekMode) {
         this.canvas.classList.add('seeking');
@@ -139,6 +156,12 @@ export class WaveformView {
     });
     this.canvas.addEventListener('pointermove', (event) => {
       if (this.drag) {
+        if (this.drag.mode === 'second') {
+          this.drag.moved = true;
+          const rel = this.relFromClientX(event.clientX);
+          if (rel != null) this.callbacks.onSecondCursorChange?.(rel);
+          return;
+        }
         if (this.drag.mode === 'seek') {
             this.drag.moved = true;
           seekAt(event.clientX);
@@ -178,7 +201,11 @@ export class WaveformView {
       if (this.canvas.hasPointerCapture(drag.pointerId)) {
         this.canvas.releasePointerCapture(drag.pointerId);
       }
-      if (!drag.moved && drag.mode !== 'seek') seekAt(event.clientX);
+      if (!drag.moved && drag.mode === 'pan') {
+        const rel = this.relFromClientX(event.clientX);
+        if (rel != null) this.callbacks.onSecondCursorChange?.(rel);
+        seekAt(event.clientX);
+      }
     };
     this.canvas.addEventListener('pointerup', stop);
     this.canvas.addEventListener('pointercancel', (event) => {
@@ -267,6 +294,20 @@ export class WaveformView {
 
   setPlayhead(audioSec: number | null): void {
     this.playheadAudio = audioSec;
+    this.render();
+  }
+
+  /** Curseur gris pointillé synchronisé avec le survol des graphiques. */
+  setHoverCursor(relSec: number | null): void {
+    if (this.hoverRel === relSec) return;
+    this.hoverRel = relSec;
+    this.render();
+  }
+
+  /** Second curseur (tiret-point) synchronisé avec les graphiques. */
+  setSecondCursor(relSec: number | null): void {
+    if (this.secondCursorRel === relSec) return;
+    this.secondCursorRel = relSec;
     this.render();
   }
 
@@ -386,6 +427,46 @@ export class WaveformView {
         ctx.beginPath();
         ctx.arc(x, top + 2, 2.5, 0, Math.PI * 2);
         ctx.fill();
+      }
+    }
+
+    // Curseur de survol gris pointillé, synchronisé avec les graphiques.
+    if (this.hoverRel != null) {
+      const x = xOf(this.hoverRel);
+      if (x >= left - 1 && x <= left + plotWidth + 1) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = this.theme.text;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, top + plotHeight);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Second curseur de type oscilloscope (tiret-point).
+    if (this.secondCursorRel != null) {
+      const x = xOf(this.secondCursorRel);
+      if (x >= left - 1 && x <= left + plotWidth + 1) {
+        ctx.save();
+        ctx.setLineDash([8, 3, 2, 3]);
+        ctx.strokeStyle = this.theme.text;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, top + plotHeight);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = this.theme.text;
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x - 4, top - 6);
+        ctx.lineTo(x + 4, top - 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
       }
     }
   }
