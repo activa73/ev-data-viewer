@@ -301,6 +301,7 @@ export function renderSeriesTemplate(): string {
               </div>
               <div class="analysis-actions">
                 <button type="button" class="btn small primary" data-action="interpret" disabled title="Interpréter le test à partir des données et du transcript">Interpréter</button>
+                <button type="button" class="btn small" data-action="interpret-ai" disabled title="Analyse locale par IA (Qwen2.5 0.5B téléchargé à la demande)">Analyse IA</button>
                 <button type="button" class="btn small" data-action="export-interpretation" disabled title="Exporter le rapport d’interprétation">Export Interprétation</button>
               </div>
             </div>

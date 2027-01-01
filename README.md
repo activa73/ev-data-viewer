@@ -347,6 +347,20 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
   d’enregistrement via le sélecteur natif du navigateur (ou une boîte de dialogue
   de téléchargement).
 
+### Analyse IA locale (interprétation)
+
+- Le bouton **Analyse IA** dans la section **Interprétation** lance un LLM local
+  (Qwen2.5 0.5B Instruct via transformers.js, WebGPU avec repli WASM, téléchargé
+  à la demande puis mis en cache par le navigateur).
+- Le modèle reçoit uniquement les faits calculés localement (véhicule,
+  paramètres, actions du transcript, associations, transitions, statistiques et
+  impacts analogiques, latences, GPS, contrôles de cohérence) et produit une
+  analyse causale structurée en français (résumé exécutif, chronologie, relations
+  entre paramètres, anomalies, conclusion et limites).
+- La section **Analyse IA locale** est insérée dans le rapport d'interprétation
+  éditable, exportable en `.txt` et reprise dans le rapport PDF. En cas d'échec
+  du modèle, le rapport déterministe reste affiché.
+
 ### Bibliothèque de formules et import Car Scanner (`.csp`) / PID CSV
 
 - Dans **Outils → Unités**, le bouton **Choisir un fichier Unités** charge une

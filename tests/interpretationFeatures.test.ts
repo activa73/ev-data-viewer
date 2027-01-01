@@ -335,3 +335,77 @@ describe('dictionnaire d’objets éditable', () => {
     );
   });
 });
+
+
+describe('analyse enrichie — lexique et corrélations', () => {
+  it('reconnaît les nouveaux verbes d’action et le vocabulaire automobile', () => {
+    const doorSeries = makeSeries(
+      [
+        row(0, 0, '0', { did: '0600', parameterKey: '0xDA/0600', parameterName: 'Portière conducteur ouverte' }),
+        row(1, 1000, '1', { did: '0600', parameterKey: '0xDA/0600', parameterName: 'Portière conducteur ouverte' }),
+      ],
+      [parameter('0xDA/0600', '0600', 'Portière conducteur ouverte')],
+      4000,
+    );
+    const door = buildInterpretation(doorSeries, [
+      { startSec: 0.4, endSec: null, text: "j'ouvre la portière conducteur" },
+    ]);
+    expect(door.matches).toHaveLength(1);
+    expect(door.matches[0].confidence).toBe('high');
+
+    const speedSeries = makeSeries(
+      [
+        row(0, 0, '0', { did: '0700', parameterKey: '0xDA/0700', parameterName: 'Vitesse véhicule' }),
+        row(1, 500, '10', { did: '0700', parameterKey: '0xDA/0700', parameterName: 'Vitesse véhicule' }),
+        row(2, 2000, '50', { did: '0700', parameterKey: '0xDA/0700', parameterName: 'Vitesse véhicule' }),
+      ],
+      [parameter('0xDA/0700', '0700', 'Vitesse véhicule')],
+      4000,
+    );
+    const speed = buildInterpretation(speedSeries, [
+      { startSec: 0.8, endSec: null, text: "j'accélère" },
+    ]);
+    expect(speed.actions[0].kind).toBe('up');
+    expect(speed.matches).toHaveLength(1);
+    expect(speed.matches[0].transition.parameterKey).toBe('0xDA/0700');
+  });
+
+  it('extrait une consigne numérique et l’associe au bon réglage', () => {
+    const series = makeSeries(
+      [
+        row(0, 0, '1', { did: '0400', parameterKey: '0xDA/0400', parameterName: 'Réglage ventilation' }),
+        row(1, 1000, '2', { did: '0400', parameterKey: '0xDA/0400', parameterName: 'Réglage ventilation' }),
+        row(2, 2000, '3', { did: '0400', parameterKey: '0xDA/0400', parameterName: 'Réglage ventilation' }),
+      ],
+      [parameter('0xDA/0400', '0400', 'Réglage ventilation')],
+      4000,
+    );
+    const result = buildInterpretation(series, [
+      { startSec: 0.6, endSec: null, text: 'je mets la ventilation à 3' },
+    ]);
+    expect(result.actions).toHaveLength(1);
+    expect(result.actions[0].targetValue).toBe(3);
+    expect(result.matches).toHaveLength(1);
+    expect(result.matches[0].transition.to).toBe('3');
+  });
+
+  it('signale les changements simultanés entre plusieurs paramètres', () => {
+    const series = makeSeries(
+      [
+        row(0, 0, '0', { did: '02D2', parameterKey: '0xDA/02D2', parameterName: 'Feux de détresse allumés' }),
+        row(1, 1000, '1', { did: '02D2', parameterKey: '0xDA/02D2', parameterName: 'Feux de détresse allumés' }),
+        row(2, 1050, '0', { did: '0610', parameterKey: '0xDA/0610', parameterName: 'Clignotant gauche actif' }),
+        row(3, 1100, '1', { did: '0610', parameterKey: '0xDA/0610', parameterName: 'Clignotant gauche actif' }),
+      ],
+      [
+        parameter('0xDA/02D2', '02D2', 'Feux de détresse allumés'),
+        parameter('0xDA/0610', '0610', 'Clignotant gauche actif'),
+      ],
+      4000,
+    );
+    const result = buildInterpretation(series, []);
+    expect(result.text).toContain('Changements simultanés (corrélations possibles)');
+    expect(result.text).toContain('2 changements en ≤ 0,8 s');
+    expect(result.narrative).toContain('changements simultanés');
+  });
+});

@@ -193,15 +193,16 @@ const ANALOG_BEFORE_SEC = 5;
 const ANALOG_AFTER_SEC = 10;
 const GPS_STOP_SPEED_MPS = 1 / 3.6;
 const GPS_STOP_MIN_SEC = 3;
+const SIMULTANEOUS_WINDOW_SEC = 0.75;
 
 const ACTION_RE =
-  /\b(?:on|off|allume\w*|allum[ée]\w*|éteins?|éteint\w*|éteindre|eteins?|eteint\w*|coupe\w*|active\w*|désactive\w*|desactive\w*|ouvre\w*|ferme\w*|arrête\w*|arrete\w*|monte\w*|augmente\w*|baisse\w*|diminue\w*|stop|marche|pousse\w*|regle\w*)\b/gi;
+  /\b(?:on|off|allume\w*|allum[ée]\w*|[eé]teins?|[eé]teint\w*|[eé]teindre|eteins?|eteint\w*|coupe\w*|active\w*|désactive\w*|desactive\w*|ouvre\w*|ferme\w*|arrête\w*|arrete\w*|monte\w*|augmente\w*|baisse\w*|diminue\w*|stop|marche|pousse\w*|regle\w*|mets|met|mettre|passe|branch\w*|d[eé]branch\w*|verrouill\w*|d[eé]verrouill\w*|enclench\w*|d[eé]senclench\w*|klaxonn\w*|acc[eé]l[eè]r\w*|freine\w*|freiner|ralenti\w*|braqu\w*|s[eé]lectionn\w*|choisi\w*|appui\w*|rel[aâ]ch\w*|d[eé]clench\w*|d[eé]marre\w*)\b/gi;
 
 const ANALOG_NAME_RE =
   /%|°[CF]|\b(?:V|mV|A|mA|W|kW|kWh|Ah|Nm|bar|Hz|Pa|tr\/min)\b|\b(?:vitesse|tension|température|temperature|courant|puissance|autonomie|pression|régime|regime|niveau batterie|soc)\b/i;
 
 const TARGET_RE =
-  /\b(?:a|niveau|sur|position|reglage|consigne|vitesse)\s+(\d+(?:[.,]\d+)?|zero|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt|trente|quarante|cinquante|cent)\b/i;
+  /\b(?:a|au|sur|en|niveau|position|reglage|consigne|vitesse|temperature|temp|clim|chauffage|ventilation|volume|charge|pourcentage|limite|max(?:imum)?|min(?:imum)?)\s+(\d+(?:[.,]\d+)?|zero|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt|trente|quarante|cinquante|cent)\b/i;
 
 const NUMBER_WORDS: Record<string, number> = {
   zero: 0,
@@ -253,6 +254,42 @@ const LABEL_STOPWORDS = new Set([
   'niveau',
   'pourcentage',
   'status',
+  'information',
+  'informations',
+  'mesure',
+  'mesures',
+  'commande',
+  'commandes',
+  'requete',
+  'requetes',
+  'demande',
+  'demandes',
+  'active',
+  'actives',
+  'allume',
+  'allumee',
+  'allumees',
+  'allumes',
+  'ouvert',
+  'ouverte',
+  'ouvertes',
+  'ouverts',
+  'ferme',
+  'fermee',
+  'fermees',
+  'fermes',
+  'presente',
+  'presentes',
+  'disponible',
+  'disponibles',
+  'valeur',
+  'valeurs',
+  'reelle',
+  'reel',
+  'estime',
+  'estimee',
+  'calcule',
+  'calculee',
 ]);
 
 const DEFAULT_OBJECT_DICTIONARY: ObjectDictionaryEntry[] = [
@@ -293,8 +330,128 @@ const DEFAULT_OBJECT_DICTIONARY: ObjectDictionaryEntry[] = [
     labelKeywords: ['batterie', 'charge', 'recharge'],
   },
   {
-    terms: ['vitesse', 'roule', 'roulement', 'avance'],
-    labelKeywords: ['vitesse'],
+    terms: ['vitesse', 'allure', 'roule', 'roulement', 'avance', 'accelere', 'accelerer', 'freine', 'freiner', 'ralentis', 'ralentir'],
+    labelKeywords: ['vitesse', 'allure'],
+  },
+  {
+    terms: ['feux de croisement', 'feu de croisement', 'feux de route', 'feu de route', 'plein phare', 'pleins phares', 'feux de position', 'feu de position', 'veilleuse', 'veilleuses', 'feux stop', 'feu stop', 'feux de recul', 'feu de recul', 'anti brouillard', 'antibrouillard', 'antibrouillards', 'feux de plaque', 'eclairage plaque', 'code', 'codes'],
+    labelKeywords: ['croisement', 'route', 'position', 'stop', 'recul', 'brouillard', 'plaque', 'phare', 'feux', 'eclairage'],
+  },
+  {
+    terms: ['clignotant', 'clignotants', 'clignote', 'clignotement', 'indicateur', 'indicateurs', 'direction'],
+    labelKeywords: ['clignotant', 'clignotants', 'indicateur', 'direction'],
+  },
+  {
+    terms: ['ventilation', 'ventilateur', 'soufflerie', 'souffle', 'ventilo', 'air', 'soufflage'],
+    labelKeywords: ['ventilation', 'ventilateur', 'soufflerie', 'air', 'soufflage'],
+  },
+  {
+    terms: ['temperature', 'temperatures', 'temp', 'degres', 'thermometre'],
+    labelKeywords: ['temperature', 'temp', 'thermique'],
+  },
+  {
+    terms: ['essuie glace', 'essuie glaces', 'essuie', 'wiper', 'balai', 'balais'],
+    labelKeywords: ['essuie', 'wiper', 'balai'],
+  },
+  {
+    terms: ['coffre', 'hayon', 'malle'],
+    labelKeywords: ['coffre', 'hayon', 'malle'],
+  },
+  {
+    terms: ['capot', 'capot moteur'],
+    labelKeywords: ['capot'],
+  },
+  {
+    terms: ['vitre', 'vitres', 'fenetre', 'fenetres', 'leve vitre', 'leve vitres'],
+    labelKeywords: ['vitre', 'vitres', 'fenetre', 'fenetres', 'leve'],
+  },
+  {
+    terms: ['toit ouvrant', 'toit', 'ouvrant'],
+    labelKeywords: ['toit', 'ouvrant'],
+  },
+  {
+    terms: ['retroviseur', 'retroviseurs', 'miroir', 'miroirs', 'rétroviseur', 'rétroviseurs'],
+    labelKeywords: ['retroviseur', 'retroviseurs', 'miroir', 'miroirs'],
+  },
+  {
+    terms: ['verrouillage', 'verrouille', 'verrouiller', 'deverrouillage', 'deverrouille', 'deverrouiller', 'centralisation', 'serrure', 'serrures'],
+    labelKeywords: ['verrou', 'verrouillage', 'serrure', 'centralisation'],
+  },
+  {
+    terms: ['siege', 'sieges', 'siege chauffant', 'sieges chauffants', 'assise'],
+    labelKeywords: ['siege', 'sieges', 'assise'],
+  },
+  {
+    terms: ['volant', 'volant chauffant'],
+    labelKeywords: ['volant'],
+  },
+  {
+    terms: ['frein de parking', 'frein a main', 'frein de stationnement', 'frein electrique', 'epb'],
+    labelKeywords: ['parking', 'stationnement', 'frein', 'epb'],
+  },
+  {
+    terms: ['prise', 'cable', 'cable de recharge', 'connecteur', 'trappe', 'trappe de recharge', 'bouchon', 'charge', 'recharge', 'recharger', 'soc'],
+    labelKeywords: ['prise', 'cable', 'connecteur', 'trappe', 'charge', 'recharge', 'soc'],
+  },
+  {
+    terms: ['preconditionnement', 'preconditionner', 'prechauffage', 'prechauffer', 'prechauffage batterie'],
+    labelKeywords: ['preconditionnement', 'prechauffage', 'batterie'],
+  },
+  {
+    terms: ['regulateur', 'regulateur de vitesse', 'limiteur', 'limiteur de vitesse', 'cruise', 'limite'],
+    labelKeywords: ['regulateur', 'limiteur', 'consigne'],
+  },
+  {
+    terms: ['rapport', 'rapports', 'boite', 'boite de vitesses', 'embrayage', 'clutch', 'gear', 'vitesse engagee'],
+    labelKeywords: ['rapport', 'boite', 'embrayage', 'gear'],
+  },
+  {
+    terms: ['accelerateur', 'pedale', 'pedale d accelerateur', 'gaz'],
+    labelKeywords: ['accelerateur', 'pedale', 'gaz'],
+  },
+  {
+    terms: ['regime', 'regime moteur', 'tours', 'tr min', 'rpm'],
+    labelKeywords: ['regime', 'tr/min', 'rpm', 'moteur'],
+  },
+  {
+    terms: ['puissance', 'couple', 'watt', 'watts', 'kw', 'nm'],
+    labelKeywords: ['puissance', 'couple'],
+  },
+  {
+    terms: ['direction', 'braquage', 'braquer', 'angle volant'],
+    labelKeywords: ['direction', 'braquage', 'volant'],
+  },
+  {
+    terms: ['suspension', 'amortisseur', 'amortisseurs', 'hauteur de caisse'],
+    labelKeywords: ['suspension', 'amortisseur', 'hauteur'],
+  },
+  {
+    terms: ['audio', 'son', 'volume', 'radio', 'musique', 'enceinte', 'enceintes', 'media'],
+    labelKeywords: ['audio', 'son', 'volume', 'radio', 'musique', 'media'],
+  },
+  {
+    terms: ['navigation', 'gps', 'carte', 'itineraire', 'destination', 'nav'],
+    labelKeywords: ['navigation', 'gps', 'itineraire', 'destination'],
+  },
+  {
+    terms: ['camera', 'cameras', 'radar', 'radars', 'aide au stationnement', 'capteur de recul', 'stationnement'],
+    labelKeywords: ['camera', 'radar', 'stationnement', 'recul'],
+  },
+  {
+    terms: ['klaxon', 'klaxonne', 'klaxonner', 'avertisseur', 'trompe'],
+    labelKeywords: ['klaxon', 'avertisseur', 'trompe'],
+  },
+  {
+    terms: ['mode de conduite', 'mode', 'eco', 'sport', 'confort', 'personnalise', 'driving'],
+    labelKeywords: ['mode', 'eco', 'sport', 'confort', 'personnalise'],
+  },
+  {
+    terms: ['consommation', 'conso', 'autonomie', 'range', 'energie', 'kwh'],
+    labelKeywords: ['consommation', 'autonomie', 'energie', 'kwh'],
+  },
+  {
+    terms: ['temperature batterie', 'temp batterie', 'temperature pack', 'temperature cellule', 'temperature cellules'],
+    labelKeywords: ['batterie', 'temperature', 'pack', 'cellule', 'cellules'],
   },
 ];
 
@@ -308,14 +465,45 @@ function normalizeText(text: string): string {
     .trim();
 }
 
-function classifyAction(token: string): ActionKind | null {
+function classifyAction(token: string, context = ''): ActionKind | null {
   const value = normalizeText(token);
+  const ctx = normalizeText(context);
+  if (
+    value === 'mets' ||
+    value === 'met' ||
+    value === 'mettre' ||
+    value === 'passe'
+  ) {
+    if (
+      /\b(?:off|stop|arret|arrete|ferme|desactive|debranche|deverrouille|baisse|diminue|moins|non|0)\b/.test(
+        ctx,
+      )
+    ) {
+      return 'off';
+    }
+    if (
+      /\b(?:plus|haut|monte|augmente|max|maximum|up)\b/.test(ctx) ||
+      /\b(?:a|au|sur|niveau)\s+\d+/.test(ctx)
+    ) {
+      return 'up';
+    }
+    return 'on';
+  }
   if (
     value === 'on' ||
     value.startsWith('allum') ||
     value.startsWith('active') ||
     value.startsWith('ouvre') ||
-    value === 'marche'
+    value === 'marche' ||
+    value.startsWith('branche') ||
+    value.startsWith('verrouill') ||
+    value.startsWith('enclench') ||
+    value.startsWith('selectionn') ||
+    value.startsWith('choisi') ||
+    value.startsWith('appui') ||
+    value.startsWith('klaxonn') ||
+    value.startsWith('declench') ||
+    value.startsWith('demarr')
   ) {
     return 'on';
   }
@@ -327,18 +515,32 @@ function classifyAction(token: string): ActionKind | null {
     value.startsWith('desactive') ||
     value.startsWith('ferme') ||
     value.startsWith('arret') ||
-    value.startsWith('arrete')
+    value.startsWith('arrete') ||
+    value.startsWith('debranche') ||
+    value.startsWith('deverrouill') ||
+    value.startsWith('desenclench') ||
+    value.startsWith('relach')
   ) {
     return 'off';
   }
   if (
     value.startsWith('monte') ||
     value.startsWith('augmente') ||
-    value.startsWith('pousse')
+    value.startsWith('pousse') ||
+    value.startsWith('accelere') ||
+    value.startsWith('acceler')
   ) {
     return 'up';
   }
-  if (value.startsWith('baisse') || value.startsWith('diminue')) return 'down';
+  if (
+    value.startsWith('baisse') ||
+    value.startsWith('diminue') ||
+    value.startsWith('freine') ||
+    value.startsWith('ralenti') ||
+    value.startsWith('braqu')
+  ) {
+    return 'down';
+  }
   if (value.startsWith('regle')) return 'up';
   return null;
 }
@@ -361,6 +563,7 @@ function classifyTransition(
 }
 
 function kindCompatibilityScore(action: ActionKind, transition: TransitionKind): number | null {
+  if (transition === 'change') return 12;
   if (action === 'on') {
     if (transition === 'on') return 30;
     if (transition === 'up') return 18;
@@ -496,13 +699,14 @@ function extractActions(segments: TranscriptSegment[]): DetectedAction[] {
     let previousKind: ActionKind | null = null;
     let match: RegExpExecArray | null;
     while ((match = actionRe.exec(text)) !== null) {
-      const kind = classifyAction(match[0]);
-      if (!kind) continue;
       const start = match.index;
       const end = start + match[0].length;
+      const context = text.slice(Math.max(0, start - 20), Math.min(text.length, end + 45));
+      const kind = classifyAction(match[0], context);
+      if (!kind) continue;
       // Évite de compter deux fois la même action dans une expression redondante
-      // comme « coupe OFF » ou « allume ON ».
-      if (previousKind === kind && previousEnd >= 0 && start - previousEnd <= 12) {
+      // comme « coupe OFF », « allume ON » ou « mettre … à ON ».
+      if (previousKind === kind && previousEnd >= 0 && start - previousEnd <= 25) {
         previousEnd = end;
         continue;
       }
@@ -645,12 +849,23 @@ function semanticScoreForPair(params: {
     if (otherMatch) score -= 20;
   }
 
+  const textTokens = text.split(/\s+/).filter(Boolean);
   const labelWords = label
     .split(/\s+/)
     .filter((word) => word.length >= 4 && !LABEL_STOPWORDS.has(word));
   let labelBonus = 0;
   for (const word of labelWords) {
-    if (containsTerm(text, word)) labelBonus = Math.min(8, labelBonus + 8);
+    const matched =
+      containsTerm(text, word) ||
+      textTokens.some((token) => {
+        if (token.length < 4) return false;
+        const stem = word.slice(0, 5);
+        if (stem.length >= 5 && (token.startsWith(stem) || word.startsWith(token.slice(0, 5)))) {
+          return true;
+        }
+        return token.length >= 5 && word.length >= 5 && token.slice(0, 5) === word.slice(0, 5);
+      });
+    if (matched) labelBonus = Math.min(12, labelBonus + 8);
   }
   score += labelBonus;
   return score;
@@ -1029,6 +1244,29 @@ export function buildInterpretation(
   const debounced = filterDebouncedTransitions(transitions);
   const activeTransitions = debounced.kept;
   const ignoredDebounces = debounced.ignored;
+  const simultaneousGroups: DetectedTransition[][] = [];
+  for (let index = 0; index < activeTransitions.length; ) {
+    const group: DetectedTransition[] = [activeTransitions[index]];
+    let next = index + 1;
+    while (
+      next < activeTransitions.length &&
+      activeTransitions[next].timeSec - activeTransitions[index].timeSec <=
+        SIMULTANEOUS_WINDOW_SEC
+    ) {
+      if (
+        activeTransitions[next].parameterKey !== activeTransitions[index].parameterKey
+      ) {
+        group.push(activeTransitions[next]);
+      }
+      next++;
+    }
+    if (group.length >= 2) {
+      simultaneousGroups.push(group);
+      index = next;
+    } else {
+      index++;
+    }
+  }
 
   const actions = extractActions(segments);
   const negatedActions = actions.filter((action) => action.negated).length;
@@ -1264,6 +1502,11 @@ export function buildInterpretation(
   } else if (activeTransitions.length > 0) {
     narrativeSentences.push('Tous les changements observés sont associés à une annonce du transcript.');
   }
+  if (simultaneousGroups.length > 0) {
+    narrativeSentences.push(
+      `${simultaneousGroups.length} groupe(s) de changements simultanés entre paramètres ont été repérés (corrélations possibles).`,
+    );
+  }
   if (gps && gps.track.hasTimestamps) {
     narrativeSentences.push(
       `Le trajet GPS « ${gps.fileName} » couvre ${formatGpsDistance(gps.track.distanceMeters)} en ${formatClock(gps.track.durationSec)}${gpsSpeeds.average != null ? ` (vitesse moyenne ${formatGpsSpeed(gpsSpeeds.average)})` : ''} avec ${gpsStops.length} arrêt(s) détecté(s).`,
@@ -1439,6 +1682,26 @@ export function buildInterpretation(
         `- ${formatClock(transition.timeSec)} — ${transition.parameterLabel} : ${transition.from} → ${transition.to}`,
       );
     }
+  }
+  lines.push('');
+  lines.push('Changements simultanés (corrélations possibles)');
+  if (simultaneousGroups.length === 0) {
+    lines.push("- Aucun changement simultané entre plusieurs paramètres détecté.");
+  } else {
+    const shown = simultaneousGroups.slice(0, 12);
+    for (const group of shown) {
+      const details = group
+        .map(
+          (transition) =>
+            `${transition.parameterLabel} : ${transition.from} → ${transition.to}`,
+        )
+        .join(' ; ');
+      lines.push(
+        `- ${formatClock(group[0].timeSec)} — ${group.length} changements en ≤ ${formatRate(SIMULTANEOUS_WINDOW_SEC)} s : ${details}`,
+      );
+    }
+    const hidden = simultaneousGroups.length - shown.length;
+    if (hidden > 0) lines.push(`- … et ${hidden} autre(s) groupe(s) simultané(s).`);
   }
   lines.push('');
   lines.push('États et durées');

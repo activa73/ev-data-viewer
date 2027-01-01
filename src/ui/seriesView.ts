@@ -36,6 +36,8 @@ import {
   type InterpretationResult,
   type MatchConfidence,
 } from '../lib/interpretation';
+import { buildAiInterpretationMessages, mergeAiInterpretation } from '../lib/interpretationAi';
+import { generateAiInterpretation } from '../ai/interpretationClient';
 import { loadCustomObjectDictionary } from '../lib/interpretationSettings';
 import { computeParameterScaleRange } from '../lib/parseSeries';
 import { buildPdfReport, type PdfReportSections } from '../lib/pdfReport';
@@ -265,6 +267,8 @@ export class SeriesView {
   private readonly transcribeBtn: HTMLButtonElement;
   private readonly analyseBtn: HTMLButtonElement;
   private readonly interpretBtn: HTMLButtonElement;
+  private readonly aiInterpretBtn: HTMLButtonElement;
+  private aiInterpretRunning = false;
   private readonly exportTranscriptBtn: HTMLButtonElement;
   private readonly exportInterpretationBtn: HTMLButtonElement;
   private readonly exportPdfBtn: HTMLButtonElement;
@@ -383,6 +387,7 @@ export class SeriesView {
     this.transcribeBtn = query(container, '[data-action="transcribe"]');
     this.analyseBtn = query(container, '[data-action="analyse"]');
     this.interpretBtn = query(container, '[data-action="interpret"]');
+    this.aiInterpretBtn = query(container, '[data-action="interpret-ai"]');
     this.exportTranscriptBtn = query(container, '[data-action="export-transcript"]');
     this.exportInterpretationBtn = query(container, '[data-action="export-interpretation"]');
     this.exportPdfBtn = query(container, '[data-action="export-pdf"]');
@@ -864,6 +869,9 @@ export class SeriesView {
           this.setAnalysisSectionCollapsed('interpretation', false);
           this.interpretTest();
           break;
+        case 'interpret-ai':
+          void this.runAiInterpretation();
+          break;
         case 'toggle-transcript':
           this.toggleAnalysisSection('transcript');
           break;
@@ -1263,6 +1271,7 @@ export class SeriesView {
     this.analyseBtn.disabled = false;
     this.interpretBtn.disabled = false;
     this.exportPdfBtn.disabled = false;
+    this.aiInterpretBtn.disabled = false;
     this.currentTranscript = [];
     this.resetInterpretation();
     this.rowTimes = series.rows.map((row) => row.timestampMs);
@@ -3321,18 +3330,14 @@ export class SeriesView {
     }
   }
 
-  private interpretTest(notify = true, scroll = false): void {
+  private buildCurrentInterpretation(): InterpretationResult | null {
     const series = this.series;
-    if (!series) {
-      this.callbacks.onToast('Aucune donnée à interpréter.', 'error');
-      return;
-    }
-    const started = performance.now();
+    if (!series) return null;
     const vehicle = loadVehicleSettings();
     const ecus = vehicle.ecuFileContent ? parseEcus(vehicle.ecuFileContent) : [];
     const formulas = Object.fromEntries(this.formulas);
     const units = Object.fromEntries(this.units);
-    const result = buildInterpretation(series, this.transcriptForAnalysis(), {
+    return buildInterpretation(series, this.transcriptForAnalysis(), {
       vehicle,
       ecus,
       formulas,
@@ -3343,6 +3348,90 @@ export class SeriesView {
       audioOffsetSec: this.player.track ? this.offsetSec : undefined,
       objectDictionary: loadCustomObjectDictionary(),
     });
+  }
+
+  private async runAiInterpretation(): Promise<void> {
+    const series = this.series;
+    if (!series || this.aiInterpretRunning) return;
+    const result = this.buildCurrentInterpretation();
+    if (!result) {
+      this.callbacks.onToast('Aucune donnée à interpréter.', 'error');
+      return;
+    }
+    const vehicle = loadVehicleSettings();
+    const ecus = vehicle.ecuFileContent ? parseEcus(vehicle.ecuFileContent) : [];
+    const context = {
+      vehicle,
+      ecus,
+      formulas: Object.fromEntries(this.formulas),
+      units: Object.fromEntries(this.units),
+      gps: this.gpx
+        ? { fileName: this.gpx.name, track: this.gpx.track, offsetSec: this.gpxOffsetSec }
+        : null,
+      audioOffsetSec: this.player.track ? this.offsetSec : undefined,
+      objectDictionary: loadCustomObjectDictionary(),
+    };
+    this.aiInterpretRunning = true;
+    const button = this.aiInterpretBtn;
+    const previousLabel = button.textContent ?? 'Analyse IA';
+    button.disabled = true;
+    button.textContent = 'IA…';
+    this.setAnalysisSectionCollapsed('interpretation', false);
+    this.interpretationStatusEl.textContent = 'Préparation des faits pour l’analyse IA locale…';
+    this.interpretationStatusEl.classList.remove('hidden');
+    const started = performance.now();
+    try {
+      const messages = buildAiInterpretationMessages(
+        series,
+        this.transcriptForAnalysis(),
+        result,
+        context,
+      );
+      const aiText = await generateAiInterpretation(messages, (progress) => {
+        if (this.destroyed) return;
+        this.setText(this.interpretationStatusEl, progress.label);
+      });
+      if (this.destroyed) return;
+      const merged = mergeAiInterpretation(result.text, aiText);
+      const elapsed = (performance.now() - started) / 1000;
+      const durationLabel = this.formatOperationDuration(elapsed);
+      this.currentInterpretation = merged;
+      this.interpretationEl.value = merged;
+      this.renderInterpretationSynthesis(result);
+      this.interpretationWrap.classList.remove('hidden');
+      this.interpretationStatusEl.textContent = `Analyse IA locale terminée · ${durationLabel}.`;
+      this.interpretationStatusEl.classList.remove('hidden');
+      this.exportInterpretationBtn.disabled = false;
+      this.resizeInterpretation();
+      this.callbacks.onToast(`Analyse IA locale terminée · ${durationLabel}.`, 'success');
+    } catch (error) {
+      if (this.destroyed) return;
+      const message = error instanceof Error ? error.message : 'échec de l’analyse IA.';
+      this.currentInterpretation = result.text;
+      this.interpretationEl.value = result.text;
+      this.renderInterpretationSynthesis(result);
+      this.interpretationWrap.classList.remove('hidden');
+      this.interpretationStatusEl.textContent = `Analyse IA indisponible (${message}) — interprétation déterministe affichée.`;
+      this.interpretationStatusEl.classList.remove('hidden');
+      this.exportInterpretationBtn.disabled = false;
+      this.resizeInterpretation();
+      this.callbacks.onToast(`Analyse IA : ${message}`, 'error');
+    } finally {
+      this.aiInterpretRunning = false;
+      button.textContent = previousLabel;
+      button.disabled = !this.series;
+    }
+  }
+
+  private interpretTest(notify = true, scroll = false): void {
+    const series = this.series;
+    if (!series) {
+      this.callbacks.onToast('Aucune donnée à interpréter.', 'error');
+      return;
+    }
+    const started = performance.now();
+    const result = this.buildCurrentInterpretation();
+    if (!result) return;
     const elapsed = (performance.now() - started) / 1000;
     const durationLabel = this.formatOperationDuration(elapsed);
     this.currentInterpretation = result.text;
