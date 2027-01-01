@@ -148,7 +148,7 @@ export function renderAppTemplate(): string {
                 <span class="settings-hint">Une entrée par ligne : termes entendus dans le transcript = mots-clés attendus dans le libellé du paramètre OBD (séparés par des virgules). Complète le dictionnaire intégré.</span>
               </div>
             </section>
-            <section class="settings-section">
+            <section class="settings-section" data-units-section>
               <h4>Unités</h4>
               <div class="settings-field settings-field-wide">
                 <span class="settings-label">Bibliothèque de formules et unités</span>
@@ -350,6 +350,7 @@ export function renderAppTemplate(): string {
               <span class="csp-hint">Modifiez une formule ou une unité : l’enregistrement et l’application aux tableaux et graphiques ouverts sont immédiats.</span>
             </div>
             <div class="library-toolbar-actions">
+              <button type="button" class="btn small danger" data-action="clear-library">Vider la bibliothèque</button>
               <button type="button" class="btn small" data-action="export-library">Exporter la bibliothèque</button>
               <div class="library-search">
                 <input type="search" data-library-search placeholder="Rechercher ECU, DID, formule, unité…" aria-label="Rechercher dans la bibliothèque" />
@@ -360,7 +361,7 @@ export function renderAppTemplate(): string {
             <input type="text" data-library-new-ecu placeholder="ECU (ex. DA)" aria-label="ECU" autocomplete="off" spellcheck="false" />
             <input type="text" data-library-new-did placeholder="DID (ex. 02D2)" aria-label="DID" autocomplete="off" spellcheck="false" />
             <input type="text" data-library-new-formula placeholder="Formule (ex. (raw - 300) * 0.01)" aria-label="Formule" autocomplete="off" spellcheck="false" />
-            <input type="text" data-library-new-unit placeholder="Unité (ex. km/h)" aria-label="Unité" autocomplete="off" />
+            <input type="text" data-library-new-unit placeholder="Unité (ex. km/h)" aria-label="Unité" autocomplete="off" list="library-unit-presets" />
             <button type="button" class="btn small primary" data-action="library-add">Ajouter</button>
           </div>
           <div class="active-filters hidden" data-library-active-filters></div>
@@ -384,6 +385,7 @@ export function renderAppTemplate(): string {
           </div>
         </div>
       </div>
+      <datalist id="library-unit-presets"></datalist>
       <div class="filter-popover library-filter-popover hidden" data-library-filter-popover>
         <div class="filter-popover-head">
           <span class="filter-popover-title" data-library-popover-title></span>

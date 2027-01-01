@@ -339,9 +339,12 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
 - Dans **Outils → Unités**, le bouton **Choisir un fichier Unités** charge une
   bibliothèque JSON et affiche son nom ; cliquer sur ce nom rouvre le tableau
   éditable **Formules et unités** (colonnes **ECU**, **DID**, **Formule** et
-  **Unité**). Les en-têtes se trient par clic (▲/▼) et les formules invalides sont
-  signalées en direct (bordure rouge + message au survol). Le bouton **Exporter
-  la bibliothèque** se trouve au-dessus de ce tableau.
+  **Unité**). Les en-têtes se trient par clic (▲/▼), les formules invalides sont
+  signalées en direct (bordure rouge + message au survol) et les unités déjà
+  utilisées sont proposées en autocomplétion. Le bouton **Vider la bibliothèque**
+  demande confirmation ; **Exporter la bibliothèque** se trouve au-dessus du
+  tableau. Un fichier `.json`, `.csp` ou `.csv` peut être glissé-déposé sur la
+  section Unités ou sur la modale.
   Chaque colonne dispose d’un filtre type Excel et la recherche filtre les lignes.
   Toute modification d’une formule ou d’une unité est enregistrée immédiatement et
   appliquée en direct aux captures ouvertes (tableaux et graphiques) ; il est

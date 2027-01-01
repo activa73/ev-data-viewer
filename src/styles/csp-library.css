@@ -622,3 +622,13 @@
 .gps-map-canvas.near-track {
   cursor: pointer;
 }
+
+.library-clear-overlay {
+  z-index: 520;
+}
+
+.library-drop-active {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+  background: var(--accent-soft);
+}

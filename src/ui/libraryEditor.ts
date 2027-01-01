@@ -97,6 +97,8 @@ export class LibraryEditor {
   private readonly libraryFilterSearchInput: HTMLInputElement;
   private readonly libraryFilterSelectAll: HTMLInputElement;
   private readonly libraryFilterList: HTMLElement;
+  private readonly unitsSection: HTMLElement | null;
+  private readonly unitPresetsEl: HTMLDataListElement | null;
   private libraryEntries: FormulaLibraryEntry[] = [];
   private libraryFilters: Record<LibraryFilterKey, Set<string>> = emptyLibraryFilters();
   private libraryFilterOptions: Record<LibraryFilterKey, Array<[string, string]>> =
@@ -128,6 +130,8 @@ export class LibraryEditor {
     this.libraryFilterSearchInput = query(root, '[data-library-popover-search]');
     this.libraryFilterSelectAll = query(root, '[data-library-filter-select-all]');
     this.libraryFilterList = query(root, '[data-library-popover-list]');
+    this.unitsSection = root.querySelector<HTMLElement>('[data-units-section]');
+    this.unitPresetsEl = root.querySelector<HTMLDataListElement>('#library-unit-presets');
     this.loadStoredLibraryFile();
     this.updateLibraryFileUi();
     this.bindEvents();
@@ -196,6 +200,10 @@ export class LibraryEditor {
         }
         if (action.dataset.action === 'library-add') {
           this.addLibraryEntry();
+          return;
+        }
+        if (action.dataset.action === 'clear-library') {
+          this.confirmClearLibrary();
           return;
         }
       }
@@ -303,6 +311,54 @@ export class LibraryEditor {
         this.closeLibraryFilterPopover();
       }
     });
+    const dropTargets = [this.unitsSection, this.libraryOverlay].filter(
+      (el): el is HTMLElement => el != null,
+    );
+    for (const target of dropTargets) {
+      target.addEventListener('dragenter', (event) => {
+        if (!this.hasUnitDropFiles(event.dataTransfer)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        target.classList.add('library-drop-active');
+      });
+      target.addEventListener('dragover', (event) => {
+        if (!this.hasUnitDropFiles(event.dataTransfer)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+        target.classList.add('library-drop-active');
+      });
+      target.addEventListener('dragleave', (event) => {
+        const related = event.relatedTarget as Node | null;
+        if (related && target.contains(related)) return;
+        target.classList.remove('library-drop-active');
+      });
+      target.addEventListener('drop', (event) => {
+        target.classList.remove('library-drop-active');
+        const files = event.dataTransfer?.files;
+        if (!files || files.length === 0) return;
+        const file = [...files].find((item) => this.isUnitDropFile(item));
+        if (!file) return;
+        event.preventDefault();
+        event.stopPropagation();
+        void this.importFormulaLibrary(file);
+      });
+    }
+  }
+
+  private isUnitDropFile(file: File): boolean {
+    return /\.(json|csp|csv)$/i.test(file.name);
+  }
+
+  private hasUnitDropFiles(dataTransfer: DataTransfer | null): boolean {
+    if (!dataTransfer) return false;
+    const files = dataTransfer.files;
+    if (files && files.length > 0) {
+      return [...files].some((file) => this.isUnitDropFile(file));
+    }
+    return [...(dataTransfer.items ?? [])].some(
+      (item) => item.kind === 'file' && /\.(json|csp|csv)$/i.test(item.type || '') === false,
+    );
   }
 
   async exportFormulaLibrary(): Promise<void> {
@@ -568,8 +624,89 @@ export class LibraryEditor {
     else input.removeAttribute('aria-invalid');
   }
 
+  private refreshUnitPresets(): void {
+    const list = this.unitPresetsEl;
+    if (!list) return;
+    const units = [...new Set(
+      this.libraryEntries
+        .map((entry) => entry.unit.trim())
+        .filter((unit) => unit !== ''),
+    )].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true, sensitivity: 'base' }));
+    list.replaceChildren(
+      ...units.map((unit) => {
+        const option = document.createElement('option');
+        option.value = unit;
+        return option;
+      }),
+    );
+  }
+
+  private confirmClearLibrary(): void {
+    if (this.libraryEntries.length === 0) {
+      this.callbacks.onToast('La bibliothèque est déjà vide.', 'info');
+      return;
+    }
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay library-clear-overlay';
+    overlay.innerHTML = `
+      <div class="modal-card save-dialog-card" role="dialog" aria-modal="true" aria-labelledby="library-clear-title">
+        <div class="modal-head">
+          <h3 id="library-clear-title">Vider la bibliothèque</h3>
+          <button type="button" class="btn icon-btn" data-clear-cancel title="Fermer" aria-label="Fermer">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="dialog-note">Supprimer définitivement les ${this.libraryEntries.length} entrée(s) de formules et d’unités enregistrées localement ? Les captures ouvertes ne seront pas modifiées.</div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-clear-cancel>Annuler</button>
+          <button type="button" class="btn danger" data-clear-confirm>Vider la bibliothèque</button>
+        </div>
+      </div>
+    `;
+    const cleanup = () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      overlay.remove();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      cleanup();
+    };
+    overlay.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target === overlay || target.closest('[data-clear-cancel]')) {
+        cleanup();
+        return;
+      }
+      if (target.closest('[data-clear-confirm]')) {
+        cleanup();
+        this.clearLibrary();
+      }
+    });
+    window.addEventListener('keydown', onKeyDown, true);
+    document.body.appendChild(overlay);
+    overlay.querySelector<HTMLButtonElement>('[data-clear-confirm]')?.focus();
+  }
+
+  private clearLibrary(): void {
+    const keys = this.libraryEntries.map((entry) => entry.key);
+    for (const key of keys) {
+      deleteFormulaLibraryEntry(this.getLibraryStorage(), key);
+    }
+    this.libraryEntries = [];
+    this.libraryFilters = emptyLibraryFilters();
+    this.libraryFilterOptions = emptyLibraryFilterOptions();
+    this.librarySearchInput.value = '';
+    this.closeLibraryFilterPopover();
+    this.renderLibraryTable();
+    this.scheduleLibraryRefresh();
+    this.callbacks.onToast(`Bibliothèque vidée (${keys.length} entrée(s) supprimée(s)).`, 'success');
+  }
+
   private renderLibraryTable(): void {
     this.refreshLibrarySortUi();
+    this.refreshUnitPresets();
     const fragment = document.createDocumentFragment();
     if (this.libraryEntries.length === 0) {
       const row = document.createElement('tr');
@@ -627,6 +764,7 @@ export class LibraryEditor {
       unitInput.placeholder = '—';
       unitInput.autocomplete = 'off';
       unitInput.title = 'Modifier l’unité';
+      unitInput.setAttribute('list', 'library-unit-presets');
       unitInput.setAttribute('aria-label', `Unité ${entry.key}`);
       unitCell.appendChild(unitInput);
       row.appendChild(unitCell);
