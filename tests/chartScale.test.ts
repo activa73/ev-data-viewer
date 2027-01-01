@@ -72,6 +72,24 @@ describe('computeDisplayRange', () => {
   });
 });
 
+describe('échelle complète des séries', () => {
+  it('conserve les valeurs extrêmes réelles sans les écrêter', () => {
+    const lines = [
+      'horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data',
+    ];
+    for (let index = 0; index < 12; index++) {
+      const value = index === 0 ? 'FF' : index === 11 ? '64' : '0A';
+      lines.push(
+        `2026-12-30T22:38:${String(29 + index).padStart(2, '0')}.000+01:00;lecture_continue;ECU;DA;0100;Test;;100;22 0100;62 01 00 ${value};;${value}`,
+      );
+    }
+    const data = parseSeriesCsv(lines.join('\n'), 'full-range.csv');
+    const parameter = data.parameters[0];
+    expect(parameter.scaleMin).toBe(10);
+    expect(parameter.scaleMax).toBe(100);
+  });
+});
+
 describe('isSentinelDataHex', () => {
   it('reconnaît les octets tous à FF', () => {
     expect(isSentinelDataHex('FF')).toBe(true);

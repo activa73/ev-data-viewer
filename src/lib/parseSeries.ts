@@ -81,7 +81,7 @@ export function parseHexData(raw: string): { decimal: string; value: number | nu
 export function computeParameterScaleRange(
   points: readonly SeriesPoint[],
   rows: readonly SeriesRow[],
-  options: { trimOutliers?: boolean } = {},
+  options: { trimOutliers?: boolean } = { trimOutliers: false },
 ): DisplayRange | null {
   const finite = points.filter(
     (point): point is SeriesPoint & { value: number } =>
