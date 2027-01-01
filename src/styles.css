@@ -2688,6 +2688,46 @@ select {
   font-weight: 600;
 }
 
+.settings-dialog.ecu-open {
+  width: min(1280px, 100%);
+}
+
+.ecu-open .ecu-table {
+  table-layout: fixed;
+}
+
+.ecu-open .ecu-table th,
+.ecu-open .ecu-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: none;
+  text-overflow: clip;
+}
+
+.ecu-open .ecu-table th:nth-child(1) {
+  width: 20%;
+}
+
+.ecu-open .ecu-table th:nth-child(2) {
+  width: 13%;
+}
+
+.ecu-open .ecu-table th:nth-child(3) {
+  width: 8%;
+}
+
+.ecu-open .ecu-table th:nth-child(4) {
+  width: 14%;
+}
+
+.ecu-open .ecu-table th:nth-child(5) {
+  width: 18%;
+}
+
+.ecu-open .ecu-table th:nth-child(6) {
+  width: 27%;
+}
+
 .ecu-viewer-wrap + .settings-hint,
 [data-ecu-count] {
   margin-top: 8px;

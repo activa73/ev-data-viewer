@@ -2476,10 +2476,16 @@ export class App {
     const main = this.root.querySelector<HTMLElement>('[data-settings-main]');
     main?.classList.add('hidden');
     this.ecuFileViewerSection.classList.remove('hidden');
+    this.ecuFileViewerSection
+      .closest<HTMLElement>('.settings-dialog')
+      ?.classList.add('ecu-open');
   }
 
   private closeEcuViewer(): void {
     this.ecuFileViewerSection.classList.add('hidden');
+    this.ecuFileViewerSection
+      .closest<HTMLElement>('.settings-dialog')
+      ?.classList.remove('ecu-open');
     const main = this.root.querySelector<HTMLElement>('[data-settings-main]');
     main?.classList.remove('hidden');
   }
