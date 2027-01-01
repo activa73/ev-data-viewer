@@ -1,6 +1,6 @@
 {
   "name": "ev-data-viewer",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "private": true,
   "type": "module",
   "description": "Lecteur local des captures OBD EV Data (CSV capture simple, série continue et audio synchronisé)",
