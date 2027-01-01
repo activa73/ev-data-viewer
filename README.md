@@ -298,7 +298,10 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
   importer).
 - **Calculateur (ECU)** : ouverture d’un fichier des calculateurs (`.txt` généré
   par OBD Scanner), affichage dans un tableau élargi sans scroll horizontal
-  (nom, adresse/CAN, bus, fournisseur, version logicielle, référence pièce).
+  (nom, adresse/CAN, bus, fournisseur, version logicielle, référence pièce),
+  filtres par colonne (▾), cellules éditables en cliquant dedans (modifications
+  enregistrées localement) et export `.txt` réimportable via le bouton
+  « Choisir un fichier ECU ».
 - **Générateur de fichier** : choix d’un fichier primaire (type `pids-29bit.csv`),
   affichage plein écran dans un tableau filtrable colonne par colonne (filtres
   type Excel), tableau récapitulatif des calculateurs présents dans le fichier

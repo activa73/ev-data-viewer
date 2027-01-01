@@ -28,12 +28,14 @@ import {
 } from '../lib/interpretationSettings';
 import { isEcuDidKey } from '../lib/libraryKeys';
 import { parsePidsCsvFile } from '../lib/pidsCsv';
+import { serializeEcus } from '../lib/ecuExport';
 import {
   loadStoredTranscribeModel,
   onTranscribeModelChange,
   saveStoredTranscribeModel,
 } from '../lib/transcriptionSettings';
 import { InputGenerator } from './inputGenerator';
+import { EcuViewer } from './ecuViewer';
 import { parseCsvOffThread } from '../lib/parseClient';
 import { parseSyncSidecar, type SyncSidecar } from '../lib/sync';
 import type { LogData, SeriesData } from '../lib/types';
@@ -264,8 +266,7 @@ export class App {
   private readonly ecuFileLink: HTMLButtonElement;
   private readonly ecuFileViewerSection: HTMLElement;
   private readonly ecuFileViewerTitle: HTMLElement;
-  private readonly ecuTableBody: HTMLElement;
-  private readonly ecuCountEl: HTMLElement;
+  private readonly ecuViewer: EcuViewer;
   private readonly changeEcuFileBtn: HTMLButtonElement;
   private readonly libraryInput: HTMLInputElement;
   private readonly libraryOverlay: HTMLElement;
@@ -476,7 +477,7 @@ export class App {
                   <input type="file" hidden accept="${ECUS_FILE_ACCEPT}" data-ecu-file-input />
                   <button type="button" class="link-btn" data-action="pick-ecu-file">Ouvrir un fichier .txt…</button>
                   <button type="button" class="link-btn hidden" data-action="view-ecu-file"></button>
-                  <button type="button" class="btn small hidden" data-action="change-ecu-file">Changer</button>
+                  <button type="button" class="btn small hidden" data-action="change-ecu-file">Choisir un fichier ECU</button>
                 </div>
                 <span class="settings-hint">Extrait des calculateurs généré par OBD Scanner (nom, adresse/CAN, bus, fournisseur, version logicielle, référence pièce).</span>
               </div>
@@ -487,7 +488,7 @@ export class App {
                 <span class="settings-label">Fichier primaire (type pids-29bit.csv)</span>
                 <div class="ecu-file-row">
                   <input type="file" hidden accept=".csv,text/csv" data-gen-input />
-                  <button type="button" class="btn small" data-action="pick-gen-file">Choisir un fichier primaire…</button>
+                  <button type="button" class="btn small" data-action="pick-gen-file">Choisir un fichier DID</button>
                 </div>
                 <span class="settings-hint">Le fichier s’ouvre dans un tableau filtrable colonne par colonne ; vous pouvez ensuite exporter uniquement les lignes filtrées, au même format que le fichier primaire, vers l’emplacement de votre choix.</span>
               </div>
@@ -499,20 +500,15 @@ export class App {
             <section class="settings-section hidden" data-ecu-viewer-section>
               <div class="ecu-viewer-head">
                 <h4 data-ecu-viewer-title>Calculateurs</h4>
-                <button type="button" class="btn small" data-action="close-ecu-viewer">Retour</button>
+                <div class="ecu-viewer-actions">
+                  <button type="button" class="btn small" data-ecu-clear-filters disabled>Effacer les filtres</button>
+                  <button type="button" class="btn small" data-ecu-export>Exporter (.txt)</button>
+                  <button type="button" class="btn small" data-action="close-ecu-viewer">Retour</button>
+                </div>
               </div>
               <div class="ecu-table-wrap">
                 <table class="ecu-table">
-                  <thead>
-                    <tr>
-                      <th>Calculateur</th>
-                      <th>Adresse / CAN</th>
-                      <th>Bus</th>
-                      <th>Fournisseur</th>
-                      <th>Version logicielle</th>
-                      <th>Réf. pièce / étalonnage</th>
-                    </tr>
-                  </thead>
+                  <thead data-ecu-table-head></thead>
                   <tbody data-ecu-table-body></tbody>
                 </table>
               </div>
@@ -745,8 +741,17 @@ export class App {
     this.ecuFileLink = query(root, '[data-action="view-ecu-file"]');
     this.ecuFileViewerSection = query(root, '[data-ecu-viewer-section]');
     this.ecuFileViewerTitle = query(root, '[data-ecu-viewer-title]');
-    this.ecuTableBody = query(root, '[data-ecu-table-body]');
-    this.ecuCountEl = query(root, '[data-ecu-count]');
+    this.ecuViewer = new EcuViewer(this.ecuFileViewerSection, {
+      onToast: (message, kind) => this.toast(message, kind),
+      onEntriesChange: (entries) => {
+        this.settings = {
+          ...this.settings,
+          ecuFileContent: serializeEcus(entries),
+        };
+        saveVehicleSettings(this.settings);
+        this.updateEcuFileUi();
+      },
+    });
     this.changeEcuFileBtn = query(root, '[data-action="change-ecu-file"]');
     this.libraryInput = query(root, '[data-library-input]');
     this.libraryOverlay = query(root, '[data-library-overlay]');
@@ -2462,28 +2467,7 @@ export class App {
     }
     const ecus = parseEcus(this.settings.ecuFileContent);
     this.ecuFileViewerTitle.textContent = this.settings.ecuFileName || 'Calculateurs';
-    this.ecuTableBody.replaceChildren();
-    const fragment = document.createDocumentFragment();
-    for (const ecu of ecus) {
-      const tr = document.createElement('tr');
-      const cells = [
-        ecu.name,
-        ecu.address || '—',
-        ecu.bus || '—',
-        ecu.supplier || '—',
-        ecu.softwareVersion || '—',
-        ecu.partNumber || '—',
-      ];
-      for (const value of cells) {
-        const td = document.createElement('td');
-        td.textContent = value;
-        td.title = value;
-        tr.appendChild(td);
-      }
-      fragment.appendChild(tr);
-    }
-    this.ecuTableBody.appendChild(fragment);
-    this.ecuCountEl.textContent = `${ecus.length} calculateur(s) détecté(s).`;
+    this.ecuViewer.open(ecus, this.settings.ecuFileName || '');
     this.root.querySelector<HTMLElement>('[data-tools-main]')?.classList.add('hidden');
     this.ecuFileViewerSection.classList.remove('hidden');
     this.ecuFileViewerSection
@@ -2492,6 +2476,7 @@ export class App {
   }
 
   private closeEcuViewer(): void {
+    this.ecuViewer.close();
     this.ecuFileViewerSection.classList.add('hidden');
     this.ecuFileViewerSection
       .closest<HTMLElement>('.settings-dialog')

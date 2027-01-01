@@ -179,7 +179,9 @@ export function parseEcus(content: string): EcuEntry[] {
 
   const ecus: EcuEntry[] = [];
   for (const block of blocks) {
-    if (block.some((line) => /^ECU address\/CAN Id:/i.test(line.trim()))) {
+    const hasAddressLine = block.some((line) => /^ECU address\/CAN Id:/i.test(line.trim()));
+    const hasLabelLine = block.some((line) => /^==\s*.+?\s*==\s*:/.test(line.trim()));
+    if (hasAddressLine && hasLabelLine) {
       const protocol = block.map((line) => line.trim()).find((line) => /bit/i.test(line) && /CAN|ISO/i.test(line));
       const busMatch = protocol ? /\((29|11)\s*bit/i.exec(protocol) : null;
       const bus = busMatch ? `${busMatch[1]} bit` : '';
@@ -260,10 +262,11 @@ export function parseEcus(content: string): EcuEntry[] {
       fields.get('system supplier ecu software version') ??
       '';
     const partNumber = fields.get('manufacturer spare part number') ?? '';
+    const bus = fields.has('bus') ? (fields.get('bus') ?? '') : `${titleMatch[2]} bit`;
     ecus.push({
       name: cleanEcuValue(titleMatch[1]),
       address,
-      bus: `${titleMatch[2]} bit`,
+      bus,
       supplier,
       softwareVersion,
       partNumber,

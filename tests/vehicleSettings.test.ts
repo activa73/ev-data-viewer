@@ -97,3 +97,32 @@ describe('parseEcus', () => {
     ]);
   });
 });
+
+describe('export des calculateurs', () => {
+  it('sérialise un format réimportable par parseEcus en conservant les champs', async () => {
+    const { serializeEcus, ecuExportFileName } = await import('../src/lib/ecuExport');
+    const entries = [
+      {
+        name: 'CM - PowertrainCtrl',
+        address: 'DA',
+        bus: '29 bit',
+        supplier: 'CAS',
+        softwareVersion: '12345',
+        partNumber: '9876543210',
+      },
+      {
+        name: 'BCM - Body',
+        address: 'BB',
+        bus: '',
+        supplier: 'VDO',
+        softwareVersion: '67890',
+        partNumber: '1122334455',
+      },
+    ];
+    const exported = serializeEcus(entries);
+    const parsed = parseEcus(exported);
+    expect(parsed).toEqual(entries);
+    expect(ecuExportFileName('Calculateurs.txt')).toBe('Calculateurs_modifie.txt');
+    expect(ecuExportFileName('')).toBe('Calculateurs_modifie.txt');
+  });
+});
