@@ -857,9 +857,6 @@ export class App {
         case 'pick-gen-file':
           this.genInput.click();
           break;
-        case 'open-library':
-          this.openLibraryEditor();
-          break;
         case 'close-library':
           this.closeLibraryEditor();
           break;
