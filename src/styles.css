@@ -2104,9 +2104,33 @@ select {
 
 .table-head-right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-left: auto;
+}
+
+.measure-search {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.measure-search input {
+  width: 230px;
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-panel-2);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.measure-search input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .active-filters {

@@ -162,6 +162,10 @@ reliés entre eux.
   **Mesures** et dans la barre des filtres actifs le rappelle à l'utilisateur.
   Le bouton **Retirer tous les filtres**, placé dans la barre des filtres
   actifs juste avant la mention, les efface tous en une fois.
+- Champ **Recherche** générique dans l’en-tête **Mesures** : filtre les lignes sur
+  l’ensemble des colonnes affichées (texte, ECU, DID, valeurs, formule, unité…),
+  combiné aux filtres par colonne et pris en compte par l’export filtré et les
+  courbes.
 - Colonnes du tableau **Mesures** : largeurs redimensionnables (poignée sur le
   bord droit de l’en-tête), réordonnables par glisser-déposer sur l’en-tête, et
   masquables par clic droit sur l’en-tête (**Masquer la colonne** / **Afficher
@@ -288,7 +292,8 @@ restent fixes.
 
 - Cartes de synthèse : entrées, requêtes UDS `0x22`, réponses positives, anomalies,
   durée moyenne, période.
-- Tableau filtrable par évènement, ECU et recherche texte ; colonnes `Paramètre` et
+- Tableau filtrable par évènement, ECU et **recherche générique** (toutes les
+  colonnes, y compris message/data/formule/unité) ; colonnes `Paramètre` et
   `Data`. Colonnes masquables par clic droit sur l’en-tête et réordonnables par
   glisser-déposer, sans impact sur l’export au format unifié.
 - Détail complet d'une entrée au clic (trames envoyée/reçue, NRC, data, message…).
@@ -308,7 +313,7 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
   filtres par colonne (▾), cellules éditables en cliquant dedans, bouton
   « Ajouter une ligne » (modifications enregistrées localement) et export `.txt`
   réimportable via le bouton « Choisir un fichier ECU ».
-- **Générateur de fichier** : choix d’un fichier primaire (type `pids-29bit.csv`),
+- **Générateur de fichier d’input** : choix d’un fichier primaire (type `pids-29bit.csv`),
   affichage plein écran dans un tableau filtrable colonne par colonne (filtres
   type Excel), tableau récapitulatif des calculateurs présents dans le fichier
   (colonne `ecu`) enrichi avec les informations de la section Calculateur (ECU)

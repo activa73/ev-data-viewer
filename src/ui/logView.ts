@@ -174,6 +174,8 @@ export class LogView {
   private hiddenLogColumns = new Set<number>();
   private readonly columnMenu = new ColumnContextMenu();
   private dragLogColumn: number | null = null;
+  private readonly searchInput: HTMLInputElement;
+  private searchQuery = '';
 
   constructor(container: HTMLElement, callbacks: LogViewCallbacks = {}) {
     this.container = container;
@@ -185,6 +187,9 @@ export class LogView {
         <div class="panel-head table-head">
           <h3>Mesures</h3>
           <div class="table-head-right">
+            <div class="measure-search">
+              <input type="search" data-log-search placeholder="Rechercher dans les lignes…" aria-label="Rechercher dans les lignes" />
+            </div>
             <button type="button" class="btn small hidden" data-log-action="cancel-selection" title="Quitter le mode sélection">Annuler</button>
             <button type="button" class="btn small danger hidden" data-log-action="delete-selected" title="Supprimer les entrées sélectionnées de l’affichage">Supprimer</button>
             <button type="button" class="btn small" data-log-action="export-filtered" disabled title="Exporter uniquement les entrées affichées après filtres">Export Mesures (filtrées)</button>
@@ -283,6 +288,7 @@ export class LogView {
     this.filterPopoverListEl = query(container, '[data-log-popover-list]');
     this.tbody = query(container, '[data-log-body]');
     this.detailEl = query(container, '[data-detail]');
+    this.searchInput = query<HTMLInputElement>(container, '[data-log-search]');
     this.tableEl = query(container, '.log-table');
     this.theadEl = query(container, '.log-table thead');
     this.headerCells = [...container.querySelectorAll<HTMLTableCellElement>('.log-table thead th')].filter(
@@ -317,6 +323,10 @@ export class LogView {
       if (!key) return;
       if (this.filterPopoverKey === key) this.closeFilterPopover();
       else this.openFilterPopover(key, button);
+    });
+    this.searchInput.addEventListener('input', () => {
+      this.searchQuery = this.searchInput.value.trim().toLowerCase();
+      this.updateFilters();
     });
     this.activeFiltersEl.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLElement>('[data-clear-log-filter]');
@@ -632,6 +642,8 @@ export class LogView {
     this.pendingDeleteIndexes = null;
     this.closeFilterPopover();
     this.columnMenu.close();
+    this.searchInput.value = '';
+    this.searchQuery = '';
     this.logColumnOrder = LOG_COLUMN_DEFAULTS.map((_, index) => index);
     this.hiddenLogColumns.clear();
     this.applyLogColumnManagement();
@@ -1103,15 +1115,58 @@ export class LogView {
       .join('');
   }
 
+  private rowMatchesSearch(row: LogRow, needle: string): boolean {
+    const data = this.data;
+    if (!data || needle === '') return true;
+    const startMs = data.rows[0]?.timestampMs ?? 0;
+    const dataValue = dataDisplay(row.data);
+    const formulaKey = this.rowFormulaKey(row);
+    const formula = formulaKey ? (this.formulas.get(formulaKey) ?? '') : '';
+    const computed = formulaKey ? this.computeRowFormula(row).text : '';
+    const unit = formulaKey ? (this.units.get(formulaKey) ?? '') : '';
+    const rel = (row.timestampMs - startMs) / 1000;
+    const haystack = [
+      formatRelative(rel),
+      formatTimestampLocal(row.timestampMs),
+      eventLabel(row.event),
+      row.ecuAddress,
+      row.ecuName,
+      row.did,
+      row.parameterName,
+      row.nrc,
+      row.durationMs != null ? `${row.durationMs} ms` : '',
+      row.sentFrame,
+      row.receivedFrame,
+      dataValue.hex,
+      dataValue.decimal,
+      formula,
+      computed,
+      unit,
+      row.message,
+    ]
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(needle);
+  }
+
+  private hasActiveLogFilters(): boolean {
+    return (
+      this.searchQuery !== '' ||
+      LOG_FILTER_KEYS.some((key) => this.columnFilters[key].size > 0)
+    );
+  }
+
   private updateFilters(): void {
     const data = this.data;
     if (!data) return;
     const filters = this.columnFilters;
+    const search = this.searchQuery;
     this.filtered = data.rows.filter((row) => {
       for (const key of LOG_FILTER_KEYS) {
         const selected = filters[key];
         if (selected.size > 0 && !selected.has(this.filterValue(key, row))) return false;
       }
+      if (search !== '' && !this.rowMatchesSearch(row, search)) return false;
       return true;
     });
     if (
@@ -1120,7 +1175,7 @@ export class LogView {
     ) {
       this.selectedIndex = null;
     }
-    const hasActiveFilters = LOG_FILTER_KEYS.some((key) => this.columnFilters[key].size > 0);
+    const hasActiveFilters = this.hasActiveLogFilters();
     this.exportFilteredBtn.disabled = !hasActiveFilters || this.filtered.length === 0;
     this.exportFilteredBtn.title = hasActiveFilters
       ? `Exporter les ${this.filtered.length} entrée(s) affichée(s) après filtres`
@@ -1176,7 +1231,7 @@ export class LogView {
   async exportCsvFiltered(): Promise<void> {
     const data = this.data;
     if (!data) return;
-    const hasActiveFilters = LOG_FILTER_KEYS.some((key) => this.columnFilters[key].size > 0);
+    const hasActiveFilters = this.hasActiveLogFilters();
     if (!hasActiveFilters) return;
     const content = buildLogExportCsv(this.filtered, {
       formulas: this.formulas,

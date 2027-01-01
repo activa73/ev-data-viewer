@@ -483,7 +483,7 @@ export class App {
               </div>
             </section>
             <section class="settings-section">
-              <h4>Générateur de fichier</h4>
+              <h4>Générateur de fichier d’input</h4>
               <div class="settings-field settings-field-wide">
                 <span class="settings-label">Fichier primaire (type pids-29bit.csv)</span>
                 <div class="ecu-file-row">

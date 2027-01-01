@@ -410,6 +410,8 @@ export class SeriesView {
   private seriesHeaderDataCells: HTMLElement[] = [];
   private readonly columnMenu = new ColumnContextMenu();
   private dragSeriesColumn: number | null = null;
+  private readonly seriesSearchInput: HTMLInputElement;
+  private seriesSearchQuery = '';
   private readonly formulaHeaderEl: HTMLElement;
   private readonly formulaTooltipEl: HTMLElement;
   private readonly filterPopoverEl: HTMLElement;
@@ -756,6 +758,9 @@ export class SeriesView {
             </div>
           </div>
           <div class="table-head-right">
+            <div class="measure-search">
+              <input type="search" data-series-search placeholder="Rechercher dans les lignes…" aria-label="Rechercher dans les lignes" />
+            </div>
             <button type="button" class="btn small hidden" data-action="cancel-selection" title="Quitter le mode sélection">Annuler</button>
             <button type="button" class="btn small danger hidden" data-action="delete-selected" title="Supprimer les mesures sélectionnées de l’affichage">Supprimer</button>
             <button type="button" class="btn small" data-action="export-filtered" disabled title="Exporter uniquement les mesures affichées après filtres">Export Mesures (filtrées)</button>
@@ -939,6 +944,7 @@ export class SeriesView {
     this.tableSpacer = query(container, '[data-table-spacer]');
     this.tableRows = query(container, '[data-table-rows]');
     this.tableHeader = query(container, '[data-table-header]');
+    this.seriesSearchInput = query<HTMLInputElement>(container, '[data-series-search]');
     for (const button of container.querySelectorAll<HTMLButtonElement>('[data-filter-button]')) {
       const key = button.dataset.filterButton as ColumnFilterKey | undefined;
       if (key) this.filterButtons.set(key, button);
@@ -1446,6 +1452,10 @@ export class SeriesView {
       }
     });
 
+    this.seriesSearchInput.addEventListener('input', () => {
+      this.seriesSearchQuery = this.seriesSearchInput.value.trim().toLowerCase();
+      this.updateFilters();
+    });
     this.tableHeader.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-filter-button]');
       if (!button || button.disabled) return;
@@ -1739,6 +1749,8 @@ export class SeriesView {
     this.selectionMode = false;
     this.selectedForDelete.clear();
     this.columnMenu.close();
+    this.seriesSearchInput.value = '';
+    this.seriesSearchQuery = '';
     this.seriesColumnOrder = SERIES_COLUMN_DEFAULTS.map((_, index) => index);
     this.hiddenSeriesColumns.clear();
     this.applySeriesColumnManagement(false);
@@ -2764,8 +2776,11 @@ export class SeriesView {
   }
 
   private hasActiveColumnFilters(): boolean {
-    return (Object.keys(this.columnFilters) as ColumnFilterKey[]).some(
-      (key) => this.columnFilters[key].size > 0,
+    return (
+      this.seriesSearchQuery !== '' ||
+      (Object.keys(this.columnFilters) as ColumnFilterKey[]).some(
+        (key) => this.columnFilters[key].size > 0,
+      )
     );
   }
 
@@ -4344,10 +4359,37 @@ export class SeriesView {
     this.updateSyncUi();
   }
 
+  private rowMatchesSearch(row: SeriesRow, needle: string): boolean {
+    const series = this.series;
+    if (!series || needle === '') return true;
+    const rel = (row.timestampMs - series.startMs) / 1000;
+    const hex = decimalToHex(row.rawValue);
+    const formula = this.formulas.get(row.parameterKey) ?? '';
+    const computed = this.computeCell(formula, row).text;
+    const unit = this.units.get(row.parameterKey) ?? '';
+    const haystack = [
+      formatRelative(rel),
+      formatTimestampLocal(row.timestampMs),
+      row.ecu,
+      row.ecuName,
+      row.did,
+      row.parameterName,
+      hex,
+      row.rawValue,
+      formula,
+      computed,
+      unit,
+    ]
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(needle);
+  }
+
   private updateFilters(): void {
     const series = this.series;
     if (!series) return;
     const filters = this.columnFilters;
+    const search = this.seriesSearchQuery;
     this.filteredRows = series.rows.filter((row) => {
       if (filters.ecu.size > 0 && !filters.ecu.has(row.ecu)) return false;
       if (filters.did.size > 0 && !filters.did.has(row.did)) return false;
@@ -4371,6 +4413,7 @@ export class SeriesView {
         const value = unit === '' ? EMPTY_FILTER : unit;
         if (!filters.unit.has(value)) return false;
       }
+      if (search !== '' && !this.rowMatchesSearch(row, search)) return false;
       return true;
     });
     this.renderActiveFilters();
@@ -4393,6 +4436,8 @@ export class SeriesView {
 
   private clearAllFilters(): void {
     if (!this.hasActiveColumnFilters()) return;
+    this.seriesSearchInput.value = '';
+    this.seriesSearchQuery = '';
     for (const key of Object.keys(this.columnFilters) as ColumnFilterKey[]) {
       this.columnFilters[key].clear();
       this.refreshFilterButton(key);
