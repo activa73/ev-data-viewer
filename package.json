@@ -1,6 +1,6 @@
 {
   "name": "ev-data-viewer",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "Lecteur local des captures OBD EV Data (CSV capture simple, série continue et audio synchronisé)",
@@ -9,7 +9,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check": "tsc --noEmit && vitest run --reporter=dot",
+    "preview:local": "vite preview --host 127.0.0.1 --port 5173"
   },
   "devDependencies": {
     "typescript": "^7.1.2",
