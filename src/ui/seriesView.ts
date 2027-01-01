@@ -320,6 +320,8 @@ export class SeriesView {
   private cursorBRel: number | null = null;
   private cursorAVisible = true;
   private cursorBVisible = true;
+  private cursorH1Visible = true;
+  private cursorH2Visible = true;
   private readonly activeFiltersEl: HTMLElement;
   private readonly tableWindowLabelEl: HTMLElement;
   private readonly gpsWindowEl: HTMLElement;
@@ -668,8 +670,11 @@ export class SeriesView {
   private bindEvents(): void {
     for (const input of this.container.querySelectorAll<HTMLInputElement>('[data-cursor-visible]')) {
       input.addEventListener('change', () => {
-        if (input.dataset.cursorVisible === 'A') this.cursorAVisible = input.checked;
-        else if (input.dataset.cursorVisible === 'B') this.cursorBVisible = input.checked;
+        const kind = input.dataset.cursorVisible;
+        if (kind === 'A') this.cursorAVisible = input.checked;
+        else if (kind === 'B') this.cursorBVisible = input.checked;
+        else if (kind === 'H1') this.cursorH1Visible = input.checked;
+        else if (kind === 'H2') this.cursorH2Visible = input.checked;
         this.applyCursors();
       });
     }
@@ -2307,8 +2312,10 @@ export class SeriesView {
     const cursorA = this.cursorAVisible ? this.cursorARel : null;
     const cursorB = this.cursorBVisible ? this.cursorBRel : null;
     this.chart.setCursors(cursorA, cursorB);
+    this.chart.setHorizontalCursorsVisible(this.cursorH1Visible, this.cursorH2Visible);
     for (const entry of this.unitCharts.values()) {
       entry.chart.setCursors(cursorA, cursorB);
+      entry.chart.setHorizontalCursorsVisible(this.cursorH1Visible, this.cursorH2Visible);
     }
     this.waveform.setCursors(cursorA, cursorB);
     this.syncGpsCursorPositions();
@@ -2455,6 +2462,7 @@ export class SeriesView {
       this.cursorAVisible ? this.cursorARel : null,
       this.cursorBVisible ? this.cursorBRel : null,
     );
+    chart.setHorizontalCursorsVisible(this.cursorH1Visible, this.cursorH2Visible);
     this.renderUnitChartCurves(entry);
     if (initialize) {
       chart.setDomain(this.domain.start, this.domain.end);

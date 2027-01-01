@@ -37,11 +37,7 @@ interface DragState {
   startX: number;
   startViewport: Viewport;
   moved: boolean;
-  mode: 'pan' | 'seek' | 'cursorA' | 'cursorB';
-}
-
-function formatRelative(relSec: number): string {
-  return relSec < 0 ? `T-${formatClock(-relSec)}` : `T+${formatClock(relSec)}`;
+  mode: 'pan' | 'seek' | 'cursorA' | 'cursorB' | 'cursorH1' | 'cursorH2';
 }
 
 function lowerBound(points: SeriesPoint[], targetMs: number): number {
@@ -115,7 +111,6 @@ export class TimeSeriesChart {
   private readonly wrap: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly tooltip: HTMLDivElement;
   private readonly cursorTooltip: HTMLDivElement;
   private readonly callbacks: ChartCallbacks;
   private readonly resizeObserver: ResizeObserver | null;
@@ -131,9 +126,13 @@ export class TimeSeriesChart {
   private domain: Viewport = { start: 0, end: 1 };
   private viewportState: Viewport = { start: 0, end: 1 };
   private playhead: number | null = null;
-  private hoverRel: number | null = null;
   private cursorARel: number | null = null;
   private cursorBRel: number | null = null;
+  private cursorH1Value: number | null = null;
+  private cursorH2Value: number | null = null;
+  private cursorH1Visible = true;
+  private cursorH2Visible = true;
+  private lastYRange: { lo: number; hi: number } | null = null;
   private drag: DragState | null = null;
   private width = 0;
   private height = 0;
@@ -151,11 +150,9 @@ export class TimeSeriesChart {
     this.callbacks = callbacks;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'chart-canvas';
-    this.tooltip = document.createElement('div');
-    this.tooltip.className = 'chart-tooltip hidden';
     this.cursorTooltip = document.createElement('div');
     this.cursorTooltip.className = 'chart-tooltip chart-cursor-tooltip hidden';
-    this.wrap.append(this.canvas, this.tooltip, this.cursorTooltip);
+    this.wrap.append(this.canvas, this.cursorTooltip);
     const context = this.canvas.getContext('2d');
     if (!context) throw new Error('Canvas 2D indisponible.');
     this.ctx = context;
@@ -202,23 +199,74 @@ export class TimeSeriesChart {
     this.render();
   }
 
+  /** Affiche ou masque les curseurs horizontaux H1/H2 propres à ce graphique. */
+  setHorizontalCursorsVisible(h1: boolean, h2: boolean): void {
+    if (this.cursorH1Visible === h1 && this.cursorH2Visible === h2) return;
+    this.cursorH1Visible = h1;
+    this.cursorH2Visible = h2;
+    this.render();
+  }
+
+  private isNearHorizontalCursor(clientY: number, value: number | null): boolean {
+    if (value == null || !this.lastYRange) return false;
+    const rect = this.canvas.getBoundingClientRect();
+    const { top, bottom } = PLOT_PADDING;
+    const plotHeight = rect.height - top - bottom;
+    if (plotHeight <= 0) return false;
+    const { lo, hi } = this.lastYRange;
+    if (hi === lo) return false;
+    const y = rect.top + top + plotHeight - ((value - lo) / (hi - lo)) * plotHeight;
+    return Math.abs(clientY - y) <= 8;
+  }
+
+  private valueFromClientY(clientY: number): number | null {
+    if (!this.lastYRange) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const { top, bottom } = PLOT_PADDING;
+    const plotHeight = rect.height - top - bottom;
+    if (plotHeight <= 0) return null;
+    const { lo, hi } = this.lastYRange;
+    const ratio = clamp((rect.top + top + plotHeight - clientY) / plotHeight, 0, 1);
+    return lo + ratio * (hi - lo);
+  }
+
   private bindEvents(): void {
     this.canvas.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !this.series) return;
       const nearA = this.isNearCursor(event.clientX, this.cursorARel);
       const nearB = !nearA && this.isNearCursor(event.clientX, this.cursorBRel);
-      const seekMode = !nearA && !nearB && this.isNearPlayhead(event.clientX);
+      const nearH1 =
+        !nearA &&
+        !nearB &&
+        this.cursorH1Visible &&
+        this.isNearHorizontalCursor(event.clientY, this.cursorH1Value);
+      const nearH2 =
+        !nearA &&
+        !nearB &&
+        !nearH1 &&
+        this.cursorH2Visible &&
+        this.isNearHorizontalCursor(event.clientY, this.cursorH2Value);
+      const seekMode =
+        !nearA && !nearB && !nearH1 && !nearH2 && this.isNearPlayhead(event.clientX);
       this.canvas.setPointerCapture(event.pointerId);
       this.drag = {
         pointerId: event.pointerId,
         startX: event.clientX,
         startViewport: { ...this.viewportState },
         moved: false,
-        mode: nearA ? 'cursorA' : nearB ? 'cursorB' : seekMode ? 'seek' : 'pan',
+        mode: nearA
+          ? 'cursorA'
+          : nearB
+            ? 'cursorB'
+            : nearH1
+              ? 'cursorH1'
+              : nearH2
+                ? 'cursorH2'
+                : seekMode
+                  ? 'seek'
+                  : 'pan',
       };
-      this.hideTooltip();
       this.hideCursorTooltip();
-      if (this.hoverRel != null) this.hoverRel = null;
       if (seekMode) {
         this.canvas.classList.add('seeking');
         const rel = this.relFromClientX(event.clientX);
@@ -234,6 +282,18 @@ export class TimeSeriesChart {
             const cursor = this.drag.mode === 'cursorA' ? 'A' : 'B';
             this.callbacks.onCursorChange?.(cursor, rel);
             this.showCursorTooltip(cursor, rel);
+          }
+          return;
+        }
+        if (this.drag.mode === 'cursorH1' || this.drag.mode === 'cursorH2') {
+          this.drag.moved = true;
+          const value = this.valueFromClientY(event.clientY);
+          if (value != null) {
+            const cursor = this.drag.mode === 'cursorH1' ? 'H1' : 'H2';
+            if (cursor === 'H1') this.cursorH1Value = value;
+            else this.cursorH2Value = value;
+            this.render();
+            this.showHorizontalCursorTooltip(cursor, value, event.clientX, event.clientY);
           }
           return;
         }
@@ -264,7 +324,6 @@ export class TimeSeriesChart {
         return;
       }
       this.canvas.classList.toggle('near-playhead', this.isNearPlayhead(event.clientX));
-      this.updateHover(event.clientX, event.clientY);
     });
     const endDrag = (event: PointerEvent) => {
       if (!this.drag) return;
@@ -280,7 +339,6 @@ export class TimeSeriesChart {
         const rel = this.relFromClientX(event.clientX);
         if (rel != null) this.callbacks.onSeek?.(rel);
       }
-      this.updateHover(event.clientX, event.clientY);
     };
     this.canvas.addEventListener('pointerup', endDrag);
     this.canvas.addEventListener('pointercancel', (event) => {
@@ -296,9 +354,6 @@ export class TimeSeriesChart {
     this.canvas.addEventListener('pointerleave', () => {
       if (this.drag) return;
       this.canvas.classList.remove('near-playhead');
-      this.hoverRel = null;
-      this.hideTooltip();
-      this.render();
     });
     this.canvas.addEventListener(
       'wheel',
@@ -459,15 +514,6 @@ export class TimeSeriesChart {
     return this.viewportState.start + ratio * (this.viewportState.end - this.viewportState.start);
   }
 
-  private updateHover(clientX: number, clientY: number): void {
-    if (!this.series) return;
-    const rel = this.relFromClientX(clientX);
-    this.hoverRel = rel;
-    this.render();
-    if (rel != null) this.showTooltip(rel, clientX, clientY);
-    else this.hideTooltip();
-  }
-
   private buildTooltipRows(rel: number): string[] {
     const series = this.series;
     if (!series) return [];
@@ -514,35 +560,6 @@ export class TimeSeriesChart {
     return rows;
   }
 
-  private showTooltip(rel: number, clientX: number, clientY: number): void {
-    const series = this.series;
-    if (!series) return;
-    const rows = this.buildTooltipRows(rel);
-    if (rows.length === 0) {
-      this.hideTooltip();
-      return;
-    }
-    const targetMs = series.startMs + rel * 1000;
-    const pointTime = formatTimestampLocal(targetMs);
-    this.tooltip.innerHTML =
-      `<div class="tip-time">${escapeHtml(formatRelative(rel))} <span>· ${escapeHtml(pointTime)}</span></div>` +
-      rows.join('');
-    this.tooltip.classList.remove('hidden');
-    const wrapRect = this.wrap.getBoundingClientRect();
-    const x = clientX - wrapRect.left + 14;
-    const y = clientY - wrapRect.top + 16;
-    const tipWidth = this.tooltip.offsetWidth;
-    const tipHeight = this.tooltip.offsetHeight;
-    const left = clamp(x, 6, Math.max(6, this.width - tipWidth - 6));
-    const top = clamp(y, 6, Math.max(6, this.height - tipHeight - 6));
-    this.tooltip.style.left = `${left}px`;
-    this.tooltip.style.top = `${top}px`;
-  }
-
-  private hideTooltip(): void {
-    this.tooltip.classList.add('hidden');
-  }
-
   private showCursorTooltip(cursor: 'A' | 'B', relSec: number): void {
     const series = this.series;
     const targetMs = series ? series.startMs + relSec * 1000 : null;
@@ -569,18 +586,45 @@ export class TimeSeriesChart {
     this.cursorTooltip.style.top = `${tipTop}px`;
   }
 
+  private showHorizontalCursorTooltip(
+    cursor: 'H1' | 'H2',
+    value: number,
+    clientX: number,
+    clientY: number,
+  ): void {
+    this.cursorTooltip.innerHTML =
+      `<div class="tip-time">Curseur ${cursor} · ${escapeHtml(formatRawTick(value))}</div>`;
+    this.cursorTooltip.classList.remove('hidden');
+    const wrapRect = this.wrap.getBoundingClientRect();
+    const tipWidth = this.cursorTooltip.offsetWidth;
+    const tipHeight = this.cursorTooltip.offsetHeight;
+    const left = clamp(clientX - wrapRect.left + 14, 6, Math.max(6, this.width - tipWidth - 6));
+    const top = clamp(clientY - wrapRect.top + 16, 6, Math.max(6, this.height - tipHeight - 6));
+    this.cursorTooltip.style.left = `${left}px`;
+    this.cursorTooltip.style.top = `${top}px`;
+  }
+
   private hideCursorTooltip(): void {
     this.cursorTooltip.classList.add('hidden');
   }
 
   setData(series: SeriesData | null): void {
+    const previous = this.series;
+    const isNewSeries =
+      !previous ||
+      !series ||
+      previous.fileName !== series.fileName ||
+      previous.startMs !== series.startMs;
     this.series = series;
     this.colorIndex = new Map();
     series?.parameters.forEach((parameter, index) => {
       this.colorIndex.set(parameter.key, index);
     });
-    this.hoverRel = null;
-    this.hideTooltip();
+    if (isNewSeries) {
+      this.cursorH1Value = null;
+      this.cursorH2Value = null;
+      this.lastYRange = null;
+    }
     this.render();
   }
 
@@ -701,6 +745,11 @@ export class TimeSeriesChart {
     // Échelle en valeurs réelles : min/max communs à toutes les courbes
     // affichées, sans normalisation en pourcentage.
     const { lo: rawLo, hi: rawHi } = this.computeYRange(curves);
+    this.lastYRange = { lo: rawLo, hi: rawHi };
+    if (this.cursorH1Value == null) this.cursorH1Value = rawLo + (rawHi - rawLo) * 0.33;
+    else this.cursorH1Value = clamp(this.cursorH1Value, rawLo, rawHi);
+    if (this.cursorH2Value == null) this.cursorH2Value = rawLo + (rawHi - rawLo) * 0.66;
+    else this.cursorH2Value = clamp(this.cursorH2Value, rawLo, rawHi);
     const yOfRaw = (value: number): number =>
       top + plotHeight - ((value - rawLo) / (rawHi - rawLo)) * plotHeight;
 
@@ -899,12 +948,41 @@ export class TimeSeriesChart {
     drawOscilloCursor(this.cursorARel, [4, 4]);
     drawOscilloCursor(this.cursorBRel, [8, 3, 2, 3]);
     ctx.restore();
+
+    // Curseurs horizontaux H1/H2, propres à ce graphique.
+    const drawHorizontalCursor = (
+      value: number | null,
+      visible: boolean,
+      dash: number[],
+    ) => {
+      if (!visible || value == null) return;
+      const y = yOfRaw(value);
+      if (y < top - 1 || y > top + plotHeight + 1) return;
+      ctx.save();
+      ctx.setLineDash(dash);
+      ctx.strokeStyle = this.theme.muted;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(left, y);
+      ctx.lineTo(left + plotWidth, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = this.theme.muted;
+      ctx.beginPath();
+      ctx.moveTo(left + plotWidth, y);
+      ctx.lineTo(left + plotWidth + 6, y - 4);
+      ctx.lineTo(left + plotWidth + 6, y + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+    drawHorizontalCursor(this.cursorH1Value, this.cursorH1Visible, [1, 3]);
+    drawHorizontalCursor(this.cursorH2Value, this.cursorH2Visible, [12, 4]);
   }
 
   destroy(): void {
     this.resizeObserver?.disconnect();
     window.removeEventListener('resize', this.onWindowResize);
-    this.tooltip.remove();
     this.cursorTooltip.remove();
     this.canvas.remove();
   }

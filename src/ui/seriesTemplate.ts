@@ -43,6 +43,8 @@ export function renderSeriesTemplate(): string {
           </button>
           <div class="cursors-box" role="group" aria-label="Affichage des curseurs">
             <span class="cursors-box-title">Curseurs</span>
+            <label class="cursor-check"><input type="checkbox" data-cursor-visible="H1" checked /> H1</label>
+            <label class="cursor-check"><input type="checkbox" data-cursor-visible="H2" checked /> H2</label>
             <label class="cursor-check"><input type="checkbox" data-cursor-visible="A" checked /> V1</label>
             <label class="cursor-check"><input type="checkbox" data-cursor-visible="B" checked /> V2</label>
           </div>
