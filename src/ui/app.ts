@@ -762,6 +762,8 @@ export class App {
     this.genInput = query(root, '[data-gen-input]');
     this.inputGenerator = new InputGenerator({
       onToast: (message, kind) => this.toast(message, kind),
+      getEcus: () =>
+        this.settings.ecuFileContent ? parseEcus(this.settings.ecuFileContent) : [],
     });
     this.libraryFilterPopover = query(root, '[data-library-filter-popover]');
     this.libraryFilterPopoverTitle = query(root, '[data-library-popover-title]');

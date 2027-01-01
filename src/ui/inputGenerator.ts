@@ -1,4 +1,5 @@
 import { saveTextWithPicker } from '../lib/fileSave';
+import type { EcuEntry } from '../lib/vehicleSettings';
 import {
   filterInputRows,
   inputColumnValues,
@@ -12,6 +13,11 @@ type ToastKind = 'info' | 'success' | 'error';
 
 export interface InputGeneratorCallbacks {
   onToast: (message: string, kind: ToastKind) => void;
+  getEcus: () => EcuEntry[];
+}
+
+function normalizeEcuAddress(value: string): string {
+  return value.trim().toUpperCase().replace(/^0X/, '');
 }
 
 function query<T extends Element>(root: ParentNode, selector: string): T {
@@ -33,7 +39,9 @@ export class InputGenerator {
   private readonly bodyEl: HTMLElement;
   private readonly colgroupEl: HTMLTableColElement;
   private readonly tableEl: HTMLTableElement;
-  private readonly ecuFiltersEl: HTMLElement;
+  private readonly ecuSummaryEl: HTMLElement;
+  private readonly ecuSummaryTitleEl: HTMLElement;
+  private readonly ecuSummaryBodyEl: HTMLElement;
   private readonly clearBtn: HTMLButtonElement;
   private readonly exportBtn: HTMLButtonElement;
   private readonly popover: HTMLElement;
@@ -72,9 +80,30 @@ export class InputGenerator {
             <span data-inputgen-summary></span>
             <span class="csp-hint">Filtrez chaque colonne avec ▾, cliquez dans une cellule pour la modifier, clic droit sur un en-tête pour masquer une colonne, puis exportez uniquement les lignes filtrées au même format que le fichier primaire.</span>
           </div>
-          <div class="inputgen-ecu-filters" data-inputgen-ecu-filters></div>
           <div class="library-search">
             <input type="search" data-inputgen-search placeholder="Rechercher dans les lignes…" aria-label="Rechercher dans les lignes" />
+          </div>
+        </div>
+        <div class="inputgen-ecu-summary hidden" data-inputgen-ecu-summary>
+          <div class="inputgen-ecu-summary-head">
+            <span class="inputgen-ecu-summary-title" data-inputgen-ecu-summary-title></span>
+            <span class="csp-hint">Cliquez une ligne pour filtrer le tableau ci-dessous ; recliquez-la pour tout afficher.</span>
+          </div>
+          <div class="inputgen-ecu-summary-wrap">
+            <table class="inputgen-ecu-table">
+              <thead>
+                <tr>
+                  <th>ECU</th>
+                  <th>Calculateur</th>
+                  <th>Bus</th>
+                  <th>Fournisseur</th>
+                  <th>Version logicielle</th>
+                  <th>Réf. pièce / étalonnage</th>
+                  <th>Lignes</th>
+                </tr>
+              </thead>
+              <tbody data-inputgen-ecu-summary-body></tbody>
+            </table>
           </div>
         </div>
         <div class="library-table-wrap">
@@ -98,7 +127,9 @@ export class InputGenerator {
     this.bodyEl = query(this.overlay, '[data-inputgen-body]');
     this.colgroupEl = query(this.overlay, '[data-inputgen-colgroup]');
     this.tableEl = query(this.overlay, '.inputgen-table');
-    this.ecuFiltersEl = query(this.overlay, '[data-inputgen-ecu-filters]');
+    this.ecuSummaryEl = query(this.overlay, '[data-inputgen-ecu-summary]');
+    this.ecuSummaryTitleEl = query(this.overlay, '[data-inputgen-ecu-summary-title]');
+    this.ecuSummaryBodyEl = query(this.overlay, '[data-inputgen-ecu-summary-body]');
     this.clearBtn = query(this.overlay, '[data-inputgen-clear]');
     this.exportBtn = query(this.overlay, '[data-inputgen-export]');
     document.body.appendChild(this.overlay);
@@ -164,7 +195,7 @@ export class InputGenerator {
       this.ecuFilter = null;
       this.ecuColumn = table.header.findIndex((label) => label.trim().toLowerCase() === 'ecu');
       if (this.ecuColumn < 0) this.ecuColumn = null;
-      this.renderEcuFilters();
+      this.renderEcuSummary();
       this.closeContextMenu();
       this.closeFilterPopover();
       const search = this.overlay.querySelector<HTMLInputElement>('[data-inputgen-search]');
@@ -196,6 +227,14 @@ export class InputGenerator {
         if (!Number.isInteger(column)) return;
         if (this.filterColumn === column) this.closeFilterPopover();
         else this.openFilterPopover(column, filterBtn);
+        return;
+      }
+      const ecuRow = target.closest<HTMLElement>('[data-inputgen-ecu-row]');
+      if (ecuRow) {
+        const value = ecuRow.dataset.inputgenEcuRow ?? '';
+        this.ecuFilter = this.ecuFilter === value ? null : value;
+        this.renderEcuSummary();
+        this.renderTable();
         return;
       }
       if (target.closest('[data-inputgen-clear]')) {
@@ -489,36 +528,68 @@ export class InputGenerator {
     this.summaryEl.textContent = `${visibleCount} ligne(s) affichée(s) sur ${table.rows.length} · ${table.header.length} colonne(s) · cellules éditables`;
   }
 
-  private renderEcuFilters(): void {
+  private findEcuEntry(value: string): EcuEntry | undefined {
+    const key = normalizeEcuAddress(value);
+    if (key === '') return undefined;
+    return this.callbacks
+      .getEcus()
+      .find((entry) => normalizeEcuAddress(entry.address) === key);
+  }
+
+  private renderEcuSummary(): void {
     const table = this.tableData;
-    this.ecuFiltersEl.replaceChildren();
+    this.ecuSummaryBodyEl.replaceChildren();
     if (!table || this.ecuColumn == null) {
-      this.ecuFiltersEl.classList.add('hidden');
+      this.ecuSummaryEl.classList.add('hidden');
       return;
     }
-    this.ecuFiltersEl.classList.remove('hidden');
     const values = inputColumnValues(table, this.ecuColumn);
     if (values.length === 0) {
-      this.ecuFiltersEl.classList.add('hidden');
+      this.ecuSummaryEl.classList.add('hidden');
       return;
     }
-    const addButton = (label: string, value: string | null) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'btn small inputgen-ecu-btn';
-      button.textContent = label;
-      button.title = value == null ? 'Afficher tous les ECU' : `Préfiltrer sur ECU ${value}`;
-      const active = value == null ? this.ecuFilter == null : this.ecuFilter === value;
-      button.classList.toggle('active', active);
-      button.addEventListener('click', () => {
-        this.ecuFilter = value == null || this.ecuFilter === value ? null : value;
-        this.renderEcuFilters();
+    const counts = new Map<string, number>();
+    for (const row of table.rows) {
+      const value = row[this.ecuColumn] ?? '';
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+    this.ecuSummaryTitleEl.textContent = `Calculateurs présents dans le fichier (${values.length})`;
+    const fragment = document.createDocumentFragment();
+    for (const value of values) {
+      const info = this.findEcuEntry(value);
+      const tr = document.createElement('tr');
+      tr.dataset.inputgenEcuRow = value;
+      tr.tabIndex = 0;
+      tr.className = 'inputgen-ecu-row';
+      if (this.ecuFilter === value) tr.classList.add('selected');
+      tr.title = `Filtrer le tableau sur l’ECU ${value || '(vide)'}`;
+      const cells = [
+        value || '(vide)',
+        info?.name || '—',
+        info?.bus || '—',
+        info?.supplier || '—',
+        info?.softwareVersion || '—',
+        info?.partNumber || '—',
+        String(counts.get(value) ?? 0),
+      ];
+      cells.forEach((text, index) => {
+        const td = document.createElement('td');
+        td.textContent = text;
+        td.title = text;
+        if (index === 0) td.className = 'mono';
+        tr.appendChild(td);
+      });
+      tr.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        this.ecuFilter = this.ecuFilter === value ? null : value;
+        this.renderEcuSummary();
         this.renderTable();
       });
-      this.ecuFiltersEl.appendChild(button);
-    };
-    addButton('Tous', null);
-    for (const value of values) addButton(value || '(vide)', value);
+      fragment.appendChild(tr);
+    }
+    this.ecuSummaryBodyEl.appendChild(fragment);
+    this.ecuSummaryEl.classList.remove('hidden');
   }
 
   private renderTable(): void {

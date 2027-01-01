@@ -301,9 +301,11 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
   (nom, adresse/CAN, bus, fournisseur, version logicielle, référence pièce).
 - **Générateur de fichier** : choix d’un fichier primaire (type `pids-29bit.csv`),
   affichage plein écran dans un tableau filtrable colonne par colonne (filtres
-  type Excel), boutons de préfiltre par ECU devant la recherche (`Tous` + un
-  bouton par valeur de la colonne `ecu`), largeurs de colonnes ajustées
-  automatiquement et redimensionnables
+  type Excel), tableau récapitulatif des calculateurs présents dans le fichier
+  (colonne `ecu`) enrichi avec les informations de la section Calculateur (ECU)
+  — nom, bus, fournisseur, version logicielle, référence pièce, nombre de lignes
+  — dont les lignes sont sélectionnables pour filtrer le tableau principal,
+  largeurs de colonnes ajustées automatiquement et redimensionnables
   (poignée sur le bord droit de chaque en-tête), colonnes réordonnables par
   glisser-déposer, masquage d’une colonne par clic droit sur son en-tête (avec
   option pour tout réafficher), cellules éditables en cliquant dedans, puis export des seules
