@@ -316,7 +316,8 @@ export class SeriesView {
   private gpsMap: GpsMap | null = null;
   private gpx: { name: string; size: number; track: GpxTrack } | null = null;
   private gpxOffsetSec = 0;
-  private secondCursorRel: number | null = null;
+  private cursorARel: number | null = null;
+  private cursorBRel: number | null = null;
   private readonly activeFiltersEl: HTMLElement;
   private readonly tableWindowLabelEl: HTMLElement;
   private readonly gpsWindowEl: HTMLElement;
@@ -488,8 +489,7 @@ export class SeriesView {
       onSeek: (rel) => this.handleChartSeek(rel),
       onViewportChange: (viewport) => this.setViewport(viewport),
       onResetViewport: () => this.resetViewport(),
-      onHover: (rel, source) => this.syncOtherChartsHover(rel, source),
-      onSecondCursorChange: (rel) => this.setSecondCursor(rel),
+      onCursorChange: (cursor, rel) => this.setCursor(cursor, rel),
       onCurveRightClick: (key, kind) => {
         if (kind === 'raw') this.deselectRawCurve(key);
       },
@@ -501,7 +501,7 @@ export class SeriesView {
       },
       onViewportChange: (viewport) => this.setViewport(viewport),
       onResetViewport: () => this.resetViewport(),
-      onSecondCursorChange: (rel) => this.setSecondCursor(rel),
+      onCursorChange: (cursor, rel) => this.setCursor(cursor, rel),
     });
 
     this.unsubscribePlayer = this.player.on(() => this.handlePlayerEvent());
@@ -1234,10 +1234,9 @@ export class SeriesView {
     this.series = series;
     this.masterSec = 0;
     this.timelinePlaying = false;
-    this.secondCursorRel = null;
-    this.chart.setSecondCursor(null);
-    this.waveform.setSecondCursor(null);
-    this.gpsMap?.setSecondPosition(null);
+    this.cursorARel = null;
+    this.cursorBRel = null;
+    this.applyCursors();
     this.selectionMode = false;
     this.selectedForDelete.clear();
     this.columnMenu.close();
@@ -1320,6 +1319,12 @@ export class SeriesView {
     this.renderWarnings(series.warnings);
     this.domain = this.computeDomain();
     this.viewport = { ...this.domain };
+    const domainSpan = this.domain.end - this.domain.start;
+    if (domainSpan > 0) {
+      this.cursorARel = this.domain.start + domainSpan * 0.25;
+      this.cursorBRel = this.domain.start + domainSpan * 0.65;
+    }
+    this.applyCursors();
     this.applyViewport();
     this.updateFilters();
     this.updateAudioHeader();
@@ -1460,7 +1465,7 @@ export class SeriesView {
       this.updateSyncPanels();
       this.updateSyncUi();
       this.syncGpsPosition();
-      this.syncGpsSecondCursorPosition();
+      this.syncGpsCursorPositions();
       this.resetInterpretation();
       if (this.series && !gpxMatchesCsvName(fileName, this.series.fileName)) {
         this.callbacks.onToast(
@@ -1591,7 +1596,7 @@ export class SeriesView {
     this.gpxOffsetSec = next;
     this.gpxOffsetInput.value = String(Math.round(next * 1000));
     this.syncGpsPosition();
-    this.syncGpsSecondCursorPosition();
+    this.syncGpsCursorPositions();
     this.syncGpsTimeWindow();
     if (changed) this.resetInterpretation();
     if (options.save !== false) this.saveGpxOffset();
@@ -2283,48 +2288,35 @@ export class SeriesView {
     );
   }
 
-  private syncOtherChartsHover(rel: number | null, source: TimeSeriesChart): void {
-    if (source !== this.chart) this.chart.setHoverCursor(rel);
+  private setCursor(cursor: 'A' | 'B', relSec: number): void {
+    if (cursor === 'A') this.cursorARel = relSec;
+    else this.cursorBRel = relSec;
+    this.applyCursors();
+  }
+
+  private applyCursors(): void {
+    this.chart.setCursors(this.cursorARel, this.cursorBRel);
     for (const entry of this.unitCharts.values()) {
-      if (entry.chart !== source) entry.chart.setHoverCursor(rel);
+      entry.chart.setCursors(this.cursorARel, this.cursorBRel);
     }
-    this.waveform.setHoverCursor(rel);
-    this.syncGpsHoverPosition(rel);
+    this.waveform.setCursors(this.cursorARel, this.cursorBRel);
+    this.syncGpsCursorPositions();
   }
 
-  private setSecondCursor(relSec: number | null): void {
-    if (this.secondCursorRel === relSec) return;
-    this.secondCursorRel = relSec;
-    this.chart.setSecondCursor(relSec);
-    for (const entry of this.unitCharts.values()) entry.chart.setSecondCursor(relSec);
-    this.waveform.setSecondCursor(relSec);
-    this.syncGpsSecondCursorPosition();
-  }
-
-  private syncGpsSecondCursorPosition(): void {
+  private syncGpsCursorPositions(): void {
     const gpsMap = this.gpsMap;
     if (!gpsMap) return;
     const gpx = this.gpx;
     const series = this.series;
-    if (!gpx || !series || this.secondCursorRel == null) {
-      gpsMap.setSecondPosition(null);
-      return;
-    }
-    const targetMs = series.startMs + (this.secondCursorRel + this.gpxOffsetSec) * 1000;
-    gpsMap.setSecondPosition(gpxPositionAt(gpx.track, targetMs));
-  }
-
-  private syncGpsHoverPosition(relSec: number | null): void {
-    const gpsMap = this.gpsMap;
-    if (!gpsMap) return;
-    const gpx = this.gpx;
-    const series = this.series;
-    if (!gpx || !series || relSec == null) {
-      gpsMap.setHoverPosition(null);
-      return;
-    }
-    const targetMs = series.startMs + (relSec + this.gpxOffsetSec) * 1000;
-    gpsMap.setHoverPosition(gpxPositionAt(gpx.track, targetMs));
+    const positionAt = (relSec: number | null) => {
+      if (!gpx || !series || relSec == null) return null;
+      const targetMs = series.startMs + (relSec + this.gpxOffsetSec) * 1000;
+      return gpxPositionAt(gpx.track, targetMs);
+    };
+    gpsMap.setCursorPositions(
+      positionAt(this.cursorARel),
+      positionAt(this.cursorBRel),
+    );
   }
 
   private clearUnitCharts(): void {
@@ -2448,7 +2440,7 @@ export class SeriesView {
       chart.setComputedData(this.computedParameters);
     }
     chart.setParameterFilter(new Set(group.parameterKeys));
-    chart.setSecondCursor(this.secondCursorRel);
+    chart.setCursors(this.cursorARel, this.cursorBRel);
     this.renderUnitChartCurves(entry);
     if (initialize) {
       chart.setDomain(this.domain.start, this.domain.end);
@@ -2564,8 +2556,7 @@ export class SeriesView {
       onSeek: (rel) => this.handleChartSeek(rel),
       onViewportChange: (viewport) => this.setViewport(viewport),
       onResetViewport: () => this.resetViewport(),
-      onHover: (rel, source) => this.syncOtherChartsHover(rel, source),
-      onSecondCursorChange: (rel) => this.setSecondCursor(rel),
+      onCursorChange: (cursor, rel) => this.setCursor(cursor, rel),
       onCurveRightClick: (key) => {
         if (chartEntry) this.deselectUnitChartCurve(chartEntry, key);
       },

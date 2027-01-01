@@ -146,10 +146,16 @@ reliés entre eux.
   défaut le tracé vectoriel avec quadrillage local si le fond de carte n’est pas
   disponible ; les options sans contenu disponible (GPS sans GPX, Transcription
   sans transcript) sont désactivées.
-- **Masquage par clic droit** : un clic droit sur le tracé d'une courbe
-  (graphique principal ou graphique par unité) la désélectionne, comme un clic
-  droit sur sa ligne dans le sélecteur du graphique par unité ; la case
-  correspondante est décochée.
+- **Curseurs** : le curseur bleu sert à la lecture et à la synchronisation
+  (graphiques, audio, carte GPS). Deux curseurs fixes gris de type oscilloscope
+  (**A** pointillé court, **B** tiret-point) sont affichés sur les graphiques,
+  l’onde audio et la carte GPS (marqueurs A/B) ; ils se déplacent par glisser
+  sur leur ligne comme le curseur bleu, indépendamment de lui et sans curseur
+  accroché à la souris.
+- **Masquage de courbe** : un clic droit sur le tracé d'une courbe (graphique
+  principal ou graphique par unité) la désélectionne, comme un clic droit sur sa
+  ligne dans le sélecteur du graphique par unité ; la case correspondante est
+  décochée.
 - Tableau virtuel (jusqu'à 100 000 lignes) avec filtres type Excel (y compris sur
   la colonne **Unité**) : une flèche dans
   l'en-tête des colonnes (ECU, DID, Paramètre, Valeur brute, Hex, Trame brute, Valeur

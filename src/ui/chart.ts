@@ -17,9 +17,8 @@ export interface ChartCallbacks {
   onSeek?: (csvRelSec: number) => void;
   onViewportChange?: (viewport: Viewport) => void;
   onResetViewport?: () => void;
-  onHover?: (relSec: number | null, source: TimeSeriesChart) => void;
-  /** Positionnement/déplacement du second curseur (tiret-point). */
-  onSecondCursorChange?: (relSec: number) => void;
+  /** Déplacement d'un des deux curseurs fixes A/B. */
+  onCursorChange?: (cursor: 'A' | 'B', relSec: number) => void;
   /** Clic droit sur le tracé d'une courbe (désélection). */
   onCurveRightClick?: (key: string, kind: 'raw' | 'calc') => void;
 }
@@ -38,7 +37,7 @@ interface DragState {
   startX: number;
   startViewport: Viewport;
   moved: boolean;
-  mode: 'pan' | 'seek' | 'second';
+  mode: 'pan' | 'seek' | 'cursorA' | 'cursorB';
 }
 
 function formatRelative(relSec: number): string {
@@ -132,7 +131,8 @@ export class TimeSeriesChart {
   private viewportState: Viewport = { start: 0, end: 1 };
   private playhead: number | null = null;
   private hoverRel: number | null = null;
-  private secondCursorRel: number | null = null;
+  private cursorARel: number | null = null;
+  private cursorBRel: number | null = null;
   private drag: DragState | null = null;
   private width = 0;
   private height = 0;
@@ -180,43 +180,41 @@ export class TimeSeriesChart {
     return Math.abs(clientX - x) <= 9;
   }
 
-  private isNearSecondCursor(clientX: number): boolean {
-    if (this.secondCursorRel == null) return false;
+  private isNearCursor(clientX: number, rel: number | null): boolean {
+    if (rel == null) return false;
     const rect = this.canvas.getBoundingClientRect();
     const left = PLOT_PADDING.left;
     const plotWidth = rect.width - left - PLOT_PADDING.right;
     if (plotWidth <= 0) return false;
     const span = this.viewportState.end - this.viewportState.start;
     if (span <= 0) return false;
-    const x =
-      rect.left + left + ((this.secondCursorRel - this.viewportState.start) / span) * plotWidth;
+    const x = rect.left + left + ((rel - this.viewportState.start) / span) * plotWidth;
     return Math.abs(clientX - x) <= 8;
   }
 
-  setSecondCursor(relSec: number | null): void {
-    if (this.secondCursorRel === relSec) return;
-    this.secondCursorRel = relSec;
+  setCursors(cursorA: number | null, cursorB: number | null): void {
+    if (this.cursorARel === cursorA && this.cursorBRel === cursorB) return;
+    this.cursorARel = cursorA;
+    this.cursorBRel = cursorB;
     this.render();
   }
 
   private bindEvents(): void {
     this.canvas.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !this.series) return;
-      const secondMode = this.isNearSecondCursor(event.clientX);
-      const seekMode = !secondMode && this.isNearPlayhead(event.clientX);
+      const nearA = this.isNearCursor(event.clientX, this.cursorARel);
+      const nearB = !nearA && this.isNearCursor(event.clientX, this.cursorBRel);
+      const seekMode = !nearA && !nearB && this.isNearPlayhead(event.clientX);
       this.canvas.setPointerCapture(event.pointerId);
       this.drag = {
         pointerId: event.pointerId,
         startX: event.clientX,
         startViewport: { ...this.viewportState },
         moved: false,
-        mode: secondMode ? 'second' : seekMode ? 'seek' : 'pan',
+        mode: nearA ? 'cursorA' : nearB ? 'cursorB' : seekMode ? 'seek' : 'pan',
       };
       this.hideTooltip();
-      if (this.hoverRel != null) {
-        this.hoverRel = null;
-        this.callbacks.onHover?.(null, this);
-      }
+      if (this.hoverRel != null) this.hoverRel = null;
       if (seekMode) {
         this.canvas.classList.add('seeking');
         const rel = this.relFromClientX(event.clientX);
@@ -225,10 +223,15 @@ export class TimeSeriesChart {
     });
     this.canvas.addEventListener('pointermove', (event) => {
       if (this.drag) {
-        if (this.drag.mode === 'second') {
+        if (this.drag.mode === 'cursorA' || this.drag.mode === 'cursorB') {
           this.drag.moved = true;
           const rel = this.relFromClientX(event.clientX);
-          if (rel != null) this.callbacks.onSecondCursorChange?.(rel);
+          if (rel != null) {
+            this.callbacks.onCursorChange?.(
+              this.drag.mode === 'cursorA' ? 'A' : 'B',
+              rel,
+            );
+          }
           return;
         }
         if (this.drag.mode === 'seek') {
@@ -271,10 +274,7 @@ export class TimeSeriesChart {
       }
       if (!drag.moved && drag.mode === 'pan') {
         const rel = this.relFromClientX(event.clientX);
-        if (rel != null) {
-          this.callbacks.onSeek?.(rel);
-          this.callbacks.onSecondCursorChange?.(rel);
-        }
+        if (rel != null) this.callbacks.onSeek?.(rel);
       }
       this.updateHover(event.clientX, event.clientY);
     };
@@ -291,11 +291,9 @@ export class TimeSeriesChart {
     this.canvas.addEventListener('pointerleave', () => {
       if (this.drag) return;
       this.canvas.classList.remove('near-playhead');
-      const hadHover = this.hoverRel != null;
       this.hoverRel = null;
       this.hideTooltip();
       this.render();
-      if (hadHover) this.callbacks.onHover?.(null, this);
     });
     this.canvas.addEventListener(
       'wheel',
@@ -459,12 +457,10 @@ export class TimeSeriesChart {
   private updateHover(clientX: number, clientY: number): void {
     if (!this.series) return;
     const rel = this.relFromClientX(clientX);
-    const previous = this.hoverRel;
     this.hoverRel = rel;
     this.render();
     if (rel != null) this.showTooltip(rel, clientX, clientY);
     else this.hideTooltip();
-    if (rel !== previous) this.callbacks.onHover?.(rel, this);
   }
 
   private showTooltip(rel: number, clientX: number, clientY: number): void {
@@ -565,13 +561,6 @@ export class TimeSeriesChart {
   setRowFilterActive(active: boolean): void {
     if (this.rowFilterActive === active) return;
     this.rowFilterActive = active;
-    this.render();
-  }
-
-  /** Affiche le curseur de survol sans afficher d'info-bulle (synchronisation). */
-  setHoverCursor(relSec: number | null): void {
-    if (this.hoverRel === relSec) return;
-    this.hoverRel = relSec;
     this.render();
   }
 
@@ -841,45 +830,31 @@ export class TimeSeriesChart {
       }
     }
 
-    // Curseur de survol
-    if (this.hoverRel != null && !this.drag) {
-      const x = xOf(this.hoverRel);
-      if (x >= left && x <= left + plotWidth) {
-        ctx.save();
-        ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = this.theme.axis;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x, top);
-        ctx.lineTo(x, top + plotHeight);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    // Second curseur de type oscilloscope (tiret-point), posé par clic.
-    if (this.secondCursorRel != null) {
-      const x = xOf(this.secondCursorRel);
-      if (x >= left - 1 && x <= left + plotWidth + 1) {
-        ctx.save();
-        ctx.setLineDash([8, 3, 2, 3]);
-        ctx.strokeStyle = this.theme.muted;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(x, top);
-        ctx.lineTo(x, top + plotHeight);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = this.theme.muted;
-        ctx.beginPath();
-        ctx.moveTo(x, top);
-        ctx.lineTo(x - 4, top - 6);
-        ctx.lineTo(x + 4, top - 6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-    }
+    // Deux curseurs fixes de type oscilloscope (motifs de pointillés distincts).
+    const drawOscilloCursor = (rel: number | null, dash: number[]) => {
+      if (rel == null) return;
+      const x = xOf(rel);
+      if (x < left - 1 || x > left + plotWidth + 1) return;
+      ctx.save();
+      ctx.setLineDash(dash);
+      ctx.strokeStyle = this.theme.muted;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, top + plotHeight);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = this.theme.muted;
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x - 4, top - 6);
+      ctx.lineTo(x + 4, top - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+    drawOscilloCursor(this.cursorARel, [4, 4]);
+    drawOscilloCursor(this.cursorBRel, [8, 3, 2, 3]);
     ctx.restore();
   }
 
