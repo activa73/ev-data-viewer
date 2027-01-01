@@ -318,6 +318,8 @@ export class SeriesView {
   private gpxOffsetSec = 0;
   private cursorARel: number | null = null;
   private cursorBRel: number | null = null;
+  private cursorAVisible = true;
+  private cursorBVisible = true;
   private readonly activeFiltersEl: HTMLElement;
   private readonly tableWindowLabelEl: HTMLElement;
   private readonly gpsWindowEl: HTMLElement;
@@ -664,6 +666,13 @@ export class SeriesView {
   }
 
   private bindEvents(): void {
+    for (const input of this.container.querySelectorAll<HTMLInputElement>('[data-cursor-visible]')) {
+      input.addEventListener('change', () => {
+        if (input.dataset.cursorVisible === 'A') this.cursorAVisible = input.checked;
+        else if (input.dataset.cursorVisible === 'B') this.cursorBVisible = input.checked;
+        this.applyCursors();
+      });
+    }
     this.chipsEl.addEventListener('change', (event) => {
       const target = event.target as HTMLInputElement;
       if (!target.matches('input[type="checkbox"]') || !this.series) return;
@@ -2295,11 +2304,13 @@ export class SeriesView {
   }
 
   private applyCursors(): void {
-    this.chart.setCursors(this.cursorARel, this.cursorBRel);
+    const cursorA = this.cursorAVisible ? this.cursorARel : null;
+    const cursorB = this.cursorBVisible ? this.cursorBRel : null;
+    this.chart.setCursors(cursorA, cursorB);
     for (const entry of this.unitCharts.values()) {
-      entry.chart.setCursors(this.cursorARel, this.cursorBRel);
+      entry.chart.setCursors(cursorA, cursorB);
     }
-    this.waveform.setCursors(this.cursorARel, this.cursorBRel);
+    this.waveform.setCursors(cursorA, cursorB);
     this.syncGpsCursorPositions();
   }
 
@@ -2314,8 +2325,8 @@ export class SeriesView {
       return gpxPositionAt(gpx.track, targetMs);
     };
     gpsMap.setCursorPositions(
-      positionAt(this.cursorARel),
-      positionAt(this.cursorBRel),
+      positionAt(this.cursorAVisible ? this.cursorARel : null),
+      positionAt(this.cursorBVisible ? this.cursorBRel : null),
     );
   }
 
@@ -2440,7 +2451,10 @@ export class SeriesView {
       chart.setComputedData(this.computedParameters);
     }
     chart.setParameterFilter(new Set(group.parameterKeys));
-    chart.setCursors(this.cursorARel, this.cursorBRel);
+    chart.setCursors(
+      this.cursorAVisible ? this.cursorARel : null,
+      this.cursorBVisible ? this.cursorBRel : null,
+    );
     this.renderUnitChartCurves(entry);
     if (initialize) {
       chart.setDomain(this.domain.start, this.domain.end);

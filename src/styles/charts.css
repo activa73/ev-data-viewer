@@ -309,6 +309,10 @@
   font-size: 12px;
 }
 
+.chart-cursor-tooltip {
+  z-index: 6;
+}
+
 .tip-time {
   display: flex;
   flex-wrap: wrap;
@@ -386,6 +390,37 @@
 }
 
 /* ---------- Unit charts ---------- */
+
+.cursors-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel-2);
+  font-size: 11.5px;
+}
+
+.cursors-box-title {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.cursor-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cursor-check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
 
 .unit-charts-sub {
   padding: 0 14px;

@@ -6,6 +6,7 @@ import {
   type Viewport,
 } from '../lib/chartMath';
 import type { AudioTrack } from '../audio/audioPlayer';
+import { formatClock } from '../lib/time';
 
 /** Marges verticales réduites pour dilater l'onde en hauteur, sans élargir la zone. */
 const WAVEFORM_PADDING = {
@@ -43,6 +44,7 @@ export class WaveformView {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly statusEl: HTMLDivElement;
+  private readonly cursorTooltip: HTMLDivElement;
   private readonly callbacks: WaveformCallbacks;
   private readonly resizeObserver: ResizeObserver | null;
   private readonly onWindowResize: () => void;
@@ -76,7 +78,9 @@ export class WaveformView {
       'Molette : zoom synchronisé · glisser : déplacer · clic : lecture · glisser un curseur A/B : le déplacer · double-clic : vue complète';
     this.statusEl = document.createElement('div');
     this.statusEl.className = 'waveform-status';
-    this.wrap.append(this.canvas, this.statusEl);
+    this.cursorTooltip = document.createElement('div');
+    this.cursorTooltip.className = 'chart-cursor-tooltip hidden';
+    this.wrap.append(this.canvas, this.statusEl, this.cursorTooltip);
     const context = this.canvas.getContext('2d');
     if (!context) throw new Error('Canvas 2D indisponible.');
     this.ctx = context;
@@ -148,6 +152,7 @@ export class WaveformView {
         moved: false,
         mode: nearA ? 'cursorA' : nearB ? 'cursorB' : seekMode ? 'seek' : 'pan',
       };
+      this.hideCursorTooltip();
       if (seekMode) {
         this.canvas.classList.add('seeking');
         this.canvas.classList.remove('near-cursor');
@@ -160,10 +165,9 @@ export class WaveformView {
           this.drag.moved = true;
           const rel = this.relFromClientX(event.clientX);
           if (rel != null) {
-            this.callbacks.onCursorChange?.(
-              this.drag.mode === 'cursorA' ? 'A' : 'B',
-              rel,
-            );
+            const cursor = this.drag.mode === 'cursorA' ? 'A' : 'B';
+            this.callbacks.onCursorChange?.(cursor, rel);
+            this.showCursorTooltip(cursor, rel);
           }
           return;
         }
@@ -202,6 +206,7 @@ export class WaveformView {
       const drag = this.drag;
       this.drag = null;
       this.canvas.classList.remove('seeking', 'dragging');
+      this.hideCursorTooltip();
       this.canvas.classList.toggle('near-cursor', this.isNearCursor(event.clientX));
       if (this.canvas.hasPointerCapture(drag.pointerId)) {
         this.canvas.releasePointerCapture(drag.pointerId);
@@ -215,6 +220,7 @@ export class WaveformView {
       if (!this.drag) return;
       this.drag = null;
       this.canvas.classList.remove('seeking', 'dragging');
+      this.hideCursorTooltip();
       if (this.canvas.hasPointerCapture(event.pointerId)) {
         this.canvas.releasePointerCapture(event.pointerId);
       }
@@ -298,6 +304,23 @@ export class WaveformView {
   setPlayhead(audioSec: number | null): void {
     this.playheadAudio = audioSec;
     this.render();
+  }
+
+  private showCursorTooltip(cursor: 'A' | 'B', relSec: number): void {
+    this.cursorTooltip.textContent = `${cursor === 'A' ? 'V1' : 'V2'} · ${formatClock(relSec)}`;
+    this.cursorTooltip.classList.remove('hidden');
+    const span = this.viewportState.end - this.viewportState.start;
+    if (span <= 0) return;
+    const plotWidth = this.width - WAVEFORM_PADDING.left - WAVEFORM_PADDING.right;
+    const x =
+      WAVEFORM_PADDING.left + ((relSec - this.viewportState.start) / span) * plotWidth;
+    const tipWidth = this.cursorTooltip.offsetWidth;
+    this.cursorTooltip.style.left = `${clamp(x + 8, 6, Math.max(6, this.width - tipWidth - 6))}px`;
+    this.cursorTooltip.style.top = '4px';
+  }
+
+  private hideCursorTooltip(): void {
+    this.cursorTooltip.classList.add('hidden');
   }
 
   /** Deux curseurs fixes A/B synchronisés avec les graphiques. */
@@ -459,5 +482,6 @@ export class WaveformView {
     window.removeEventListener('resize', this.onWindowResize);
     this.canvas.remove();
     this.statusEl.remove();
+    this.cursorTooltip.remove();
   }
 }

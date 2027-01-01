@@ -151,7 +151,10 @@ reliés entre eux.
   (**A** pointillé court, **B** tiret-point) sont affichés sur les graphiques,
   l’onde audio et la carte GPS (marqueurs A/B) ; ils se déplacent par glisser
   sur leur ligne comme le curseur bleu, indépendamment de lui et sans curseur
-  accroché à la souris.
+  accroché à la souris ; une info-bulle affiche pendant le déplacement leur
+  valeur temporelle et les valeurs des courbes affichées (comme au survol).
+  L’encadré **Curseurs** dans l’en-tête Graphiques contient les cases **V1** et
+  **V2** pour afficher ou masquer chaque curseur vertical (positions conservées).
 - **Masquage de courbe** : un clic droit sur le tracé d'une courbe (graphique
   principal ou graphique par unité) la désélectionne, comme un clic droit sur sa
   ligne dans le sélecteur du graphique par unité ; la case correspondante est

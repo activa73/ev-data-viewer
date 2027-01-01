@@ -116,6 +116,7 @@ export class TimeSeriesChart {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly tooltip: HTMLDivElement;
+  private readonly cursorTooltip: HTMLDivElement;
   private readonly callbacks: ChartCallbacks;
   private readonly resizeObserver: ResizeObserver | null;
   private readonly onWindowResize: () => void;
@@ -152,7 +153,9 @@ export class TimeSeriesChart {
     this.canvas.className = 'chart-canvas';
     this.tooltip = document.createElement('div');
     this.tooltip.className = 'chart-tooltip hidden';
-    this.wrap.append(this.canvas, this.tooltip);
+    this.cursorTooltip = document.createElement('div');
+    this.cursorTooltip.className = 'chart-tooltip chart-cursor-tooltip hidden';
+    this.wrap.append(this.canvas, this.tooltip, this.cursorTooltip);
     const context = this.canvas.getContext('2d');
     if (!context) throw new Error('Canvas 2D indisponible.');
     this.ctx = context;
@@ -214,6 +217,7 @@ export class TimeSeriesChart {
         mode: nearA ? 'cursorA' : nearB ? 'cursorB' : seekMode ? 'seek' : 'pan',
       };
       this.hideTooltip();
+      this.hideCursorTooltip();
       if (this.hoverRel != null) this.hoverRel = null;
       if (seekMode) {
         this.canvas.classList.add('seeking');
@@ -227,10 +231,9 @@ export class TimeSeriesChart {
           this.drag.moved = true;
           const rel = this.relFromClientX(event.clientX);
           if (rel != null) {
-            this.callbacks.onCursorChange?.(
-              this.drag.mode === 'cursorA' ? 'A' : 'B',
-              rel,
-            );
+            const cursor = this.drag.mode === 'cursorA' ? 'A' : 'B';
+            this.callbacks.onCursorChange?.(cursor, rel);
+            this.showCursorTooltip(cursor, rel);
           }
           return;
         }
@@ -268,6 +271,7 @@ export class TimeSeriesChart {
       const drag = this.drag;
       this.drag = null;
       this.canvas.classList.remove('dragging', 'seeking');
+      this.hideCursorTooltip();
       this.canvas.classList.toggle('near-playhead', this.isNearPlayhead(event.clientX));
       if (this.canvas.hasPointerCapture(drag.pointerId)) {
         this.canvas.releasePointerCapture(drag.pointerId);
@@ -283,6 +287,7 @@ export class TimeSeriesChart {
       if (!this.drag) return;
       this.drag = null;
       this.canvas.classList.remove('dragging', 'seeking');
+      this.hideCursorTooltip();
       if (this.canvas.hasPointerCapture(event.pointerId)) {
         this.canvas.releasePointerCapture(event.pointerId);
       }
@@ -463,9 +468,9 @@ export class TimeSeriesChart {
     else this.hideTooltip();
   }
 
-  private showTooltip(rel: number, clientX: number, clientY: number): void {
+  private buildTooltipRows(rel: number): string[] {
     const series = this.series;
-    if (!series) return;
+    if (!series) return [];
     const targetMs = series.startMs + rel * 1000;
     const rows: string[] = [];
     series.parameters.forEach((parameter) => {
@@ -506,10 +511,18 @@ export class TimeSeriesChart {
         }
       }
     });
+    return rows;
+  }
+
+  private showTooltip(rel: number, clientX: number, clientY: number): void {
+    const series = this.series;
+    if (!series) return;
+    const rows = this.buildTooltipRows(rel);
     if (rows.length === 0) {
       this.hideTooltip();
       return;
     }
+    const targetMs = series.startMs + rel * 1000;
     const pointTime = formatTimestampLocal(targetMs);
     this.tooltip.innerHTML =
       `<div class="tip-time">${escapeHtml(formatRelative(rel))} <span>· ${escapeHtml(pointTime)}</span></div>` +
@@ -528,6 +541,36 @@ export class TimeSeriesChart {
 
   private hideTooltip(): void {
     this.tooltip.classList.add('hidden');
+  }
+
+  private showCursorTooltip(cursor: 'A' | 'B', relSec: number): void {
+    const series = this.series;
+    const targetMs = series ? series.startMs + relSec * 1000 : null;
+    const rows = this.buildTooltipRows(relSec);
+    this.cursorTooltip.innerHTML =
+      `<div class="tip-time">Curseur ${cursor === 'A' ? 'V1' : 'V2'} · ${escapeHtml(formatClock(relSec))}` +
+      (targetMs != null
+        ? ` <span>· ${escapeHtml(formatTimestampLocal(targetMs))}</span>`
+        : '') +
+      `</div>` +
+      rows.join('');
+    this.cursorTooltip.classList.remove('hidden');
+    const span = this.viewportState.end - this.viewportState.start;
+    if (span <= 0) return;
+    const left = PLOT_PADDING.left;
+    const plotWidth = this.width - left - PLOT_PADDING.right;
+    const x = left + ((relSec - this.viewportState.start) / span) * plotWidth;
+    const tipRect = this.cursorTooltip.getBoundingClientRect();
+    const tipWidth = tipRect.width || this.cursorTooltip.offsetWidth;
+    const tipHeight = tipRect.height || this.cursorTooltip.offsetHeight;
+    const tipLeft = clamp(x + 10, 6, Math.max(6, this.width - tipWidth - 6));
+    const tipTop = clamp(4, 6, Math.max(6, this.height - tipHeight - 6));
+    this.cursorTooltip.style.left = `${tipLeft}px`;
+    this.cursorTooltip.style.top = `${tipTop}px`;
+  }
+
+  private hideCursorTooltip(): void {
+    this.cursorTooltip.classList.add('hidden');
   }
 
   setData(series: SeriesData | null): void {
@@ -862,6 +905,7 @@ export class TimeSeriesChart {
     this.resizeObserver?.disconnect();
     window.removeEventListener('resize', this.onWindowResize);
     this.tooltip.remove();
+    this.cursorTooltip.remove();
     this.canvas.remove();
   }
 }

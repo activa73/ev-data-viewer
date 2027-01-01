@@ -41,6 +41,11 @@ export function renderSeriesTemplate(): string {
             <span class="analysis-collapse-icon" aria-hidden="true">−</span>
             <h3>Graphiques</h3>
           </button>
+          <div class="cursors-box" role="group" aria-label="Affichage des curseurs">
+            <span class="cursors-box-title">Curseurs</span>
+            <label class="cursor-check"><input type="checkbox" data-cursor-visible="A" checked /> V1</label>
+            <label class="cursor-check"><input type="checkbox" data-cursor-visible="B" checked /> V2</label>
+          </div>
         </div>
         <div class="charts-body" data-panel-body="charts">
           <section class="analysis-section">
