@@ -535,6 +535,31 @@
   background: var(--bg-panel);
 }
 
+.library-cell-input.invalid {
+  border-color: var(--error);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error) 20%, transparent);
+}
+
+.library-table th[data-library-sort] {
+  cursor: pointer;
+  user-select: none;
+}
+
+.library-table th[data-library-sort]:hover {
+  color: var(--text);
+}
+
+.library-table th[data-library-sort].sorted {
+  color: var(--accent);
+}
+
+.library-sort-indicator {
+  flex: 0 0 auto;
+  width: 9px;
+  color: var(--accent);
+  font-size: 8px;
+}
+
 .library-formula-input {
   font-family: var(--mono);
 }

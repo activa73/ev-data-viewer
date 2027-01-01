@@ -293,6 +293,8 @@ export function renderAppTemplate(): string {
               </label>
               <button type="button" class="btn small" data-action="csp-select-all">Tout sélectionner</button>
               <button type="button" class="btn small" data-action="csp-select-none">Tout désélectionner</button>
+              <button type="button" class="btn small" data-action="csp-select-missing">Sélectionner les manquantes</button>
+              <button type="button" class="btn small" data-action="csp-select-existing">Remplacer les existantes</button>
               <button type="button" class="btn small primary" data-action="csp-export" data-csp-export disabled>Exporter</button>
             </div>
           </div>
@@ -366,10 +368,10 @@ export function renderAppTemplate(): string {
             <table class="library-table">
               <thead>
                 <tr>
-                  <th><div class="csp-th-inner"><span class="table-header-label">ECU</span><button type="button" class="header-filter-btn" data-library-filter-button="ecu" title="Filtrer par ECU" aria-label="Filtrer par ECU">▾</button></div></th>
-                  <th><div class="csp-th-inner"><span class="table-header-label">DID</span><button type="button" class="header-filter-btn" data-library-filter-button="did" title="Filtrer par DID" aria-label="Filtrer par DID">▾</button></div></th>
-                  <th><div class="csp-th-inner"><span class="table-header-label">Formule</span><button type="button" class="header-filter-btn" data-library-filter-button="formula" title="Filtrer par formule" aria-label="Filtrer par formule">▾</button></div></th>
-                  <th><div class="csp-th-inner"><span class="table-header-label">Unité</span><button type="button" class="header-filter-btn" data-library-filter-button="unit" title="Filtrer par unité" aria-label="Filtrer par unité">▾</button></div></th>
+                  <th data-library-sort="ecu" title="Trier par ECU"><div class="csp-th-inner"><span class="table-header-label">ECU</span><button type="button" class="header-filter-btn" data-library-filter-button="ecu" title="Filtrer par ECU" aria-label="Filtrer par ECU">▾</button><span class="library-sort-indicator" data-library-sort-indicator="ecu"></span></div></th>
+                  <th data-library-sort="did" title="Trier par DID"><div class="csp-th-inner"><span class="table-header-label">DID</span><button type="button" class="header-filter-btn" data-library-filter-button="did" title="Filtrer par DID" aria-label="Filtrer par DID">▾</button><span class="library-sort-indicator" data-library-sort-indicator="did"></span></div></th>
+                  <th data-library-sort="formula" title="Trier par formule"><div class="csp-th-inner"><span class="table-header-label">Formule</span><button type="button" class="header-filter-btn" data-library-filter-button="formula" title="Filtrer par formule" aria-label="Filtrer par formule">▾</button><span class="library-sort-indicator" data-library-sort-indicator="formula"></span></div></th>
+                  <th data-library-sort="unit" title="Trier par unité"><div class="csp-th-inner"><span class="table-header-label">Unité</span><button type="button" class="header-filter-btn" data-library-filter-button="unit" title="Filtrer par unité" aria-label="Filtrer par unité">▾</button><span class="library-sort-indicator" data-library-sort-indicator="unit"></span></div></th>
                   <th>Actions</th>
                 </tr>
               </thead>

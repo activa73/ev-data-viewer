@@ -10,10 +10,12 @@ import {
 } from '../lib/formulaLibrary';
 import { saveTextWithPicker } from '../lib/fileSave';
 import { isCspCandidate, isPidsCsvCandidate } from '../lib/detect';
+import { validateFormula } from '../lib/formula';
 import { isEcuDidKey } from '../lib/libraryKeys';
 import { query } from './dom';
 
 type ToastKind = 'info' | 'success' | 'error';
+type LibrarySortKey = 'ecu' | 'did' | 'formula' | 'unit';
 
 export interface LibraryEditorCallbacks {
   onToast: (message: string, kind: ToastKind, duration?: number) => void;
@@ -103,6 +105,8 @@ export class LibraryEditor {
   private libraryRefreshTimer: number | null = null;
   private libraryFile: { name: string; kind: 'json' | 'csp' | 'csv'; content: string } | null = null;
   private libraryStorageWarned = false;
+  private librarySortKey: LibrarySortKey | null = null;
+  private librarySortDirection: 'asc' | 'desc' = 'asc';
 
   constructor(root: HTMLElement, private readonly callbacks: LibraryEditorCallbacks) {
     purgeLegacyLibraryKeys();
@@ -194,6 +198,19 @@ export class LibraryEditor {
           this.addLibraryEntry();
           return;
         }
+      }
+      const sortCell = target.closest<HTMLElement>('[data-library-sort]');
+      if (sortCell) {
+        const key = sortCell.dataset.librarySort as LibrarySortKey | undefined;
+        if (!key) return;
+        if (this.librarySortKey === key) {
+          this.librarySortDirection = this.librarySortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+          this.librarySortKey = key;
+          this.librarySortDirection = 'asc';
+        }
+        this.renderLibraryTable();
+        return;
       }
       const filterButton = target.closest<HTMLButtonElement>('[data-library-filter-button]');
       if (filterButton && !filterButton.disabled) {
@@ -501,7 +518,58 @@ export class LibraryEditor {
     this.callbacks.onLibraryChanged();
   }
 
+  private sortValue(entry: FormulaLibraryEntry, key: LibrarySortKey): string {
+    if (key === 'formula') return entry.formula.trim();
+    if (key === 'unit') return entry.unit.trim();
+    const parts = this.libraryEntryParts(entry);
+    return key === 'ecu' ? parts.ecu : parts.did;
+  }
+
+  private sortedLibraryEntries(): FormulaLibraryEntry[] {
+    const key = this.librarySortKey;
+    if (!key) return this.libraryEntries;
+    const direction = this.librarySortDirection === 'asc' ? 1 : -1;
+    return [...this.libraryEntries].sort((a, b) => {
+      const av = this.sortValue(a, key);
+      const bv = this.sortValue(b, key);
+      if (av === '' && bv !== '') return 1;
+      if (av !== '' && bv === '') return -1;
+      const cmp = av.localeCompare(bv, 'fr', { numeric: true, sensitivity: 'base' });
+      if (cmp !== 0) return cmp * direction;
+      return a.key.localeCompare(b.key, 'fr', { numeric: true, sensitivity: 'base' });
+    });
+  }
+
+  private refreshLibrarySortUi(): void {
+    for (const key of LIBRARY_FILTER_KEYS) {
+      const indicator = this.libraryOverlay.querySelector<HTMLElement>(
+        `[data-library-sort-indicator="${key}"]`,
+      );
+      const cell = this.libraryOverlay.querySelector<HTMLElement>(
+        `[data-library-sort="${key}"]`,
+      );
+      const active = this.librarySortKey === key;
+      if (indicator) indicator.textContent = active ? (this.librarySortDirection === 'asc' ? '▲' : '▼') : '';
+      cell?.classList.toggle('sorted', active);
+      if (cell) {
+        cell.setAttribute(
+          'aria-sort',
+          active ? (this.librarySortDirection === 'asc' ? 'ascending' : 'descending') : 'none',
+        );
+      }
+    }
+  }
+
+  private applyFormulaValidation(input: HTMLInputElement, formula: string): void {
+    const error = formula.trim() === '' ? null : validateFormula(formula);
+    input.classList.toggle('invalid', error != null);
+    input.title = error ?? 'Modifier la formule';
+    if (error) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
+
   private renderLibraryTable(): void {
+    this.refreshLibrarySortUi();
     const fragment = document.createDocumentFragment();
     if (this.libraryEntries.length === 0) {
       const row = document.createElement('tr');
@@ -519,7 +587,7 @@ export class LibraryEditor {
       return;
     }
 
-    for (const entry of this.libraryEntries) {
+    for (const entry of this.sortedLibraryEntries()) {
       const row = document.createElement('tr');
       row.dataset.libraryKey = entry.key;
       const parts = splitLibraryKey(entry.key) ?? { ecu: entry.key, did: '' };
@@ -545,7 +613,7 @@ export class LibraryEditor {
       formulaInput.placeholder = '—';
       formulaInput.autocomplete = 'off';
       formulaInput.spellcheck = false;
-      formulaInput.title = 'Modifier la formule';
+      this.applyFormulaValidation(formulaInput, entry.formula);
       formulaInput.setAttribute('aria-label', `Formule ${entry.key}`);
       formulaCell.appendChild(formulaInput);
       row.appendChild(formulaCell);
@@ -845,8 +913,10 @@ export class LibraryEditor {
     if (!key) return;
     const entry = this.libraryEntries.find((item) => item.key === key);
     if (!entry) return;
-    if (formulaKey != null) entry.formula = input.value;
-    else entry.unit = input.value;
+    if (formulaKey != null) {
+      entry.formula = input.value;
+      this.applyFormulaValidation(input, entry.formula);
+    } else entry.unit = input.value;
     if (
       !saveFormulaLibraryEntry(this.getLibraryStorage(), key, {
         formula: entry.formula,

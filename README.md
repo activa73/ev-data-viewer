@@ -339,8 +339,9 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
 - Dans **Outils → Unités**, le bouton **Choisir un fichier Unités** charge une
   bibliothèque JSON et affiche son nom ; cliquer sur ce nom rouvre le tableau
   éditable **Formules et unités** (colonnes **ECU**, **DID**, **Formule** et
-  **Unité**). Le bouton **Exporter la bibliothèque** se trouve au-dessus de ce
-  tableau.
+  **Unité**). Les en-têtes se trient par clic (▲/▼) et les formules invalides sont
+  signalées en direct (bordure rouge + message au survol). Le bouton **Exporter
+  la bibliothèque** se trouve au-dessus de ce tableau.
   Chaque colonne dispose d’un filtre type Excel et la recherche filtre les lignes.
   Toute modification d’une formule ou d’une unité est enregistrée immédiatement et
   appliquée en direct aux captures ouvertes (tableaux et graphiques) ; il est
@@ -348,7 +349,9 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
 - Le bouton **Importer les unités depuis un fichier DID** accepte les fichiers
   `.csp` de **Car Scanner ELM OBD2** (tableau JSON, BOM UTF-8 toléré) et les
   listes de PID CSV (`ecu,request_id,did,status,meaning_fr,decoding_fr,…`
-  comme `pids-29bit.csv`).
+  comme `pids-29bit.csv`). La barre d’outils propose **Sélectionner les
+  manquantes** et **Remplacer les existantes**, et le résumé indique les
+  remplacements, conservations et doublons ECU-DID avant export.
 - Un fichier `.csp` ou un CSV de PID ouvre le même tableau de prévisualisation avec,
   pour chaque ligne : clé `ECU-DID` (extraite de `NM`, ou à défaut de `HDR`/`CMD` ;
   pour le CSV `ecu-did`), paramètre, commande, **formule de base**, **formule

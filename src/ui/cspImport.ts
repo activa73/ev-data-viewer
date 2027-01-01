@@ -162,6 +162,12 @@ export class CspImport {
         case 'csp-select-none':
           this.setCspSelection(false);
           break;
+        case 'csp-select-missing':
+          this.selectCspMissing();
+          break;
+        case 'csp-select-existing':
+          this.selectCspExistingReplace();
+          break;
       }
     });
     this.cspOverlay.addEventListener('change', (event) => {
@@ -207,9 +213,9 @@ export class CspImport {
             `[data-csp-check="${entryIndex}"]`,
           );
           if (checkbox) checkbox.checked = true;
-          this.updateCspSelectionUi();
         }
       }
+      this.updateCspSelectionUi();
     });
     this.cspOverlay.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
@@ -746,20 +752,76 @@ export class CspImport {
     this.updateCspSelectionUi();
   }
 
+  private selectCspMissing(): void {
+    this.cspSelected.clear();
+    for (const entry of this.visibleCspEntries()) {
+      if (!entry.exportable) continue;
+      const isExisting = entry.key !== '' && this.cspExistingFormulas.has(entry.key);
+      if (!isExisting) this.cspSelected.add(entry.index);
+    }
+    this.syncCspCheckboxes();
+    this.updateCspSelectionUi();
+  }
+
+  private selectCspExistingReplace(): void {
+    for (const entry of this.visibleCspEntries()) {
+      if (!entry.exportable) continue;
+      const isExisting = entry.key !== '' && this.cspExistingFormulas.has(entry.key);
+      if (!isExisting) continue;
+      this.cspSelected.add(entry.index);
+      this.cspChoices.set(entry.index, 'replace');
+      const select = this.cspTableBody.querySelector<HTMLSelectElement>(
+        `[data-csp-choice="${entry.index}"]`,
+      );
+      if (select) select.value = 'replace';
+    }
+    this.syncCspCheckboxes();
+    this.updateCspSelectionUi();
+  }
+
+  private syncCspCheckboxes(): void {
+    for (const input of this.cspTableBody.querySelectorAll<HTMLInputElement>('[data-csp-check]')) {
+      const entryIndex = Number(input.dataset.cspCheck);
+      input.checked = this.cspSelected.has(entryIndex);
+    }
+  }
+
   private updateCspSelectionUi(): void {
     const visible = this.visibleCspEntries();
     const exportable = this.cspEntries.filter((entry) => entry.exportable);
-    const selected = exportable.filter((entry) => this.cspSelected.has(entry.index)).length;
+    const selectedEntries = exportable.filter((entry) => this.cspSelected.has(entry.index));
+    const selected = selectedEntries.length;
     const existing = this.cspEntries.filter(
       (entry) => entry.key !== '' && this.cspExistingFormulas.has(entry.key),
     ).length;
+    const selectedExisting = selectedEntries.filter(
+      (entry) => entry.key !== '' && this.cspExistingFormulas.has(entry.key),
+    );
+    const replaced = selectedExisting.filter(
+      (entry) => this.cspChoices.get(entry.index) === 'replace',
+    ).length;
+    const kept = selectedExisting.length - replaced;
+    const duplicateKeys = new Set<string>();
+    const seenKeys = new Set<string>();
+    for (const entry of this.cspEntries) {
+      if (!entry.key) continue;
+      if (seenKeys.has(entry.key)) duplicateKeys.add(entry.key);
+      else seenKeys.add(entry.key);
+    }
     const filtered = visible.length !== this.cspEntries.length;
-    this.cspSummary.textContent =
+    let summary =
       (filtered
         ? `${visible.length} / ${this.cspEntries.length} entrée(s) affichée(s) · `
         : `${this.cspEntries.length} entrée(s) · `) +
       `${exportable.length} convertible(s) · ` +
       `${existing} déjà dans la bibliothèque · ${selected} sélectionnée(s)`;
+    if (selectedExisting.length > 0) {
+      summary += ` · ${replaced} remplacement(s), ${kept} conservation(s)`;
+    }
+    if (duplicateKeys.size > 0) {
+      summary += ` · ${duplicateKeys.size} doublon(s) ECU-DID`;
+    }
+    this.cspSummary.textContent = summary;
     this.cspExportBtn.disabled = selected === 0;
   }
 
