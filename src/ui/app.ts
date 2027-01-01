@@ -462,9 +462,9 @@ export class App {
                 <span class="settings-label">Bibliothèque de formules et unités</span>
                 <div class="ecu-file-row">
                   <input type="file" hidden accept=".json,.csp,.csv,application/json,text/csv" data-library-input />
+                  <button type="button" class="btn small" data-action="import-library">Importer</button>
                   <button type="button" class="btn small" data-action="open-library">Ouvrir et modifier</button>
                   <button type="button" class="btn small" data-action="export-library">Exporter la bibliothèque</button>
-                  <button type="button" class="btn small" data-action="import-library">Importer une bibliothèque (.json, .csp ou .csv)</button>
                 </div>
                 <span class="settings-hint">Ouvrez la bibliothèque pour consulter et modifier en direct les formules et unités associées aux couples ECU/DID. Un fichier Car Scanner (.csp) ou une liste de PID CSV (type pids-29bit.csv) ouvre un tableau permettant de choisir les formules et unités à exporter vers la bibliothèque.</span>
               </div>
