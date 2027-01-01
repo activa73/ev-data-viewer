@@ -81,6 +81,7 @@ export function parseHexData(raw: string): { decimal: string; value: number | nu
 export function computeParameterScaleRange(
   points: readonly SeriesPoint[],
   rows: readonly SeriesRow[],
+  options: { trimOutliers?: boolean } = {},
 ): DisplayRange | null {
   const finite = points.filter(
     (point): point is SeriesPoint & { value: number } =>
@@ -91,7 +92,10 @@ export function computeParameterScaleRange(
     (point) => !isSentinelDataHex(rows[point.rowIndex]?.dataHex),
   );
   const selected = meaningful.length > 0 ? meaningful : finite;
-  return computeDisplayRange(selected.map((point) => point.value));
+  return computeDisplayRange(
+    selected.map((point) => point.value),
+    options,
+  );
 }
 
 interface SeriesBuildInput {

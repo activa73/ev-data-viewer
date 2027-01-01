@@ -315,7 +315,7 @@ export function renderSeriesTemplate(): string {
               <span class="analysis-collapse-icon" aria-hidden="true">−</span>
               <h3>Mesures</h3>
             </button>
-            <span class="filter-scope-note" title="Les filtres de ce tableau s’appliquent aussi aux courbes des graphiques (principal et par unité)">Les filtres s’appliquent aussi aux courbes des graphiques</span>
+            <span class="filter-scope-note" title="Les filtres du tableau s’appliquent aux courbes calculées des graphiques par unité ; les courbes brutes restent complètes">Les filtres s’appliquent aux courbes calculées</span>
             <div class="table-zoom-controls" role="group" aria-label="Zoom temporel synchronisé">
               <button type="button" class="btn icon-btn" data-action="zoom-out" title="Dézoomer (mesures, graphiques, audio, carte)" aria-label="Dézoomer">−</button>
               <button type="button" class="btn icon-btn" data-action="zoom-in" title="Zoomer (mesures, graphiques, audio, carte)" aria-label="Zoomer">+</button>

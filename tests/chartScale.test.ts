@@ -61,6 +61,15 @@ describe('computeDisplayRange', () => {
   it('gère une série constante', () => {
     expect(computeDisplayRange([5, 5, 5, 5])).toEqual({ min: 5, max: 5, trimmed: false });
   });
+
+  it('peut conserver la plage complète sans écrêtage pour les courbes calculées', () => {
+    const values = [-86.5, ...new Array(50).fill(0), 1, 80.5];
+    expect(computeDisplayRange(values, { trimOutliers: false })).toEqual({
+      min: -86.5,
+      max: 80.5,
+      trimmed: false,
+    });
+  });
 });
 
 describe('isSentinelDataHex', () => {

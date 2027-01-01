@@ -157,8 +157,9 @@ reliés entre eux.
   boutons OK / Annuler / Effacer ; les filtres actifs et leurs valeurs multiples sont
   affichés dans une barre au-dessus du tableau ; colonnes valeur brute décimale /
   hex / trame. Les filtres actifs s'appliquent aussi aux graphiques (principal
-  et par unité) : seuls les points des lignes visibles sont tracés et les
-  échelles Y sont recalculées en conséquence. Une mention dans l'en-tête
+  et par unité) : les courbes brutes du graphique principal restent complètes,
+  seules les courbes calculées des graphiques par unité sont restreintes aux
+  lignes visibles (échelles Y recalculées en conséquence). Une mention dans l'en-tête
   **Mesures** et dans la barre des filtres actifs le rappelle à l'utilisateur.
   Le bouton **Retirer tous les filtres**, placé dans la barre des filtres
   actifs juste avant la mention, les efface tous en une fois.

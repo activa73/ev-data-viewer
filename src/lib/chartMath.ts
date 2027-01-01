@@ -186,6 +186,7 @@ function robustBounds(sorted: number[]): { min: number; max: number } {
 
 export function computeDisplayRange(
   values: Iterable<number | null | undefined>,
+  options: { trimOutliers?: boolean } = {},
 ): DisplayRange | null {
   const finite: number[] = [];
   for (const value of values) {
@@ -193,6 +194,9 @@ export function computeDisplayRange(
   }
   if (finite.length === 0) return null;
   finite.sort((a, b) => a - b);
+  if (options.trimOutliers === false) {
+    return { min: finite[0], max: finite[finite.length - 1], trimmed: false };
+  }
   const bounds = robustBounds(finite);
   return {
     min: bounds.min,

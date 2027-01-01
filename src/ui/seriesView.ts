@@ -2181,7 +2181,12 @@ export class SeriesView {
         if (point.value < min) min = point.value;
         if (point.value > max) max = point.value;
       }
-      const displayRange = computeParameterScaleRange(points, rows);
+      // Les graphiques par unité affichent des courbes calculées : on conserve
+      // toute leur plage réelle (hors sentinelles FF) pour ne pas couper les
+      // pics légitimes (couple Nm, courant A, etc.).
+      const displayRange = computeParameterScaleRange(points, rows, {
+        trimOutliers: false,
+      });
       result.set(parameter.key, {
         ...parameter,
         points,
@@ -2196,9 +2201,9 @@ export class SeriesView {
   }
 
   /**
-   * Restreint les séries des graphiques aux lignes qui passent les filtres du
-   * tableau des mesures. Les paramètres sont conservés dans le même ordre pour
-   * garder les couleurs et seuls leurs points visibles sont recalculés.
+   * Restreint les paramètres servant aux courbes calculées (graphiques par
+   * unité) aux lignes qui passent les filtres du tableau des mesures. Les
+   * courbes brutes du graphique principal utilisent, elles, la série complète.
    */
   private buildFilteredChartSeries(series: SeriesData): SeriesData {
     const visible = new Set<number>();
@@ -2244,18 +2249,20 @@ export class SeriesView {
     const series = this.series;
     if (!series) return;
     const hasActiveFilters = this.hasActiveColumnFilters();
-    const chartSeries = hasActiveFilters
+    // Les courbes brutes ne dépendent pas des filtres du tableau : le
+    // graphique principal reçoit toujours la série complète. Seules les
+    // courbes calculées (graphiques par unité) restent restreintes aux lignes
+    // visibles.
+    const computedSource = hasActiveFilters
       ? this.buildFilteredChartSeries(series)
       : series;
-    const computed = this.buildComputedParameters(chartSeries.parameters, series.rows);
-    this.chartSeries = chartSeries;
+    const computed = this.buildComputedParameters(computedSource.parameters, series.rows);
+    this.chartSeries = series;
     this.computedParameters = computed;
     this.chartFiltersActive = hasActiveFilters;
     this.chart.setRowFilterActive(hasActiveFilters);
-    this.chart.setData(chartSeries);
+    this.chart.setData(series);
     this.chart.setComputedData(computed);
-    // Le graphique principal n'affiche que les valeurs brutes ; les courbes
-    // calculées apparaissent uniquement dans les graphiques par unité.
     this.chart.setVisibleCurves(this.rawKeys, new Set<string>());
     this.refreshUnitCharts(true);
   }
@@ -3967,11 +3974,11 @@ export class SeriesView {
     clearAll.type = 'button';
     clearAll.className = 'btn small active-filters-clear';
     clearAll.dataset.action = 'clear-all-filters';
-    clearAll.title = 'Retirer tous les filtres du tableau et des graphiques';
+    clearAll.title = 'Retirer tous les filtres du tableau et des courbes calculées';
     clearAll.textContent = 'Retirer tous les filtres';
     const scope = document.createElement('span');
     scope.className = 'active-filters-scope';
-    scope.textContent = 'Filtres appliqués au tableau et aux courbes des graphiques';
+    scope.textContent = 'Filtres appliqués au tableau et aux courbes calculées';
     this.activeFiltersEl.replaceChildren(...chips, clearAll, scope);
   }
 
