@@ -2,6 +2,9 @@
 - Commencer chaque réponse par une ligne `🧠 <niveau> — <raison concise>`, où `<niveau>` est l'effort de raisonnement courant (`none`, `low`, `high` ou `max`) et `<raison>` une justification en quelques mots.
 - Exemple : `🧠 low — modification simple de documentation.`
 
+**Demandes ambiguës**
+- Si une demande comporte deux interprétations ou approches possibles, poser **une seule** question via l'outil `question`, sous forme de QCM : 2 à 4 options concises, option recommandée en premier, avec une description courte par option. Ne pas multiplier les questions ouvertes.
+
 **Flux de fin de tâche et boutons de validation**
 - À la fin d'une réponse où du code a été modifié, proposer un choix via l'outil `question` uniquement si une action de fin est pertinente (tester, committer, pousser, déployer, publier). Ne pas poser de question pour une discussion ou une lecture.
 - Adapter les boutons : correction/UI/doc → `Fin patch`, `Tester localement`, `Rien` ; nouvelle fonctionnalité → `Fin minor` (déploie sur GitHub Pages) ou `Publier minor` (release zip en plus) ; rupture → `Fin major`. Toujours inclure `Rien pour le moment` et pré-remplir le message de commit dans la description.
