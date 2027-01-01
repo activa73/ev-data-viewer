@@ -162,6 +162,11 @@ reliés entre eux.
   **Mesures** et dans la barre des filtres actifs le rappelle à l'utilisateur.
   Le bouton **Retirer tous les filtres**, placé dans la barre des filtres
   actifs juste avant la mention, les efface tous en une fois.
+- Colonnes du tableau **Mesures** : largeurs redimensionnables (poignée sur le
+  bord droit de l’en-tête), réordonnables par glisser-déposer sur l’en-tête, et
+  masquables par clic droit sur l’en-tête (**Masquer la colonne** / **Afficher
+  toutes les colonnes masquées**). L’ordre, le masquage et les largeurs n’impactent
+  pas l’export.
 - Bouton **Export** (avant le compteur) : télécharge toutes les lignes et colonnes
   du tableau en CSV (`<nom-import>_export.csv`, séparateur `;`, BOM UTF-8), avec
   formule, valeur calculée et unité. Ce fichier est directement réimportable dans
@@ -284,7 +289,8 @@ restent fixes.
 - Cartes de synthèse : entrées, requêtes UDS `0x22`, réponses positives, anomalies,
   durée moyenne, période.
 - Tableau filtrable par évènement, ECU et recherche texte ; colonnes `Paramètre` et
-  `Data`.
+  `Data`. Colonnes masquables par clic droit sur l’en-tête et réordonnables par
+  glisser-déposer, sans impact sur l’export au format unifié.
 - Détail complet d'une entrée au clic (trames envoyée/reçue, NRC, data, message…).
 
 ### Panneau Outils

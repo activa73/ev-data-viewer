@@ -71,6 +71,7 @@ import { formatClock, formatTimestampLocal } from '../lib/time';
 import type { ParameterSeries, SeriesData, SeriesRow } from '../lib/types';
 import { TimeSeriesChart } from './chart';
 import { ICONS, escapeHtml, query } from './dom';
+import { ColumnContextMenu } from './columnMenu';
 import { GpsMap } from './gpsMap';
 import { parameterColor } from './palette';
 import { WaveformView } from './waveform';
@@ -404,6 +405,11 @@ export class SeriesView {
   private readonly tableRows: HTMLElement;
   private readonly tableHeader: HTMLElement;
   private seriesColumnWidths: number[] = [...SERIES_COLUMN_DEFAULTS];
+  private seriesColumnOrder: number[] = SERIES_COLUMN_DEFAULTS.map((_, index) => index);
+  private hiddenSeriesColumns = new Set<number>();
+  private seriesHeaderDataCells: HTMLElement[] = [];
+  private readonly columnMenu = new ColumnContextMenu();
+  private dragSeriesColumn: number | null = null;
   private readonly formulaHeaderEl: HTMLElement;
   private readonly formulaTooltipEl: HTMLElement;
   private readonly filterPopoverEl: HTMLElement;
@@ -1007,6 +1013,7 @@ export class SeriesView {
     this.unsubscribePlayer = this.player.on(() => this.handlePlayerEvent());
     this.bindEvents();
     this.initSeriesColumnResizing();
+    this.initSeriesColumnManagement();
     this.updateGpsHeader();
     this.updateAudioHeader();
     this.updateSyncUi();
@@ -1015,6 +1022,108 @@ export class SeriesView {
     this.setAnalysisSectionCollapsed('transcript', true);
     this.setAnalysisSectionCollapsed('interpretation', true);
     for (const panel of this.collapsedPanels) this.setPanelCollapsed(panel, true, false);
+  }
+
+  private initSeriesColumnManagement(): void {
+    this.seriesHeaderDataCells = [...this.tableHeader.children].filter(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement && !element.classList.contains('select-cell'),
+    );
+    this.seriesHeaderDataCells.forEach((cell, index) => {
+      cell.dataset.seriesColIndex = String(index);
+      cell.draggable = true;
+      cell.classList.add('draggable-col');
+      cell.title = 'Glisser pour déplacer · clic droit pour masquer';
+    });
+    this.tableHeader.addEventListener('contextmenu', (event) => {
+      const cell = (event.target as HTMLElement).closest<HTMLElement>('[data-series-col-index]');
+      if (!cell || !this.tableHeader.contains(cell)) return;
+      event.preventDefault();
+      const index = Number(cell.dataset.seriesColIndex);
+      if (!Number.isInteger(index)) return;
+      this.columnMenu.open(event.clientX, event.clientY, {
+        canHide: this.visibleSeriesColumnCount() > 1,
+        hasHidden: this.hiddenSeriesColumns.size > 0,
+        onHide: () => {
+          this.hiddenSeriesColumns.add(index);
+          this.applySeriesColumnManagement();
+        },
+        onShowAll: () => {
+          this.hiddenSeriesColumns.clear();
+          this.applySeriesColumnManagement();
+        },
+      });
+    });
+    this.tableHeader.addEventListener('dragstart', (event) => {
+      if (
+        (event.target as HTMLElement).closest('.header-filter-btn, .col-resize-handle')
+      ) {
+        event.preventDefault();
+        return;
+      }
+      const cell = (event.target as HTMLElement).closest<HTMLElement>('[data-series-col-index]');
+      if (!cell || !this.tableHeader.contains(cell)) return;
+      const index = Number(cell.dataset.seriesColIndex);
+      if (!Number.isInteger(index)) return;
+      this.dragSeriesColumn = index;
+      cell.classList.add('dragging');
+      event.dataTransfer?.setData('text/plain', String(index));
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    });
+    this.tableHeader.addEventListener('dragend', (event) => {
+      (event.target as HTMLElement)
+        .closest<HTMLElement>('[data-series-col-index]')
+        ?.classList.remove('dragging');
+      this.tableHeader
+        .querySelectorAll('.drag-over')
+        .forEach((el) => el.classList.remove('drag-over'));
+      this.dragSeriesColumn = null;
+    });
+    this.tableHeader.addEventListener('dragover', (event) => {
+      const cell = (event.target as HTMLElement).closest<HTMLElement>('[data-series-col-index]');
+      if (!cell || this.dragSeriesColumn == null) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      this.tableHeader
+        .querySelectorAll('.drag-over')
+        .forEach((el) => el.classList.remove('drag-over'));
+      cell.classList.add('drag-over');
+    });
+    this.tableHeader.addEventListener('drop', (event) => {
+      const cell = (event.target as HTMLElement).closest<HTMLElement>('[data-series-col-index]');
+      const dragged = this.dragSeriesColumn;
+      this.dragSeriesColumn = null;
+      if (!cell || dragged == null) return;
+      event.preventDefault();
+      const target = Number(cell.dataset.seriesColIndex);
+      if (!Number.isInteger(target) || target === dragged) return;
+      const from = this.seriesColumnOrder.indexOf(dragged);
+      const to = this.seriesColumnOrder.indexOf(target);
+      if (from < 0 || to < 0) return;
+      this.seriesColumnOrder.splice(from, 1);
+      this.seriesColumnOrder.splice(to, 0, dragged);
+      this.applySeriesColumnManagement();
+    });
+  }
+
+  private visibleSeriesColumnCount(): number {
+    return this.seriesColumnOrder.length - this.hiddenSeriesColumns.size;
+  }
+
+  private applySeriesColumnManagement(renderRows = true): void {
+    const selectCell = this.tableHeader.querySelector<HTMLElement>('.select-cell');
+    const ordered: HTMLElement[] = [];
+    if (selectCell) ordered.push(selectCell);
+    for (const index of this.seriesColumnOrder) {
+      const cell = this.seriesHeaderDataCells[index];
+      if (cell) ordered.push(cell);
+    }
+    this.tableHeader.replaceChildren(...ordered);
+    this.seriesHeaderDataCells.forEach((cell, index) => {
+      cell.classList.toggle('column-hidden', this.hiddenSeriesColumns.has(index));
+    });
+    this.applySeriesColumnWidths();
+    if (renderRows) this.renderVirtualRows();
   }
 
   private initSeriesColumnResizing(): void {
@@ -1047,11 +1156,14 @@ export class SeriesView {
   }
 
   private applySeriesColumnWidths(): void {
+    const visibleDataWidths = this.seriesColumnOrder
+      .filter((index) => !this.hiddenSeriesColumns.has(index))
+      .map((index) => this.seriesColumnWidths[index] ?? SERIES_COLUMN_DEFAULTS[index]);
     const widths = this.selectionMode
-      ? [SELECT_COLUMN_WIDTH, ...this.seriesColumnWidths]
-      : this.seriesColumnWidths;
+      ? [SELECT_COLUMN_WIDTH, ...visibleDataWidths]
+      : visibleDataWidths;
     const columns = widths.map((width) => `${width}px`).join(' ');
-    const total = widths.reduce((sum, width) => sum + width, 0) + (widths.length - 1) * 6 + 20;
+    const total = widths.reduce((sum, width) => sum + width, 0) + Math.max(0, widths.length - 1) * 6 + 20;
     this.tableScroll.classList.toggle('selection-mode', this.selectionMode);
     this.tableScroll.style.setProperty('--series-columns', columns);
     this.tableScroll.style.setProperty('--series-table-width', `${total}px`);
@@ -1626,7 +1738,10 @@ export class SeriesView {
     this.timelinePlaying = false;
     this.selectionMode = false;
     this.selectedForDelete.clear();
-    this.applySeriesColumnWidths();
+    this.columnMenu.close();
+    this.seriesColumnOrder = SERIES_COLUMN_DEFAULTS.map((_, index) => index);
+    this.hiddenSeriesColumns.clear();
+    this.applySeriesColumnManagement(false);
     this.updateSelectionUi();
     this.analyseBtn.disabled = false;
     this.interpretBtn.disabled = false;
@@ -4530,19 +4645,30 @@ export class SeriesView {
       const computed = this.computeCell(formula, row);
       const unit = this.units.get(row.parameterKey) ?? '';
       const checked = this.selectedForDelete.has(row.index) ? ' checked' : '';
+      const cellHtml = [
+        `<div class="cell mono">${escapeHtml(formatRelative(rel))}</div>`,
+        `<div class="cell mono">${escapeHtml(formatTimestampLocal(row.timestampMs))}</div>`,
+        `<div class="cell mono">${escapeHtml(row.ecu)}</div>`,
+        `<div class="cell ellipsis" title="${escapeHtml(row.ecuName)}">${escapeHtml(row.ecuName || '—')}</div>`,
+        `<div class="cell mono">${escapeHtml(row.did)}</div>`,
+        `<div class="cell ellipsis" title="${escapeHtml(row.parameterName)}">${escapeHtml(row.parameterName || '—')}</div>`,
+        `<div class="cell mono" title="${escapeHtml(hex)}">${escapeHtml(hex || '—')}</div>`,
+        `<div class="cell mono right" title="${escapeHtml(row.rawValue)}">${escapeHtml(row.rawValue || '—')}</div>`,
+        `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" list="formula-presets" data-formula-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : ''}" aria-label="Formule pour ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>`,
+        `<div class="cell mono right computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</div>`,
+        `<div class="cell unit-cell"><input type="text" class="unit-input" value="${escapeHtml(unit)}" placeholder="ex. %" data-unit-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="Unité associée à ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>`,
+      ];
+      const orderedCells = this.seriesColumnOrder
+        .map((column) => {
+          const html = cellHtml[column];
+          return this.hiddenSeriesColumns.has(column)
+            ? html.replace(/^<div class="cell/, '<div class="cell column-hidden')
+            : html;
+        })
+        .join('');
       div.innerHTML =
         `<div class="cell select-cell"><input type="checkbox" class="row-select-input" data-row-index="${row.index}"${checked} aria-label="Sélectionner la ligne ${row.index + 1}" /></div>` +
-        `<div class="cell mono">${escapeHtml(formatRelative(rel))}</div>` +
-        `<div class="cell mono">${escapeHtml(formatTimestampLocal(row.timestampMs))}</div>` +
-        `<div class="cell mono">${escapeHtml(row.ecu)}</div>` +
-        `<div class="cell ellipsis" title="${escapeHtml(row.ecuName)}">${escapeHtml(row.ecuName || '—')}</div>` +
-        `<div class="cell mono">${escapeHtml(row.did)}</div>` +
-        `<div class="cell ellipsis" title="${escapeHtml(row.parameterName)}">${escapeHtml(row.parameterName || '—')}</div>` +
-        `<div class="cell mono" title="${escapeHtml(hex)}">${escapeHtml(hex || '—')}</div>` +
-        `<div class="cell mono right" title="${escapeHtml(row.rawValue)}">${escapeHtml(row.rawValue || '—')}</div>` +
-        `<div class="cell formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" list="formula-presets" data-formula-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : ''}" aria-label="Formule pour ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>` +
-        `<div class="cell mono right computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</div>` +
-        `<div class="cell unit-cell"><input type="text" class="unit-input" value="${escapeHtml(unit)}" placeholder="ex. %" data-unit-key="${escapeHtml(row.parameterKey)}" data-row-index="${row.index}" title="Unité associée à ce couple ECU/DID" spellcheck="false" autocomplete="off" /></div>`;
+        orderedCells;
       fragment.appendChild(div);
     }
     this.tableRows.replaceChildren(fragment);

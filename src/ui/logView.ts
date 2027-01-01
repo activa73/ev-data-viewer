@@ -11,6 +11,7 @@ import { parseHexData } from '../lib/parseSeries';
 import { formatClock, formatTimeLocal, formatTimestampLocal } from '../lib/time';
 import type { LogData, LogRow } from '../lib/types';
 import { ICONS, escapeHtml, query } from './dom';
+import { ColumnContextMenu } from './columnMenu';
 
 function formatRelative(relSec: number): string {
   return relSec < 0 ? `-${formatClock(-relSec)}` : formatClock(relSec);
@@ -169,6 +170,10 @@ export class LogView {
   private readonly dialogConfirmBtn: HTMLButtonElement;
   private readonly dialogCancelBtn: HTMLButtonElement;
   private logColumnWidths: number[] = [...LOG_COLUMN_DEFAULTS];
+  private logColumnOrder: number[] = LOG_COLUMN_DEFAULTS.map((_, index) => index);
+  private hiddenLogColumns = new Set<number>();
+  private readonly columnMenu = new ColumnContextMenu();
+  private dragLogColumn: number | null = null;
 
   constructor(container: HTMLElement, callbacks: LogViewCallbacks = {}) {
     this.container = container;
@@ -301,6 +306,7 @@ export class LogView {
     }
 
     this.initColumnResizing();
+    this.initColumnManagement();
     this.updateSelectionUi();
     this.theadEl.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
@@ -456,6 +462,126 @@ export class LogView {
     this.closeFilterPopover();
   };
 
+  private initColumnManagement(): void {
+    this.headerCells.forEach((cell, index) => {
+      cell.dataset.logColIndex = String(index);
+      cell.draggable = true;
+      cell.classList.add('draggable-col');
+      cell.title = 'Glisser pour déplacer · clic droit pour masquer';
+    });
+    this.theadEl.addEventListener('contextmenu', (event) => {
+      const cell = (event.target as HTMLElement).closest<HTMLElement>('th[data-log-col-index]');
+      if (!cell) return;
+      event.preventDefault();
+      const index = Number(cell.dataset.logColIndex);
+      if (!Number.isInteger(index)) return;
+      this.columnMenu.open(event.clientX, event.clientY, {
+        canHide: this.visibleLogColumnCount() > 1,
+        hasHidden: this.hiddenLogColumns.size > 0,
+        onHide: () => {
+          this.hiddenLogColumns.add(index);
+          this.applyLogColumnManagement();
+        },
+        onShowAll: () => {
+          this.hiddenLogColumns.clear();
+          this.applyLogColumnManagement();
+        },
+      });
+    });
+    this.theadEl.addEventListener('dragstart', (event) => {
+      if (
+        (event.target as HTMLElement).closest('.header-filter-btn, .col-resize-handle')
+      ) {
+        event.preventDefault();
+        return;
+      }
+      const cell = (event.target as HTMLElement).closest<HTMLElement>('th[data-log-col-index]');
+      if (!cell) return;
+      const index = Number(cell.dataset.logColIndex);
+      if (!Number.isInteger(index)) return;
+      this.dragLogColumn = index;
+      cell.classList.add('dragging');
+      event.dataTransfer?.setData('text/plain', String(index));
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    });
+    this.theadEl.addEventListener('dragend', (event) => {
+      (event.target as HTMLElement)
+        .closest<HTMLElement>('th[data-log-col-index]')
+        ?.classList.remove('dragging');
+      this.theadEl
+        .querySelectorAll('.drag-over')
+        .forEach((el) => el.classList.remove('drag-over'));
+      this.dragLogColumn = null;
+    });
+    this.theadEl.addEventListener('dragover', (event) => {
+      const cell = (event.target as HTMLElement).closest<HTMLElement>('th[data-log-col-index]');
+      if (!cell || this.dragLogColumn == null) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      this.theadEl
+        .querySelectorAll('.drag-over')
+        .forEach((el) => el.classList.remove('drag-over'));
+      cell.classList.add('drag-over');
+    });
+    this.theadEl.addEventListener('drop', (event) => {
+      const cell = (event.target as HTMLElement).closest<HTMLElement>('th[data-log-col-index]');
+      const dragged = this.dragLogColumn;
+      this.dragLogColumn = null;
+      if (!cell || dragged == null) return;
+      event.preventDefault();
+      const target = Number(cell.dataset.logColIndex);
+      if (!Number.isInteger(target) || target === dragged) return;
+      const from = this.logColumnOrder.indexOf(dragged);
+      const to = this.logColumnOrder.indexOf(target);
+      if (from < 0 || to < 0) return;
+      this.logColumnOrder.splice(from, 1);
+      this.logColumnOrder.splice(to, 0, dragged);
+      this.applyLogColumnManagement();
+    });
+  }
+
+  private visibleLogColumnCount(): number {
+    return this.logColumnOrder.length - this.hiddenLogColumns.size;
+  }
+
+  private applyLogColumnManagement(): void {
+    const colgroup = this.selectCol.parentElement;
+    const selectHeader = this.theadEl.querySelector<HTMLTableCellElement>('th.select-cell');
+    const headerRow = this.headerCells[0]?.parentElement;
+    if (colgroup) {
+      colgroup.replaceChildren(
+        this.selectCol,
+        ...this.logColumnOrder.map((index) => this.colElements[index]),
+      );
+    }
+    if (headerRow) {
+      const children: HTMLElement[] = [];
+      if (selectHeader) children.push(selectHeader);
+      for (const index of this.logColumnOrder) children.push(this.headerCells[index]);
+      headerRow.replaceChildren(...children);
+    }
+    this.headerCells.forEach((cell, index) => {
+      cell.classList.toggle('column-hidden', this.hiddenLogColumns.has(index));
+    });
+    this.colElements.forEach((col, index) => {
+      col.classList.toggle('column-hidden', this.hiddenLogColumns.has(index));
+      if (this.hiddenLogColumns.has(index)) col.style.width = '0px';
+    });
+    this.applyColumnWidths();
+    this.applyLogHiddenToRows();
+  }
+
+  private applyLogHiddenToRows(): void {
+    for (const row of this.tbody.querySelectorAll<HTMLTableRowElement>('tr[data-row-index]')) {
+      this.logColumnOrder.forEach((column, position) => {
+        row.children[position + 1]?.classList.toggle(
+          'column-hidden',
+          this.hiddenLogColumns.has(column),
+        );
+      });
+    }
+  }
+
   private initColumnResizing(): void {
     this.logColumnWidths = loadColumnWidths(LOG_COLUMNS_KEY, LOG_COLUMN_DEFAULTS);
     this.headerCells.forEach((cell, index) => {
@@ -482,14 +608,18 @@ export class LogView {
 
   private applyColumnWidths(): void {
     this.colElements.forEach((col, index) => {
-      const width = this.logColumnWidths[index] ?? LOG_COLUMN_DEFAULTS[index];
+      const hidden = this.hiddenLogColumns.has(index);
+      const width = hidden ? 0 : (this.logColumnWidths[index] ?? LOG_COLUMN_DEFAULTS[index]);
       col.style.width = `${width}px`;
     });
     const selectWidth = this.selectionMode ? LOG_SELECT_COLUMN_WIDTH : 0;
     this.selectCol.style.width = `${selectWidth}px`;
     this.tableEl.classList.toggle('selection-mode', this.selectionMode);
-    const total =
-      this.logColumnWidths.reduce((sum, width) => sum + width, 0) + selectWidth;
+    const visibleTotal = this.logColumnOrder.reduce((sum, index) => {
+      if (this.hiddenLogColumns.has(index)) return sum;
+      return sum + (this.logColumnWidths[index] ?? LOG_COLUMN_DEFAULTS[index]);
+    }, 0);
+    const total = visibleTotal + selectWidth;
     this.tableEl.style.width = `${total}px`;
     this.tableEl.style.minWidth = `${total}px`;
   }
@@ -501,6 +631,10 @@ export class LogView {
     this.selectedForDelete.clear();
     this.pendingDeleteIndexes = null;
     this.closeFilterPopover();
+    this.columnMenu.close();
+    this.logColumnOrder = LOG_COLUMN_DEFAULTS.map((_, index) => index);
+    this.hiddenLogColumns.clear();
+    this.applyLogColumnManagement();
     for (const key of LOG_FILTER_KEYS) this.columnFilters[key].clear();
     this.loadStoredFormulas();
     if (data.embeddedFormulas) {
@@ -1109,30 +1243,34 @@ export class LogView {
         const unit = formulaKey ? (this.units.get(formulaKey) ?? '') : '';
         const computed = this.computeRowFormula(row);
         const disabled = formulaKey ? '' : ' disabled';
+        const cells = [
+          `<td class="mono nowrap">${escapeHtml(formatRelative(rel))}</td>`,
+          `<td class="mono nowrap">${escapeHtml(formatTimestampLocal(row.timestampMs))}</td>`,
+          `<td><span class="badge ${eventTone(row.event)}">${escapeHtml(eventLabel(row.event))}</span></td>`,
+          `<td class="mono">${escapeHtml(row.ecuAddress || '—')}</td>`,
+          `<td>${escapeHtml(row.ecuName || '—')}</td>`,
+          `<td class="mono">${escapeHtml(row.did || '—')}</td>`,
+          `<td>${escapeHtml(row.parameterName || '—')}</td>`,
+          `<td class="mono">${escapeHtml(row.nrc || '—')}</td>`,
+          `<td class="mono right nowrap">${row.durationMs != null ? `${escapeHtml(formatNumber(row.durationMs))} ms` : '—'}</td>`,
+          `<td class="mono">${escapeHtml(row.sentFrame || '—')}</td>`,
+          `<td class="mono">${escapeHtml(row.receivedFrame || '—')}</td>`,
+          `<td class="mono">${escapeHtml(data.hex || '—')}</td>`,
+          `<td class="mono right">${escapeHtml(data.decimal || '—')}</td>`,
+          `<td class="formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" list="log-formula-presets" data-formula-key="${escapeHtml(formulaKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : ''}" aria-label="Formule pour ce couple ECU/DID" spellcheck="false" autocomplete="off"${disabled} /></td>`,
+          `<td class="computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</td>`,
+          `<td class="unit-cell"><input type="text" class="unit-input" value="${escapeHtml(unit)}" placeholder="ex. %" data-unit-key="${escapeHtml(formulaKey)}" data-row-index="${row.index}" title="Unité associée à ce couple ECU/DID" spellcheck="false" autocomplete="off"${disabled} /></td>`,
+          `<td>${escapeHtml(row.message || '')}</td>`,
+        ];
         return (
           `<tr data-row-index="${row.index}" data-formula-key="${escapeHtml(formulaKey)}"${selected}>` +
           `<td class="select-cell"><input type="checkbox" class="row-select-input" data-row-index="${row.index}"${checked} aria-label="Sélectionner l'entrée ${row.index + 1}" /></td>` +
-          `<td class="mono nowrap">${escapeHtml(formatRelative(rel))}</td>` +
-          `<td class="mono nowrap">${escapeHtml(formatTimestampLocal(row.timestampMs))}</td>` +
-          `<td><span class="badge ${eventTone(row.event)}">${escapeHtml(eventLabel(row.event))}</span></td>` +
-          `<td class="mono">${escapeHtml(row.ecuAddress || '—')}</td>` +
-          `<td>${escapeHtml(row.ecuName || '—')}</td>` +
-          `<td class="mono">${escapeHtml(row.did || '—')}</td>` +
-          `<td>${escapeHtml(row.parameterName || '—')}</td>` +
-          `<td class="mono">${escapeHtml(row.nrc || '—')}</td>` +
-          `<td class="mono right nowrap">${row.durationMs != null ? `${escapeHtml(formatNumber(row.durationMs))} ms` : '—'}</td>` +
-          `<td class="mono">${escapeHtml(row.sentFrame || '—')}</td>` +
-          `<td class="mono">${escapeHtml(row.receivedFrame || '—')}</td>` +
-          `<td class="mono">${escapeHtml(data.hex || '—')}</td>` +
-          `<td class="mono right">${escapeHtml(data.decimal || '—')}</td>` +
-          `<td class="formula-cell"><input type="text" class="formula-input${computed.error ? ' invalid' : ''}" value="${escapeHtml(formula)}" placeholder="ex. raw * 0.01" list="log-formula-presets" data-formula-key="${escapeHtml(formulaKey)}" data-row-index="${row.index}" title="${computed.error ? escapeHtml(computed.title) : ''}" aria-label="Formule pour ce couple ECU/DID" spellcheck="false" autocomplete="off"${disabled} /></td>` +
-          `<td class="computed-cell${computed.error ? ' error' : ''}"${computed.title ? ` title="${escapeHtml(computed.title)}"` : ''}>${escapeHtml(computed.text)}</td>` +
-          `<td class="unit-cell"><input type="text" class="unit-input" value="${escapeHtml(unit)}" placeholder="ex. %" data-unit-key="${escapeHtml(formulaKey)}" data-row-index="${row.index}" title="Unité associée à ce couple ECU/DID" spellcheck="false" autocomplete="off"${disabled} /></td>` +
-          `<td>${escapeHtml(row.message || '')}</td>` +
+          this.logColumnOrder.map((column) => cells[column]).join('') +
           `</tr>`
         );
       })
       .join('');
+    this.applyLogHiddenToRows();
   }
 
   private enterSelectionForRow(index: number): void {
