@@ -305,8 +305,12 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
 - **Transcription** : qualité du modèle Whisper (Rapide/Équilibré/Précis), réglage
   global repris par la section Transcription de la capture continue.
 - **Interprétation** : dictionnaire d’objets pour l’interprétation.
-- **Unités** : bibliothèque de formules et unités (ouvrir/modifier, exporter,
-  importer).
+- **Unités** : bouton **Choisir un fichier Unités** (`.json`) dont le nom
+  s’affiche et reste cliquable pour rouvrir le tableau **Formules et unités** ;
+  bouton **Importer les unités depuis un fichier DID** (`.csp` ou CSV de PID) ;
+  le dernier fichier sélectionné est mémorisé et rechargé au démarrage ;
+  bouton **Exporter la bibliothèque** placé au-dessus du tableau **Formules et
+  unités**.
 - **Calculateur (ECU)** : ouverture d’un fichier des calculateurs (`.txt` généré
   par OBD Scanner), affichage dans un tableau élargi sans scroll horizontal
   (nom, adresse/CAN, bus, fournisseur, version logicielle, référence pièce),
@@ -332,17 +336,18 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
 
 ### Bibliothèque de formules et import Car Scanner (`.csp`) / PID CSV
 
-- Le bouton **Outils** de l’en-tête (ou **Ouvrir et modifier** dans
-  **Outils → Bibliothèque de formules et unités**) ouvre la bibliothèque dans
-  un tableau éditable avec les colonnes **ECU**, **DID**, **Formule** et **Unité**.
+- Dans **Outils → Unités**, le bouton **Choisir un fichier Unités** charge une
+  bibliothèque JSON et affiche son nom ; cliquer sur ce nom rouvre le tableau
+  éditable **Formules et unités** (colonnes **ECU**, **DID**, **Formule** et
+  **Unité**). Le bouton **Exporter la bibliothèque** se trouve au-dessus de ce
+  tableau.
   Chaque colonne dispose d’un filtre type Excel et la recherche filtre les lignes.
   Toute modification d’une formule ou d’une unité est enregistrée immédiatement et
   appliquée en direct aux captures ouvertes (tableaux et graphiques) ; il est
   possible d’ajouter une entrée `ECU` + `DID` ou de supprimer une ligne.
-- Dans **Outils → Bibliothèque de formules et unités**, le bouton
-  **Importer une bibliothèque** accepte les sauvegardes JSON de l'application, les
-  fichiers `.csp` de **Car Scanner ELM OBD2** (tableau JSON, BOM UTF-8 toléré) et
-  les listes de PID CSV (`ecu,request_id,did,status,meaning_fr,decoding_fr,…`
+- Le bouton **Importer les unités depuis un fichier DID** accepte les fichiers
+  `.csp` de **Car Scanner ELM OBD2** (tableau JSON, BOM UTF-8 toléré) et les
+  listes de PID CSV (`ecu,request_id,did,status,meaning_fr,decoding_fr,…`
   comme `pids-29bit.csv`).
 - Un fichier `.csp` ou un CSV de PID ouvre le même tableau de prévisualisation avec,
   pour chaque ligne : clé `ECU-DID` (extraite de `NM`, ou à défaut de `HDR`/`CMD` ;

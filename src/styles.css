@@ -4235,6 +4235,13 @@ body.col-resizing {
   flex: none;
 }
 
+.library-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .library-toolbar-info {
   display: flex;
   flex-direction: column;

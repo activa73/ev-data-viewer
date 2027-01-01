@@ -70,6 +70,8 @@ function optionList(values: readonly string[]): string {
   );
 }
 
+const LIBRARY_FILE_KEY = 'ev-data-viewer.library-file-v1';
+
 type LibraryFilterKey = 'ecu' | 'did' | 'formula' | 'unit';
 
 const LIBRARY_FILTER_KEYS: LibraryFilterKey[] = ['ecu', 'did', 'formula', 'unit'];
@@ -269,6 +271,8 @@ export class App {
   private readonly ecuViewer: EcuViewer;
   private readonly changeEcuFileBtn: HTMLButtonElement;
   private readonly libraryInput: HTMLInputElement;
+  private readonly libraryDidInput: HTMLInputElement;
+  private readonly libraryFileLink: HTMLButtonElement;
   private readonly libraryOverlay: HTMLElement;
   private readonly libraryTbody: HTMLElement;
   private readonly librarySummary: HTMLElement;
@@ -316,6 +320,7 @@ export class App {
     emptyLibraryFilterOptions();
   private libraryFilterPopoverKey: LibraryFilterKey | null = null;
   private libraryRefreshTimer: number | null = null;
+  private libraryFile: { name: string; kind: 'json' | 'csp' | 'csv'; content: string } | null = null;
   private libraryStorageWarned = false;
   private busyDepth = 0;
   private dragDepth = 0;
@@ -461,12 +466,13 @@ export class App {
               <div class="settings-field settings-field-wide">
                 <span class="settings-label">Bibliothèque de formules et unités</span>
                 <div class="ecu-file-row">
-                  <input type="file" hidden accept=".json,.csp,.csv,application/json,text/csv" data-library-input />
-                  <button type="button" class="btn small" data-action="import-library">Importer</button>
-                  <button type="button" class="btn small" data-action="open-library">Ouvrir et modifier</button>
-                  <button type="button" class="btn small" data-action="export-library">Exporter la bibliothèque</button>
+                  <input type="file" hidden accept=".json,application/json" data-library-input />
+                  <input type="file" hidden accept=".csp,.csv,application/json,text/csv" data-library-did-input />
+                  <button type="button" class="btn small" data-action="choose-library-file">Choisir un fichier Unités</button>
+                  <button type="button" class="link-btn hidden" data-action="open-library-file"></button>
+                  <button type="button" class="btn small" data-action="import-library">Importer les unités depuis un fichier DID</button>
                 </div>
-                <span class="settings-hint">Ouvrez la bibliothèque pour consulter et modifier en direct les formules et unités associées aux couples ECU/DID. Un fichier Car Scanner (.csp) ou une liste de PID CSV (type pids-29bit.csv) ouvre un tableau permettant de choisir les formules et unités à exporter vers la bibliothèque.</span>
+                <span class="settings-hint">Choisissez un fichier de bibliothèque (.json) : son nom s’affiche et reste cliquable pour rouvrir le tableau des formules et unités. Le bouton « Importer les unités depuis un fichier DID » accepte un fichier Car Scanner (.csp) ou une liste de PID CSV (type pids-29bit.csv).</span>
               </div>
             </section>
             <section class="settings-section">
@@ -476,8 +482,8 @@ export class App {
                 <div class="ecu-file-row">
                   <input type="file" hidden accept="${ECUS_FILE_ACCEPT}" data-ecu-file-input />
                   <button type="button" class="link-btn" data-action="pick-ecu-file">Ouvrir un fichier .txt…</button>
-                  <button type="button" class="link-btn hidden" data-action="view-ecu-file"></button>
                   <button type="button" class="btn small hidden" data-action="change-ecu-file">Choisir un fichier ECU</button>
+                  <button type="button" class="link-btn hidden" data-action="view-ecu-file"></button>
                 </div>
                 <span class="settings-hint">Extrait des calculateurs généré par OBD Scanner (nom, adresse/CAN, bus, fournisseur, version logicielle, référence pièce).</span>
               </div>
@@ -654,8 +660,11 @@ export class App {
               <span data-library-summary></span>
               <span class="csp-hint">Modifiez une formule ou une unité : l’enregistrement et l’application aux tableaux et graphiques ouverts sont immédiats.</span>
             </div>
-            <div class="library-search">
-              <input type="search" data-library-search placeholder="Rechercher ECU, DID, formule, unité…" aria-label="Rechercher dans la bibliothèque" />
+            <div class="library-toolbar-actions">
+              <button type="button" class="btn small" data-action="export-library">Exporter la bibliothèque</button>
+              <div class="library-search">
+                <input type="search" data-library-search placeholder="Rechercher ECU, DID, formule, unité…" aria-label="Rechercher dans la bibliothèque" />
+              </div>
             </div>
           </div>
           <div class="library-add-row">
@@ -681,7 +690,7 @@ export class App {
             </table>
           </div>
           <div class="modal-actions library-actions">
-            <span class="csp-foot-note">Les modifications sont appliquées en direct aux captures ouvertes et conservées localement. Utilisez « Exporter la bibliothèque » dans Outils pour sauvegarder un fichier JSON.</span>
+            <span class="csp-foot-note">Les modifications sont appliquées en direct aux captures ouvertes et conservées localement. Utilisez « Exporter la bibliothèque » ci-dessus pour sauvegarder un fichier JSON.</span>
             <button type="button" class="btn small primary" data-action="close-library">Fermer</button>
           </div>
         </div>
@@ -755,6 +764,8 @@ export class App {
     });
     this.changeEcuFileBtn = query(root, '[data-action="change-ecu-file"]');
     this.libraryInput = query(root, '[data-library-input]');
+    this.libraryDidInput = query(root, '[data-library-did-input]');
+    this.libraryFileLink = query(root, '[data-action="open-library-file"]');
     this.libraryOverlay = query(root, '[data-library-overlay]');
     this.libraryTbody = query(root, '[data-library-tbody]');
     this.librarySummary = query(root, '[data-library-summary]');
@@ -778,6 +789,8 @@ export class App {
     this.libraryFilterSelectAll = query(root, '[data-library-filter-select-all]');
     this.libraryFilterList = query(root, '[data-library-popover-list]');
     this.toolsTranscribeSelect.value = loadStoredTranscribeModel();
+    this.loadStoredLibraryFile();
+    this.updateLibraryFileUi();
     this.populateSettingsForm();
 
     this.bindEvents();
@@ -832,8 +845,14 @@ export class App {
         case 'export-library':
           void this.exportFormulaLibrary();
           break;
-        case 'import-library':
+        case 'choose-library-file':
           this.libraryInput.click();
+          break;
+        case 'open-library-file':
+          this.openSelectedLibraryFile();
+          break;
+        case 'import-library':
+          this.libraryDidInput.click();
           break;
         case 'pick-gen-file':
           this.genInput.click();
@@ -1140,6 +1159,12 @@ export class App {
       if (!file) return;
       void this.importFormulaLibrary(file);
     });
+    this.libraryDidInput.addEventListener('change', () => {
+      const file = this.libraryDidInput.files?.[0];
+      this.libraryDidInput.value = '';
+      if (!file) return;
+      void this.importFormulaLibrary(file);
+    });
     window.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && this.libraryFilterPopoverKey != null) {
         this.closeLibraryFilterPopover();
@@ -1400,13 +1425,76 @@ export class App {
     }
   }
 
+  private loadStoredLibraryFile(): void {
+    try {
+      const raw = localStorage.getItem(LIBRARY_FILE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        name?: unknown;
+        kind?: unknown;
+        content?: unknown;
+      } | null;
+      if (!parsed || typeof parsed.name !== 'string' || typeof parsed.content !== 'string') {
+        return;
+      }
+      if (parsed.kind !== 'json' && parsed.kind !== 'csp' && parsed.kind !== 'csv') return;
+      this.libraryFile = {
+        name: parsed.name,
+        kind: parsed.kind,
+        content: parsed.content,
+      };
+    } catch {
+      // stockage indisponible ou valeur corrompue
+    }
+  }
+
+  private saveLibraryFile(): void {
+    try {
+      if (this.libraryFile) {
+        localStorage.setItem(LIBRARY_FILE_KEY, JSON.stringify(this.libraryFile));
+      } else {
+        localStorage.removeItem(LIBRARY_FILE_KEY);
+      }
+    } catch {
+      // stockage indisponible : le fichier reste sélectionné pour la session
+    }
+  }
+
+  private updateLibraryFileUi(): void {
+    const file = this.libraryFile;
+    this.libraryFileLink.classList.toggle('hidden', !file);
+    this.libraryFileLink.textContent = file ? file.name : '';
+    this.libraryFileLink.title = file ? `Ouvrir ${file.name}` : '';
+  }
+
+  private openSelectedLibraryFile(): void {
+    const file = this.libraryFile;
+    if (!file) return;
+    if (file.kind === 'json') {
+      this.openLibraryEditor();
+      return;
+    }
+    void this.openCspPreviewContent(file.name, file.content, file.kind === 'csv');
+  }
+
   private async importFormulaLibrary(file: File): Promise<void> {
+    let content: string;
+    try {
+      content = await file.text();
+    } catch {
+      this.toast(`${file.name} : lecture impossible.`, 'error', 6500);
+      return;
+    }
     if (isCspCandidate(file) || isPidsCsvCandidate(file)) {
-      await this.openCspPreview(file);
+      const kind = isPidsCsvCandidate(file) ? 'csv' : 'csp';
+      this.libraryFile = { name: file.name, kind, content };
+      this.saveLibraryFile();
+      this.updateLibraryFileUi();
+      await this.openCspPreviewContent(file.name, content, kind === 'csv');
       return;
     }
     try {
-      const parsed = JSON.parse(await file.text()) as {
+      const parsed = JSON.parse(content) as {
         formulas?: unknown;
         units?: unknown;
       } | null;
@@ -1427,9 +1515,13 @@ export class App {
       apply(parsed.formulas, FORMULA_KEY_PREFIX);
       apply(parsed.units, UNIT_KEY_PREFIX);
       if (count === 0) throw new Error('aucune formule ou unité trouvée.');
+      this.libraryFile = { name: file.name, kind: 'json', content };
+      this.saveLibraryFile();
+      this.updateLibraryFileUi();
       this.seriesView?.reloadFormulaLibrary();
       this.logView?.reloadFormulaLibrary();
       this.toast(`Bibliothèque importée : ${count} entrée(s).`, 'success');
+      this.openLibraryEditor();
     } catch (error) {
       this.toast(
         `${file.name} : ${error instanceof Error ? error.message : 'bibliothèque invalide.'}`,
@@ -1439,10 +1531,9 @@ export class App {
     }
   }
 
-  private async openCspPreview(file: File): Promise<void> {
+  private async openCspPreviewContent(name: string, content: string, pids: boolean): Promise<void> {
     try {
-      const content = await file.text();
-      const entries = isPidsCsvCandidate(file)
+      const entries = pids
         ? parsePidsCsvFile(content)
         : parseCspFile(content);
       this.cspEntries = entries;
@@ -1492,7 +1583,7 @@ export class App {
       this.cspOverlay.classList.remove('hidden');
     } catch (error) {
       this.toast(
-        `${file.name} : ${error instanceof Error ? error.message : 'fichier de formules invalide.'}`,
+        `${name} : ${error instanceof Error ? error.message : 'fichier de formules invalide.'}`,
         'error',
         6500,
       );
