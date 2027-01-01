@@ -73,7 +73,7 @@ describe('computeDisplayRange', () => {
 });
 
 describe('échelle complète des séries', () => {
-  it('conserve les valeurs extrêmes réelles sans les écrêter', () => {
+  it('conserve toutes les valeurs tracées sans les écrêter', () => {
     const lines = [
       'horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data',
     ];
@@ -86,7 +86,7 @@ describe('échelle complète des séries', () => {
     const data = parseSeriesCsv(lines.join('\n'), 'full-range.csv');
     const parameter = data.parameters[0];
     expect(parameter.scaleMin).toBe(10);
-    expect(parameter.scaleMax).toBe(100);
+    expect(parameter.scaleMax).toBe(255);
   });
 });
 
@@ -106,7 +106,7 @@ describe('isSentinelDataHex', () => {
 });
 
 describe('échelle des séries avec sentinelle', () => {
-  it('ignore un data FF FF FF pour l’échelle même avec deux points', () => {
+  it('inclut un data FF FF FF dans l’échelle pour ne pas écrêter la courbe', () => {
     const csv = [
       'horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data',
       '2026-12-30T22:38:29.997+01:00;lecture_continue;ABS control unit;D4;C001;Distance;;112;22 C0 01;62 C0 01 03 0B;;03 0B',
@@ -117,6 +117,6 @@ describe('échelle des séries avec sentinelle', () => {
     expect(parameter.min).toBe(779);
     expect(parameter.max).toBe(16_777_215);
     expect(parameter.scaleMin).toBe(779);
-    expect(parameter.scaleMax).toBe(779);
+    expect(parameter.scaleMax).toBe(16_777_215);
   });
 });

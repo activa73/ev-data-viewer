@@ -71,7 +71,7 @@ export function removeSeriesRows(series: SeriesData, rowIndexes: Iterable<number
       parameter.scaleMin = 0;
       parameter.scaleMax = 0;
     } else {
-      const range = computeParameterScaleRange(parameter.points, rows);
+      const range = computeParameterScaleRange(parameter.points);
       if (range) {
         parameter.scaleMin = range.min;
         parameter.scaleMax = range.max;

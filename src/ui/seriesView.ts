@@ -2184,9 +2184,7 @@ export class SeriesView {
       // Les graphiques par unité affichent des courbes calculées : on conserve
       // toute leur plage réelle (hors sentinelles FF) pour ne pas couper les
       // pics légitimes (couple Nm, courant A, etc.).
-      const displayRange = computeParameterScaleRange(points, rows, {
-        trimOutliers: false,
-      });
+      const displayRange = computeParameterScaleRange(points, { trimOutliers: false });
       result.set(parameter.key, {
         ...parameter,
         points,
@@ -2231,7 +2229,7 @@ export class SeriesView {
           hasNumeric: false,
         };
       }
-      const range = computeParameterScaleRange(points, series.rows);
+      const range = computeParameterScaleRange(points);
       return {
         ...parameter,
         points,

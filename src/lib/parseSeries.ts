@@ -1,6 +1,5 @@
 import { computeDisplayRange, type DisplayRange } from './chartMath';
 import { parseCsv } from './csv';
-import { isSentinelDataHex } from './formula';
 import { parseIsoTimestamp } from './time';
 import {
   CsvParseError,
@@ -74,13 +73,12 @@ export function parseHexData(raw: string): { decimal: string; value: number | nu
 }
 
 /**
- * Bornes d'affichage robustes d'un paramètre : les valeurs issues d'un `data`
- * sentinelle (octets `FF`) sont ignorées pour l'échelle Y, sauf s'il n'existe
- * aucune autre valeur numérique.
+ * Bornes d'affichage d'un paramètre : inclut toutes les valeurs numériques
+ * réellement tracées (y compris les sentinelles `FF`) afin qu'aucune courbe ne
+ * soit écrêtée par l'échelle Y.
  */
 export function computeParameterScaleRange(
   points: readonly SeriesPoint[],
-  rows: readonly SeriesRow[],
   options: { trimOutliers?: boolean } = { trimOutliers: false },
 ): DisplayRange | null {
   const finite = points.filter(
@@ -88,12 +86,8 @@ export function computeParameterScaleRange(
       point.value != null && Number.isFinite(point.value),
   );
   if (finite.length === 0) return null;
-  const meaningful = finite.filter(
-    (point) => !isSentinelDataHex(rows[point.rowIndex]?.dataHex),
-  );
-  const selected = meaningful.length > 0 ? meaningful : finite;
   return computeDisplayRange(
-    selected.map((point) => point.value),
+    finite.map((point) => point.value),
     options,
   );
 }
@@ -172,7 +166,7 @@ function buildSeriesData(input: SeriesBuildInput): SeriesData {
       parameter.scaleMin = 0;
       parameter.scaleMax = 0;
     } else {
-      const range = computeParameterScaleRange(parameter.points, rows);
+      const range = computeParameterScaleRange(parameter.points);
       if (range) {
         parameter.scaleMin = range.min;
         parameter.scaleMax = range.max;
