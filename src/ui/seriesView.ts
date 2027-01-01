@@ -41,6 +41,11 @@ import { computeParameterScaleRange } from '../lib/parseSeries';
 import { buildPdfReport, type PdfReportSections } from '../lib/pdfReport';
 import { loadVehicleSettings, parseEcus } from '../lib/vehicleSettings';
 import {
+  loadStoredTranscribeModel,
+  onTranscribeModelChange,
+  saveStoredTranscribeModel,
+} from '../lib/transcriptionSettings';
+import {
   attachResizeHandle,
   loadColumnWidths,
   saveColumnWidths,
@@ -204,8 +209,6 @@ const SERIES_COLUMNS_KEY = 'ev-data-viewer.series-column-widths';
 const SERIES_COLUMN_DEFAULTS = [82, 172, 52, 104, 64, 180, 82, 90, 150, 108, 68];
 const SELECT_COLUMN_WIDTH = 34;
 
-const TRANSCRIBE_MODEL_KEY = 'ev-data-viewer.transcribe-model';
-const TRANSCRIBE_MODELS = ['Xenova/whisper-tiny', 'Xenova/whisper-base', 'Xenova/whisper-small'];
 const UNIT_CHARTS_COLLAPSED_KEY = 'ev-data-viewer.unit-charts-collapsed-v1';
 
 interface UnitChartEntry {
@@ -238,24 +241,6 @@ function saveUnitChartsCollapsed(collapsed: boolean): void {
   if (!storage) return;
   try {
     storage.setItem(UNIT_CHARTS_COLLAPSED_KEY, collapsed ? '1' : '0');
-  } catch {
-    // stockage indisponible
-  }
-}
-
-function loadStoredTranscribeModel(): string {
-  try {
-    const stored = localStorage.getItem(TRANSCRIBE_MODEL_KEY);
-    if (stored && TRANSCRIBE_MODELS.includes(stored)) return stored;
-  } catch {
-    // stockage indisponible
-  }
-  return 'Xenova/whisper-base';
-}
-
-function saveStoredTranscribeModel(model: string): void {
-  try {
-    if (TRANSCRIBE_MODELS.includes(model)) localStorage.setItem(TRANSCRIBE_MODEL_KEY, model);
   } catch {
     // stockage indisponible
   }
@@ -1297,6 +1282,9 @@ export class SeriesView {
 
     this.transcribeModelSelect.addEventListener('change', () => {
       saveStoredTranscribeModel(this.transcribeModelSelect.value);
+    });
+    onTranscribeModelChange((model) => {
+      if (this.transcribeModelSelect.value !== model) this.transcribeModelSelect.value = model;
     });
     this.transcriptSearchInput.addEventListener('input', () => this.filterTranscriptSearch());
     this.transcriptEl.addEventListener('click', (event) => {

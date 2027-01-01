@@ -28,6 +28,12 @@ import {
 } from '../lib/interpretationSettings';
 import { isEcuDidKey } from '../lib/libraryKeys';
 import { parsePidsCsvFile } from '../lib/pidsCsv';
+import {
+  loadStoredTranscribeModel,
+  onTranscribeModelChange,
+  saveStoredTranscribeModel,
+} from '../lib/transcriptionSettings';
+import { InputGenerator } from './inputGenerator';
 import { parseCsvOffThread } from '../lib/parseClient';
 import { parseSyncSidecar, type SyncSidecar } from '../lib/sync';
 import type { LogData, SeriesData } from '../lib/types';
@@ -271,6 +277,9 @@ export class App {
   private readonly libraryNewDidInput: HTMLInputElement;
   private readonly libraryNewFormulaInput: HTMLInputElement;
   private readonly libraryNewUnitInput: HTMLInputElement;
+  private readonly toolsTranscribeSelect: HTMLSelectElement;
+  private readonly genInput: HTMLInputElement;
+  private readonly inputGenerator: InputGenerator;
   private readonly libraryFilterPopover: HTMLElement;
   private readonly libraryFilterPopoverTitle: HTMLElement;
   private readonly libraryFilterSearchWrap: HTMLElement;
@@ -459,7 +468,18 @@ export class App {
           </div>
           <div class="settings-body">
             <section class="settings-section">
-              <h4>Formules, unités et dictionnaire</h4>
+              <h4>Transcription</h4>
+              <label class="settings-field">Qualité du modèle Whisper
+                <select data-tools-transcribe-model aria-label="Qualité du modèle de transcription">
+                  <option value="Xenova/whisper-tiny">Rapide (tiny)</option>
+                  <option value="Xenova/whisper-base">Équilibré (base)</option>
+                  <option value="Xenova/whisper-small">Précis (small)</option>
+                </select>
+              </label>
+              <span class="settings-hint">Réglage global repris par la section Transcription de la capture continue.</span>
+            </section>
+            <section class="settings-section">
+              <h4>Unités</h4>
               <div class="settings-field settings-field-wide">
                 <span class="settings-label">Dictionnaire d’objets pour l’interprétation</span>
                 <textarea class="settings-textarea" data-object-dictionary rows="4" spellcheck="false" placeholder="warning, clignotant = feux de détresse&#10;clim, climatisation = compresseur"></textarea>
@@ -475,10 +495,21 @@ export class App {
                 </div>
                 <span class="settings-hint">Ouvrez la bibliothèque pour consulter et modifier en direct les formules et unités associées aux couples ECU/DID. Un fichier Car Scanner (.csp) ou une liste de PID CSV (type pids-29bit.csv) ouvre un tableau permettant de choisir les formules et unités à exporter vers la bibliothèque.</span>
               </div>
-              <div class="settings-actions">
-                <button type="button" class="btn small primary" data-action="close-tools">Fermer</button>
+            </section>
+            <section class="settings-section">
+              <h4>Générateur de fichier</h4>
+              <div class="settings-field settings-field-wide">
+                <span class="settings-label">Fichier primaire (type pids-29bit.csv)</span>
+                <div class="ecu-file-row">
+                  <input type="file" hidden accept=".csv,text/csv" data-gen-input />
+                  <button type="button" class="btn small" data-action="pick-gen-file">Choisir un fichier primaire…</button>
+                </div>
+                <span class="settings-hint">Le fichier s’ouvre dans un tableau filtrable colonne par colonne ; vous pouvez ensuite exporter uniquement les lignes filtrées, au même format que le fichier primaire, vers l’emplacement de votre choix.</span>
               </div>
             </section>
+            <div class="settings-actions">
+              <button type="button" class="btn small primary" data-action="close-tools">Fermer</button>
+            </div>
           </div>
         </div>
       </div>
@@ -719,12 +750,18 @@ export class App {
     this.libraryNewDidInput = query(root, '[data-library-new-did]');
     this.libraryNewFormulaInput = query(root, '[data-library-new-formula]');
     this.libraryNewUnitInput = query(root, '[data-library-new-unit]');
+    this.toolsTranscribeSelect = query(root, '[data-tools-transcribe-model]');
+    this.genInput = query(root, '[data-gen-input]');
+    this.inputGenerator = new InputGenerator({
+      onToast: (message, kind) => this.toast(message, kind),
+    });
     this.libraryFilterPopover = query(root, '[data-library-filter-popover]');
     this.libraryFilterPopoverTitle = query(root, '[data-library-popover-title]');
     this.libraryFilterSearchWrap = query(root, '[data-library-popover-search-wrap]');
     this.libraryFilterSearchInput = query(root, '[data-library-popover-search]');
     this.libraryFilterSelectAll = query(root, '[data-library-filter-select-all]');
     this.libraryFilterList = query(root, '[data-library-popover-list]');
+    this.toolsTranscribeSelect.value = loadStoredTranscribeModel();
     this.populateSettingsForm();
 
     this.bindEvents();
@@ -781,6 +818,9 @@ export class App {
           break;
         case 'import-library':
           this.libraryInput.click();
+          break;
+        case 'pick-gen-file':
+          this.genInput.click();
           break;
         case 'open-library':
           this.openLibraryEditor();
@@ -1063,6 +1103,20 @@ export class App {
       this.ecuFileInput.value = '';
       if (!file) return;
       void this.loadEcuFile(file);
+    });
+    this.genInput.addEventListener('change', () => {
+      const file = this.genInput.files?.[0];
+      this.genInput.value = '';
+      if (!file) return;
+      void this.inputGenerator.loadFile(file);
+    });
+    this.toolsTranscribeSelect.addEventListener('change', () => {
+      saveStoredTranscribeModel(this.toolsTranscribeSelect.value);
+    });
+    onTranscribeModelChange((model) => {
+      if (this.toolsTranscribeSelect.value !== model) {
+        this.toolsTranscribeSelect.value = model;
+      }
     });
     this.libraryInput.addEventListener('change', () => {
       const file = this.libraryInput.files?.[0];

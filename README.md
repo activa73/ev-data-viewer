@@ -287,6 +287,21 @@ restent fixes.
   `Data`.
 - Détail complet d'une entrée au clic (trames envoyée/reçue, NRC, data, message…).
 
+### Panneau Outils
+
+Le bouton **Outils** de l’en-tête regroupe trois sections :
+
+- **Transcription** : qualité du modèle Whisper (Rapide/Équilibré/Précis), réglage
+  global repris par la section Transcription de la capture continue.
+- **Unités** : dictionnaire d’objets pour l’interprétation et bibliothèque de
+  formules et unités (ouvrir/modifier, exporter, importer).
+- **Générateur de fichier** : choix d’un fichier primaire (type `pids-29bit.csv`),
+  affichage dans un tableau filtrable colonne par colonne (filtres type Excel),
+  cellules éditables en cliquant dedans, puis export des seules lignes filtrées
+  au même format que le fichier primaire (même en-tête, séparateur, fins de ligne
+  et BOM). Le bouton d’export propose l’emplacement d’enregistrement via le
+  sélecteur natif du navigateur (ou une boîte de dialogue de téléchargement).
+
 ### Bibliothèque de formules et import Car Scanner (`.csp`) / PID CSV
 
 - Le bouton **Outils** de l’en-tête (ou **Ouvrir et modifier** dans
