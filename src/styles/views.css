@@ -421,3 +421,10 @@
   text-transform: lowercase;
 }
 
+
+.help-version {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}

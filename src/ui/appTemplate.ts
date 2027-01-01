@@ -1,6 +1,12 @@
 import { ECUS_FILE_ACCEPT, VEHICLE_BATTERIES, VEHICLE_COUNTRIES, VEHICLE_MODELS, VEHICLE_TRIMS, VEHICLE_VERSIONS } from '../lib/vehicleSettings';
 import { ICONS, escapeHtml } from './dom';
 
+function formatReleaseDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'date inconnue';
+  return date.toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 function optionList(values: readonly string[]): string {
   return (
     '<option value="">—</option>' +
@@ -267,6 +273,7 @@ export function renderAppTemplate(): string {
             </section>
           </div>
           <div class="modal-actions">
+            <span class="help-version" data-help-version>Version ${escapeHtml(__APP_VERSION__)} · release du ${escapeHtml(formatReleaseDateTime(__BUILD_TIME__))}</span>
             <button type="button" class="btn small primary" data-action="close-help">Fermer</button>
           </div>
         </div>
