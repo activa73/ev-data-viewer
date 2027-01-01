@@ -45,6 +45,15 @@ describe('evaluateFormula', () => {
       ok: true,
       value: 0x5a6d,
     });
+    expect(evaluateFormula('raw(0)', data)).toEqual({ ok: true, value: 0x0e });
+    expect(evaluateFormula('raw(2) * 256 + raw(3)', data)).toEqual({
+      ok: true,
+      value: 0x5a6d,
+    });
+    expect(evaluateFormula('raw + raw(3)', data)).toEqual({
+      ok: true,
+      value: 0x0e005a6d + 0x6d,
+    });
     expect(evaluateFormula('signed8(byte(0))', { raw: 0, hex: 0, dataHex: 'FF' })).toEqual({
       ok: true,
       value: -1,

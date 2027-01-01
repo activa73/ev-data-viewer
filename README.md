@@ -180,7 +180,7 @@ reliés entre eux.
   (valeur brute décimale) et `hex` (même valeur en hexadécimal) ; opérateurs
   `+ - * / % ** & | ^ << >> ~`, parenthèses, littéraux `0x…`, fonctions `abs`,
   `round(x[, n])`, `floor`, `ceil`, `trunc`, `sqrt`, `sign`, `min`, `max`,
-  `clamp(x, min, max)`, `pow`, `byte(n)` (octet `n` de `data`, 0 = premier octet),
+  `clamp(x, min, max)`, `pow`, `byte(n)` ou `raw(n)` (octet `n` de `data`, 0 = premier octet),
   `signed8(x)`, `signed16(x)`, `signed32(x)`, `float32(b0, b1, b2, b3)`. Exemples : `(raw - 300) * 0.01`,
   `(hex >> 8) & 0xFF`, `round(raw / 10, 1)`, `byte(1) * 0.4`. Une formule invalide
   affiche `Erreur` avec le détail au survol ; une ligne sans valeur brute affiche `—`.

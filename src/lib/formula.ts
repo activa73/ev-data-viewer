@@ -90,20 +90,23 @@ function resolveBytes(state: EvalState): number[] | null {
   return state.bytes;
 }
 
-const FUNCTIONS: Record<string, FunctionDef> = {
-  byte: {
-    minArgs: 1,
-    maxArgs: 1,
-    fn: ([index], state) => {
-      const bytes = resolveBytes(state);
-      if (!bytes) throw new MissingInputError();
-      const position = Math.trunc(index);
-      if (position < 0 || position >= bytes.length) {
-        throw new FormulaError(`Octet ${position + 1} absent des données.`);
-      }
-      return bytes[position];
-    },
+const byteAccessor: FunctionDef = {
+  minArgs: 1,
+  maxArgs: 1,
+  fn: ([index], state) => {
+    const bytes = resolveBytes(state);
+    if (!bytes) throw new MissingInputError();
+    const position = Math.trunc(index);
+    if (position < 0 || position >= bytes.length) {
+      throw new FormulaError(`Octet ${position + 1} absent des données.`);
+    }
+    return bytes[position];
   },
+};
+
+const FUNCTIONS: Record<string, FunctionDef> = {
+  byte: byteAccessor,
+  raw: byteAccessor,
   signed8: {
     minArgs: 1,
     maxArgs: 1,
