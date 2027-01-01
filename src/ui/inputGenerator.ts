@@ -39,7 +39,7 @@ export class InputGenerator {
   private readonly bodyEl: HTMLElement;
   private readonly colgroupEl: HTMLTableColElement;
   private readonly tableEl: HTMLTableElement;
-  private readonly ecuSummaryEl: HTMLElement;
+  private readonly ecuSummaryBlock: HTMLElement;
   private readonly ecuSummaryTitleEl: HTMLElement;
   private readonly ecuSummaryBodyEl: HTMLElement;
   private readonly clearBtn: HTMLButtonElement;
@@ -64,7 +64,7 @@ export class InputGenerator {
   private contextColumn: number | null = null;
   private hiddenColumns = new Map<number, number>();
   private ecuColumn: number | null = null;
-  private ecuFilter: string | null = null;
+  private ecuFilters = new Set<string>();
 
   constructor(private readonly callbacks: InputGeneratorCallbacks) {
     this.overlay = document.createElement('div');
@@ -80,30 +80,35 @@ export class InputGenerator {
             <span data-inputgen-summary></span>
             <span class="csp-hint">Filtrez chaque colonne avec ▾, cliquez dans une cellule pour la modifier, clic droit sur un en-tête pour masquer une colonne, puis exportez uniquement les lignes filtrées au même format que le fichier primaire.</span>
           </div>
-          <div class="library-search">
-            <input type="search" data-inputgen-search placeholder="Rechercher dans les lignes…" aria-label="Rechercher dans les lignes" />
-          </div>
         </div>
-        <div class="inputgen-ecu-summary hidden" data-inputgen-ecu-summary>
-          <div class="inputgen-ecu-summary-head">
-            <span class="inputgen-ecu-summary-title" data-inputgen-ecu-summary-title></span>
-            <span class="csp-hint">Cliquez une ligne pour filtrer le tableau ci-dessous ; recliquez-la pour tout afficher.</span>
+        <div class="inputgen-ecu-summary" data-inputgen-ecu-summary>
+          <div class="hidden" data-inputgen-ecu-block>
+            <div class="inputgen-ecu-summary-head">
+              <span class="inputgen-ecu-summary-title" data-inputgen-ecu-summary-title></span>
+              <span class="csp-hint">Cliquez une ou plusieurs lignes pour filtrer le tableau ci-dessous ; recliquez une ligne pour la retirer.</span>
+            </div>
+            <div class="inputgen-ecu-summary-wrap">
+              <table class="inputgen-ecu-table">
+                <thead>
+                  <tr>
+                    <th>ECU</th>
+                    <th>Calculateur</th>
+                    <th>Bus</th>
+                    <th>Fournisseur</th>
+                    <th>Version logicielle</th>
+                    <th>Réf. pièce / étalonnage</th>
+                    <th>Lignes</th>
+                  </tr>
+                </thead>
+                <tbody data-inputgen-ecu-summary-body></tbody>
+              </table>
+            </div>
           </div>
-          <div class="inputgen-ecu-summary-wrap">
-            <table class="inputgen-ecu-table">
-              <thead>
-                <tr>
-                  <th>ECU</th>
-                  <th>Calculateur</th>
-                  <th>Bus</th>
-                  <th>Fournisseur</th>
-                  <th>Version logicielle</th>
-                  <th>Réf. pièce / étalonnage</th>
-                  <th>Lignes</th>
-                </tr>
-              </thead>
-              <tbody data-inputgen-ecu-summary-body></tbody>
-            </table>
+          <div class="inputgen-did-list-row">
+            <span class="inputgen-ecu-summary-title">DID liste</span>
+            <div class="library-search">
+              <input type="search" data-inputgen-search placeholder="Rechercher dans les lignes…" aria-label="Rechercher dans les lignes" />
+            </div>
           </div>
         </div>
         <div class="library-table-wrap">
@@ -114,10 +119,15 @@ export class InputGenerator {
           </table>
         </div>
         <div class="modal-actions library-actions inputgen-actions">
-          <span class="csp-foot-note" data-inputgen-file></span>
-          <button type="button" class="btn small" data-inputgen-clear>Effacer les filtres</button>
-          <button type="button" class="btn small primary" data-inputgen-export>Exporter les lignes filtrées</button>
-          <button type="button" class="btn small" data-inputgen-close>Fermer</button>
+          <div class="inputgen-actions-left">
+            <span class="csp-foot-note" data-inputgen-file></span>
+          </div>
+          <div class="inputgen-actions-right">
+            <button type="button" class="btn small" data-inputgen-add-row>Ajouter une ligne</button>
+            <button type="button" class="btn small" data-inputgen-clear>Effacer les filtres</button>
+            <button type="button" class="btn small primary" data-inputgen-export>Exporter les lignes filtrées</button>
+            <button type="button" class="btn small" data-inputgen-close>Fermer</button>
+          </div>
         </div>
       </div>
     `;
@@ -127,7 +137,7 @@ export class InputGenerator {
     this.bodyEl = query(this.overlay, '[data-inputgen-body]');
     this.colgroupEl = query(this.overlay, '[data-inputgen-colgroup]');
     this.tableEl = query(this.overlay, '.inputgen-table');
-    this.ecuSummaryEl = query(this.overlay, '[data-inputgen-ecu-summary]');
+    this.ecuSummaryBlock = query(this.overlay, '[data-inputgen-ecu-block]');
     this.ecuSummaryTitleEl = query(this.overlay, '[data-inputgen-ecu-summary-title]');
     this.ecuSummaryBodyEl = query(this.overlay, '[data-inputgen-ecu-summary-body]');
     this.clearBtn = query(this.overlay, '[data-inputgen-clear]');
@@ -192,7 +202,7 @@ export class InputGenerator {
       this.visibleColumns = table.header.map((_, index) => index);
       this.columnWidths = this.computeColumnWidths(table);
       this.hiddenColumns = new Map();
-      this.ecuFilter = null;
+      this.ecuFilters = new Set();
       this.ecuColumn = table.header.findIndex((label) => label.trim().toLowerCase() === 'ecu');
       if (this.ecuColumn < 0) this.ecuColumn = null;
       this.renderEcuSummary();
@@ -232,13 +242,20 @@ export class InputGenerator {
       const ecuRow = target.closest<HTMLElement>('[data-inputgen-ecu-row]');
       if (ecuRow) {
         const value = ecuRow.dataset.inputgenEcuRow ?? '';
-        this.ecuFilter = this.ecuFilter === value ? null : value;
+        if (this.ecuFilters.has(value)) this.ecuFilters.delete(value);
+        else this.ecuFilters.add(value);
         this.renderEcuSummary();
         this.renderTable();
         return;
       }
+      if (target.closest('[data-inputgen-add-row]')) {
+        this.addRow();
+        return;
+      }
       if (target.closest('[data-inputgen-clear]')) {
         this.filters.clear();
+        this.ecuFilters.clear();
+        this.renderEcuSummary();
         this.renderTable();
         return;
       }
@@ -495,8 +512,8 @@ export class InputGenerator {
       if (!allowedRows.has(row)) return;
       if (
         this.ecuColumn != null &&
-        this.ecuFilter != null &&
-        (row[this.ecuColumn] ?? '') !== this.ecuFilter
+        this.ecuFilters.size > 0 &&
+        !this.ecuFilters.has(row[this.ecuColumn] ?? '')
       ) {
         return;
       }
@@ -536,16 +553,34 @@ export class InputGenerator {
       .find((entry) => normalizeEcuAddress(entry.address) === key);
   }
 
+  private addRow(): void {
+    const table = this.tableData;
+    if (!table) return;
+    table.rows.push(new Array<string>(table.header.length).fill(''));
+    this.filters.clear();
+    this.ecuFilters.clear();
+    const search = this.overlay.querySelector<HTMLInputElement>('[data-inputgen-search]');
+    if (search) search.value = '';
+    this.renderEcuSummary();
+    this.renderHead(table);
+    this.renderTable();
+    const rows = this.bodyEl.querySelectorAll<HTMLElement>('tr');
+    const last = rows[rows.length - 1];
+    const firstCell = last?.querySelector<HTMLElement>('td[data-inputgen-cell]');
+    last?.scrollIntoView({ block: 'nearest' });
+    firstCell?.focus();
+  }
+
   private renderEcuSummary(): void {
     const table = this.tableData;
     this.ecuSummaryBodyEl.replaceChildren();
     if (!table || this.ecuColumn == null) {
-      this.ecuSummaryEl.classList.add('hidden');
+      this.ecuSummaryBlock.classList.add('hidden');
       return;
     }
     const values = inputColumnValues(table, this.ecuColumn);
     if (values.length === 0) {
-      this.ecuSummaryEl.classList.add('hidden');
+      this.ecuSummaryBlock.classList.add('hidden');
       return;
     }
     const counts = new Map<string, number>();
@@ -561,7 +596,7 @@ export class InputGenerator {
       tr.dataset.inputgenEcuRow = value;
       tr.tabIndex = 0;
       tr.className = 'inputgen-ecu-row';
-      if (this.ecuFilter === value) tr.classList.add('selected');
+      if (this.ecuFilters.has(value)) tr.classList.add('selected');
       tr.title = `Filtrer le tableau sur l’ECU ${value || '(vide)'}`;
       const cells = [
         value || '(vide)',
@@ -582,14 +617,15 @@ export class InputGenerator {
       tr.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
-        this.ecuFilter = this.ecuFilter === value ? null : value;
+        if (this.ecuFilters.has(value)) this.ecuFilters.delete(value);
+        else this.ecuFilters.add(value);
         this.renderEcuSummary();
         this.renderTable();
       });
       fragment.appendChild(tr);
     }
     this.ecuSummaryBodyEl.appendChild(fragment);
-    this.ecuSummaryEl.classList.remove('hidden');
+    this.ecuSummaryBlock.classList.remove('hidden');
   }
 
   private renderTable(): void {
@@ -616,7 +652,7 @@ export class InputGenerator {
     }
     this.bodyEl.replaceChildren(fragment);
     this.updateSummary(entries.length);
-    this.clearBtn.disabled = this.filters.size === 0;
+    this.clearBtn.disabled = this.filters.size === 0 && this.ecuFilters.size === 0;
     this.exportBtn.disabled = entries.length === 0;
   }
 

@@ -2397,13 +2397,13 @@ select {
 
 .inputgen-overlay {
   z-index: 350;
-  padding: 8px;
+  padding: 4px;
 }
 
 .inputgen-card {
   width: 100%;
   max-width: none;
-  height: calc(100vh - 16px);
+  height: calc(100vh - 8px);
 }
 
 .inputgen-table {
@@ -2481,9 +2481,34 @@ select {
   z-index: 410;
 }
 
+.inputgen-actions {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.inputgen-actions-left,
+.inputgen-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inputgen-actions-left {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+
+.inputgen-actions-right {
+  flex: none;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
 .inputgen-ecu-summary {
   flex: none;
-  padding: 8px 14px 10px;
+  padding: 6px 14px 8px;
   border-bottom: 1px solid var(--border-soft);
   background: var(--bg-panel-2);
 }
@@ -2492,8 +2517,10 @@ select {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  justify-content: flex-start;
   gap: 10px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
+  text-align: left;
 }
 
 .inputgen-ecu-summary-title {
@@ -2502,11 +2529,22 @@ select {
   font-weight: 600;
 }
 
+.inputgen-did-list-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.inputgen-did-list-row .library-search {
+  margin-left: auto;
+}
+
 .inputgen-ecu-summary-wrap {
   overflow-x: auto;
-  max-height: 190px;
   width: fit-content;
   max-width: 100%;
+  margin: 0;
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: var(--bg-panel);
@@ -2515,14 +2553,15 @@ select {
 .inputgen-ecu-table {
   width: auto;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 1.25;
 }
 
 .inputgen-ecu-table th,
 .inputgen-ecu-table td {
-  padding: 4px 7px;
+  padding: 2px 6px;
   border-bottom: 1px solid var(--border-soft);
-  text-align: left;
+  text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2530,35 +2569,34 @@ select {
 
 .inputgen-ecu-table th:nth-child(1),
 .inputgen-ecu-table td:nth-child(1) {
-  max-width: 72px;
+  max-width: 60px;
 }
 
 .inputgen-ecu-table th:nth-child(2),
 .inputgen-ecu-table td:nth-child(2) {
-  max-width: 150px;
+  max-width: 130px;
 }
 
 .inputgen-ecu-table th:nth-child(3),
 .inputgen-ecu-table td:nth-child(3) {
-  max-width: 64px;
+  max-width: 50px;
 }
 
 .inputgen-ecu-table th:nth-child(4),
 .inputgen-ecu-table td:nth-child(4),
 .inputgen-ecu-table th:nth-child(5),
 .inputgen-ecu-table td:nth-child(5) {
-  max-width: 105px;
+  max-width: 90px;
 }
 
 .inputgen-ecu-table th:nth-child(6),
 .inputgen-ecu-table td:nth-child(6) {
-  max-width: 145px;
+  max-width: 120px;
 }
 
 .inputgen-ecu-table th:nth-child(7),
 .inputgen-ecu-table td:nth-child(7) {
-  max-width: 48px;
-  text-align: right;
+  max-width: 42px;
 }
 
 .inputgen-ecu-table th {

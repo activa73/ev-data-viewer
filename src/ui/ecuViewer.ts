@@ -113,6 +113,10 @@ export class EcuViewer {
         else this.openPopover(column, filterBtn);
         return;
       }
+      if (target.closest('[data-ecu-add-row]')) {
+        this.addEntry();
+        return;
+      }
       if (target.closest('[data-ecu-clear-filters]')) {
         this.filters = ECU_COLUMNS.map(() => null);
         this.closePopover();
@@ -216,6 +220,27 @@ export class EcuViewer {
     if (entry[key] === value) return;
     entry[key] = value;
     this.callbacks.onEntriesChange(this.entries.map((item) => ({ ...item })));
+  }
+
+  private addEntry(): void {
+    this.entries.push({
+      name: '',
+      address: '',
+      bus: '',
+      supplier: '',
+      softwareVersion: '',
+      partNumber: '',
+    });
+    this.filters = ECU_COLUMNS.map(() => null);
+    this.closePopover();
+    this.callbacks.onEntriesChange(this.entries.map((item) => ({ ...item })));
+    this.renderHead();
+    this.renderBody();
+    const rows = this.bodyEl.querySelectorAll<HTMLElement>('tr');
+    const last = rows[rows.length - 1];
+    const firstCell = last?.querySelector<HTMLElement>('td[data-ecu-cell]');
+    last?.scrollIntoView({ block: 'nearest' });
+    firstCell?.focus();
   }
 
   private filteredIndices(): number[] {

@@ -501,6 +501,7 @@ export class App {
               <div class="ecu-viewer-head">
                 <h4 data-ecu-viewer-title>Calculateurs</h4>
                 <div class="ecu-viewer-actions">
+                  <button type="button" class="btn small" data-ecu-add-row>Ajouter une ligne</button>
                   <button type="button" class="btn small" data-ecu-clear-filters disabled>Effacer les filtres</button>
                   <button type="button" class="btn small" data-ecu-export>Exporter (.txt)</button>
                   <button type="button" class="btn small" data-action="close-ecu-viewer">Retour</button>

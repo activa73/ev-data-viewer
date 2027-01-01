@@ -299,19 +299,20 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
 - **Calculateur (ECU)** : ouverture d’un fichier des calculateurs (`.txt` généré
   par OBD Scanner), affichage dans un tableau élargi sans scroll horizontal
   (nom, adresse/CAN, bus, fournisseur, version logicielle, référence pièce),
-  filtres par colonne (▾), cellules éditables en cliquant dedans (modifications
-  enregistrées localement) et export `.txt` réimportable via le bouton
-  « Choisir un fichier ECU ».
+  filtres par colonne (▾), cellules éditables en cliquant dedans, bouton
+  « Ajouter une ligne » (modifications enregistrées localement) et export `.txt`
+  réimportable via le bouton « Choisir un fichier ECU ».
 - **Générateur de fichier** : choix d’un fichier primaire (type `pids-29bit.csv`),
   affichage plein écran dans un tableau filtrable colonne par colonne (filtres
   type Excel), tableau récapitulatif des calculateurs présents dans le fichier
   (colonne `ecu`) enrichi avec les informations de la section Calculateur (ECU)
   — nom, bus, fournisseur, version logicielle, référence pièce, nombre de lignes
-  — dont les lignes sont sélectionnables pour filtrer le tableau principal,
+  — dont une ou plusieurs lignes peuvent être sélectionnées pour filtrer le tableau principal,
   largeurs de colonnes ajustées automatiquement et redimensionnables
   (poignée sur le bord droit de chaque en-tête), colonnes réordonnables par
   glisser-déposer, masquage d’une colonne par clic droit sur son en-tête (avec
-  option pour tout réafficher), cellules éditables en cliquant dedans, puis export des seules
+  option pour tout réafficher), cellules éditables en cliquant dedans, bouton
+  « Ajouter une ligne » pour ajouter un DID, puis export des seules
   lignes filtrées au même format que le fichier primaire (même en-tête, ordre des
   colonnes, séparateur, fins de ligne et BOM — l’ordre d’affichage et les largeurs
   ne modifient pas l’export). Le bouton d’export propose l’emplacement
