@@ -50,7 +50,7 @@ async function getGenerator(id: number): Promise<Generator> {
 ctx.onmessage = async (event) => {
   const { id, messages } = event.data;
   try {
-    ctx.postMessage({ id, type: 'status', label: 'Chargement du modèle IA local (Qwen2.5 0.5B)…' });
+    ctx.postMessage({ id, type: 'status', label: 'Chargement du modèle IA local (Qwen2.5 1.5B)…' });
     const generator = await getGenerator(id);
     ctx.postMessage({ id, type: 'status', label: 'Génération de l’analyse IA locale…' });
     let tokens = 0;
@@ -66,7 +66,7 @@ ctx.onmessage = async (event) => {
       callback_function: () => undefined,
     });
     const output = await generator(messages, {
-      max_new_tokens: 900,
+      max_new_tokens: 1250,
       do_sample: false,
       repetition_penalty: 1.05,
       streamer,

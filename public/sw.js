@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ev-data-viewer-v0.8.1';
+const CACHE_NAME = 'ev-data-viewer-v0.9.0';
 const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {

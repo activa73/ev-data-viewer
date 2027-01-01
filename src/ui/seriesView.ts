@@ -285,6 +285,9 @@ export class SeriesView {
   private readonly transcriptEl: HTMLElement;
   private readonly interpretationWrap: HTMLElement;
   private readonly interpretationStatusEl: HTMLElement;
+  private readonly aiProgressEl: HTMLElement;
+  private readonly aiProgressBarEl: HTMLElement;
+  private readonly aiProgressLabelEl: HTMLElement;
   private readonly interpretationSynthesisEl: HTMLElement;
   private readonly interpretationEl: HTMLTextAreaElement;
   private readonly transcriptToggleBtn: HTMLButtonElement;
@@ -404,6 +407,9 @@ export class SeriesView {
     this.transcriptEl = query(container, '[data-transcript]');
     this.interpretationWrap = query(container, '[data-interpretation-wrap]');
     this.interpretationStatusEl = query(container, '[data-interpretation-status]');
+    this.aiProgressEl = query(container, '[data-ai-progress]');
+    this.aiProgressBarEl = query(container, '[data-ai-progress-bar]');
+    this.aiProgressLabelEl = query(container, '[data-ai-progress-label]');
     this.interpretationSynthesisEl = query(
       container,
       '[data-interpretation-synthesis]',
@@ -2990,6 +2996,7 @@ export class SeriesView {
     this.interpretationWrap.classList.add('hidden');
     this.interpretationStatusEl.textContent = '';
     this.interpretationStatusEl.classList.add('hidden');
+    this.hideAiProgress();
     this.interpretationSynthesisEl.classList.add('hidden');
     this.interpretationSynthesisEl.replaceChildren();
     this.exportInterpretationBtn.disabled = true;
@@ -3157,6 +3164,7 @@ export class SeriesView {
     this.interpretationWrap.classList.remove('hidden');
     this.interpretationStatusEl.textContent = '';
     this.interpretationStatusEl.classList.add('hidden');
+    this.hideAiProgress();
     this.exportInterpretationBtn.disabled = false;
     this.interpretationEl.title = `${fileName} — cliquez sur une ligne horodatée pour positionner la lecture et la carte GPS`;
     this.setAnalysisSectionCollapsed('interpretation', false);
@@ -3350,6 +3358,32 @@ export class SeriesView {
     });
   }
 
+  private setAiProgress(percent: number | null): void {
+    const progress = this.aiProgressEl;
+    progress.classList.remove('hidden');
+    if (percent == null || !Number.isFinite(percent)) {
+      progress.classList.add('indeterminate');
+      progress.removeAttribute('aria-valuenow');
+      progress.setAttribute('aria-valuetext', 'En cours');
+      this.aiProgressBarEl.style.width = '';
+      this.aiProgressLabelEl.textContent = '…';
+      return;
+    }
+    const clamped = clamp(Math.round(percent), 0, 100);
+    progress.classList.remove('indeterminate');
+    progress.setAttribute('aria-valuenow', String(clamped));
+    progress.setAttribute('aria-valuetext', `${clamped} %`);
+    this.aiProgressBarEl.style.width = `${clamped}%`;
+    this.aiProgressLabelEl.textContent = `${clamped} %`;
+  }
+
+  private hideAiProgress(): void {
+    this.aiProgressEl.classList.add('hidden');
+    this.aiProgressEl.classList.remove('indeterminate');
+    this.aiProgressBarEl.style.width = '0%';
+    this.aiProgressLabelEl.textContent = '0 %';
+  }
+
   private async runAiInterpretation(): Promise<void> {
     const series = this.series;
     if (!series || this.aiInterpretRunning) return;
@@ -3379,6 +3413,7 @@ export class SeriesView {
     this.setAnalysisSectionCollapsed('interpretation', false);
     this.interpretationStatusEl.textContent = 'Préparation des faits pour l’analyse IA locale…';
     this.interpretationStatusEl.classList.remove('hidden');
+    this.setAiProgress(null);
     const started = performance.now();
     try {
       const messages = buildAiInterpretationMessages(
@@ -3390,6 +3425,11 @@ export class SeriesView {
       const aiText = await generateAiInterpretation(messages, (progress) => {
         if (this.destroyed) return;
         this.setText(this.interpretationStatusEl, progress.label);
+        if (progress.phase === 'model' && progress.progress != null) {
+          this.setAiProgress(progress.progress);
+        } else {
+          this.setAiProgress(null);
+        }
       });
       if (this.destroyed) return;
       const merged = mergeAiInterpretation(result.text, aiText);
@@ -3399,6 +3439,7 @@ export class SeriesView {
       this.interpretationEl.value = merged;
       this.renderInterpretationSynthesis(result);
       this.interpretationWrap.classList.remove('hidden');
+      this.hideAiProgress();
       this.interpretationStatusEl.textContent = `Analyse IA locale terminée · ${durationLabel}.`;
       this.interpretationStatusEl.classList.remove('hidden');
       this.exportInterpretationBtn.disabled = false;
@@ -3411,6 +3452,7 @@ export class SeriesView {
       this.interpretationEl.value = result.text;
       this.renderInterpretationSynthesis(result);
       this.interpretationWrap.classList.remove('hidden');
+      this.hideAiProgress();
       this.interpretationStatusEl.textContent = `Analyse IA indisponible (${message}) — interprétation déterministe affichée.`;
       this.interpretationStatusEl.classList.remove('hidden');
       this.exportInterpretationBtn.disabled = false;

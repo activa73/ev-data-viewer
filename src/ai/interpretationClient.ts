@@ -34,7 +34,7 @@ function formatModelName(file: string): string {
   return name.replace(/\.onnx.*$/i, '');
 }
 
-/** Lance l'analyse IA locale via le worker transformers.js (Qwen2.5 0.5B). */
+/** Lance l'analyse IA locale via le worker transformers.js (Qwen2.5 1.5B). */
 export function generateAiInterpretation(
   messages: AiChatMessage[],
   onProgress: (progress: AiInterpretationProgress) => void,

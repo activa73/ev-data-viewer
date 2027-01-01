@@ -3,7 +3,7 @@ import { formatClock } from './time';
 import type { TranscriptSegment } from './transcript';
 import type { SeriesData } from './types';
 
-export const AI_INTERPRETATION_MODEL = 'onnx-community/Qwen2.5-0.5B-Instruct';
+export const AI_INTERPRETATION_MODEL = 'onnx-community/Qwen2.5-1.5B-Instruct';
 
 export interface AiChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -32,6 +32,19 @@ export function buildAiInterpretationMessages(
   const lines: string[] = [];
   const durationSec = series.durationMs / 1000;
   const rate = durationSec > 0 ? series.rows.length / durationSec : 0;
+  lines.push('MISSION');
+  lines.push(
+    'Produire une analyse technique exploitable de cette capture OBD EV Data : identifier les relations causales probables entre les annonces du conducteur, les réactions des calculateurs et les paramètres analogiques/GPS, puis formuler des hypothèses de diagnostic classées et vérifiables. Ne pas se contenter de résumer les faits : interpréter, relier, prioriser et signaler les limites.',
+  );
+  lines.push('');
+  lines.push('MÉTHODE ATTENDUE');
+  lines.push('- Appuie chaque affirmation importante sur un fait fourni (horodatage, ECU/DID, valeur, delta).');
+  lines.push('- Regroupe les changements qui concernent un même système ou une même action.');
+  lines.push('- Distingue [FAIT], [INTERPRÉTATION] et [HYPOTHÈSE À VÉRIFIER] ; classe les hypothèses par plausibilité.');
+  lines.push('- Explique les latences, les actions sans effet, les changements non annoncés et les corrélations entre paramètres.');
+  lines.push('- Si les données sont insuffisantes ou ambiguës, dis-le explicitement au lieu d’inventer.');
+  lines.push('- Ne recopie pas mot à mot la synthèse déterministe de référence.');
+  lines.push('');
   lines.push('FAITS STRUCTURÉS DE LA CAPTURE OBD');
   lines.push(
     `Fichier: ${series.fileName} | durée: ${formatClock(durationSec)} | mesures: ${series.rows.length} | paramètres: ${series.parameters.length} | cadence: ${formatNumberFr(rate, 1)} mesures/s`,
@@ -175,26 +188,89 @@ export function buildAiInterpretationMessages(
   }
 
   lines.push('');
+  lines.push('INDICES PRIORITAIRES POUR L’ANALYSE');
+  const transitionCounts = new Map<string, number>();
+  for (const transition of result.transitions) {
+    const key = transition.parameterLabel;
+    transitionCounts.set(key, (transitionCounts.get(key) ?? 0) + 1);
+  }
+  const mostActive = [...transitionCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 12);
+  if (mostActive.length > 0) {
+    lines.push(
+      `- Paramètres les plus actifs (nb transitions) : ${mostActive
+        .map(([label, count]) => `${clip(label, 70)} (${count})`)
+        .join(' ; ')}`,
+    );
+  }
+  const impactCounts = new Map<string, { count: number; maxAbsDelta: number }>();
+  for (const impact of result.analogImpacts) {
+    const current = impactCounts.get(impact.parameterLabel) ?? { count: 0, maxAbsDelta: 0 };
+    current.count += 1;
+    current.maxAbsDelta = Math.max(current.maxAbsDelta, Math.abs(impact.delta));
+    impactCounts.set(impact.parameterLabel, current);
+  }
+  const mostImpacted = [...impactCounts.entries()]
+    .sort((a, b) => b[1].maxAbsDelta - a[1].maxAbsDelta)
+    .slice(0, 10);
+  if (mostImpacted.length > 0) {
+    lines.push(
+      `- Paramètres analogiques les plus impactés : ${mostImpacted
+        .map(
+          ([label, info]) =>
+            `${clip(label, 70)} (${info.count} impact(s), Δmax ${formatNumberFr(info.maxAbsDelta)})`,
+        )
+        .join(' ; ')}`,
+    );
+  }
+  const unmatchedActions = result.actions.filter(
+    (action) => !action.negated && !matchByAction.has(action),
+  );
+  if (unmatchedActions.length > 0) {
+    lines.push(
+      `- Annonces sans association retenue : ${unmatchedActions.length} — ${unmatchedActions
+        .slice(0, 10)
+        .map((action) => `${formatClock(action.timeSec)} « ${clip(action.segmentText, 70)} »`)
+        .join(' ; ')}`,
+    );
+  }
+  if (result.unexplainedTransitions.length > 0) {
+    lines.push(
+      `- Transitions sans annonce : ${result.unexplainedTransitions.length} — ${result.unexplainedTransitions
+        .slice(0, 12)
+        .map(
+          (transition) =>
+            `${formatClock(transition.timeSec)} ${clip(transition.parameterLabel, 60)} ${clip(transition.from, 12)}→${clip(transition.to, 12)}`,
+        )
+        .join(' ; ')}`,
+    );
+  }
+  lines.push('');
   lines.push('SYNTHÈSE DÉTERMINISTE DE RÉFÉRENCE (à approfondir, pas à recopier mot à mot)');
   lines.push(clip(result.narrative, 2500));
 
-  const facts = lines.join('\n').slice(0, 22000);
+  const facts = lines.join('\n').slice(0, 24000);
   const systemPrompt = [
-    'Tu es un ingénieur diagnostic automobile et analyste de données spécialisé dans les véhicules électriques (Renault 5 E-Tech et plateformes compatibles OBD/CAN).',
-    'Tu analyses une capture OBD EV Data (trames UDS, calculateurs, DID, transcript vocal synchronisé, GPS).',
+    'Tu es un ingénieur diagnostic automobile senior et data analyst spécialisé dans les véhicules électriques (Renault 5 E-Tech, OBD UDS, CAN, captures EV Data).',
+    'Tu dois transformer des faits bruts en une analyse technique utile, causale et nuancée, pas en simple résumé.',
     'Règles strictes :',
-    '- Utilise uniquement les faits fournis ci-dessous ; n’invente jamais de valeur, de DID, d’événement ni d’horaire.',
-    '- Cite les horodatages exacts (mm:ss.mmm) pour chaque affirmation importante.',
-    '- Distingue clairement les faits observés, les interprétations probables et les hypothèses à vérifier.',
-    '- Explique les relations causales probables entre les annonces du conducteur, les changements OBD, les variations analogiques, le régime/la vitesse et les arrêts GPS.',
-    '- Signale les incohérences, les associations ambiguës, les annonces sans effet, les changements non annoncés et les limites de l’analyse.',
-    '- Réponds en français, en texte clair structuré avec les rubriques suivantes :',
-    '1. Résumé exécutif',
+    '- Utilise uniquement les faits fournis ci-dessous ; n’invente jamais de valeur, de DID, d’événement, de cause ni d’horaire.',
+    '- Chaque affirmation importante doit citer un horodatage exact (mm:ss.mmm) et, si utile, l’ECU/DID et les valeurs avant/après.',
+    '- Distingue explicitement les faits observés [FAIT], les interprétations [INTERPRÉTATION] et les hypothèses [HYPOTHÈSE].',
+    '- Relie les annonces du conducteur aux réactions des calculateurs, aux variations analogiques, aux états, aux latences et au contexte GPS (arrêt/roulage).',
+    '- Analyse aussi les paramètres qui réagissent ensemble, les annonces sans effet, les changements non annoncés et les associations ambiguës.',
+    '- Classe les hypothèses par plausibilité (forte/moyenne/faible) et propose pour chacune un moyen simple de la vérifier.',
+    '- Ne recopie pas la synthèse déterministe ; apporte une vraie valeur d’analyse et de diagnostic.',
+    '- Si les preuves sont insuffisantes, dis-le clairement.',
+    'Réponds en français, en texte structuré avec exactement ces rubriques :',
+    '1. Résumé exécutif (3 à 5 conclusions hiérarchisées)',
     '2. Chronologie causale détaillée',
     '3. Relations entre paramètres et impacts analogiques',
-    '4. Anomalies et points à vérifier',
-    '5. Conclusion technique et limites',
-    '- Sois précis, technique et concis (700 mots maximum).',
+    '4. Anomalies, incohérences et points à vérifier',
+    '5. Hypothèses de diagnostic classées',
+    '6. Conclusion technique et limites',
+    'Longueur cible : 600 à 900 mots. Style précis, technique, sans remplissage.',
   ].join('\n');
 
   return [

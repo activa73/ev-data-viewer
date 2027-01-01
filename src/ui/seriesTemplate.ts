@@ -301,12 +301,18 @@ export function renderSeriesTemplate(): string {
               </div>
               <div class="analysis-actions">
                 <button type="button" class="btn small primary" data-action="interpret" disabled title="Interpréter le test à partir des données et du transcript">Interpréter</button>
-                <button type="button" class="btn small" data-action="interpret-ai" disabled title="Analyse locale par IA (Qwen2.5 0.5B téléchargé à la demande)">Analyse IA</button>
+                <button type="button" class="btn small" data-action="interpret-ai" disabled title="Analyse locale par IA (Qwen2.5 1.5B téléchargé à la demande)">Analyse IA</button>
                 <button type="button" class="btn small" data-action="export-interpretation" disabled title="Exporter le rapport d’interprétation">Export Interprétation</button>
               </div>
             </div>
             <div class="analysis-section-body hidden" id="analysis-interpretation-body" data-interpretation-body>
-              <div class="analysis-status hidden" data-interpretation-status></div>
+              <div class="analysis-status-row">
+                <div class="analysis-status hidden" data-interpretation-status></div>
+                <div class="transcript-progress hidden" data-ai-progress role="progressbar" aria-label="Progression de l’analyse IA" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <div class="transcript-progress-track"><div class="transcript-progress-bar" data-ai-progress-bar></div></div>
+                  <span class="transcript-progress-label mono" data-ai-progress-label>0 %</span>
+                </div>
+              </div>
               <div class="interpretation-wrap hidden" data-interpretation-wrap>
                 <div class="interpretation-hint">Cliquez sur une ligne horodatée du rapport ou sur une carte ci-dessous pour positionner la lecture et la carte GPS.</div>
                 <div class="interpretation-synthesis hidden" data-interpretation-synthesis></div>
