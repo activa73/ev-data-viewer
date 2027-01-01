@@ -100,6 +100,19 @@ export interface AnalogSummary {
   unit: string;
 }
 
+export interface ParameterCorrelation {
+  keyA: string;
+  labelA: string;
+  parameterDidA: string;
+  nameA: string;
+  keyB: string;
+  labelB: string;
+  parameterDidB: string;
+  nameB: string;
+  coefficient: number;
+  sampleCount: number;
+}
+
 export interface AnalogImpact {
   timeSec: number;
   actionKind: ActionKind;
@@ -173,6 +186,8 @@ export interface InterpretationResult {
   matches: InterpretationMatch[];
   analogSummaries: AnalogSummary[];
   analogImpacts: AnalogImpact[];
+  analogCorrelations: ParameterCorrelation[];
+  simultaneousGroups: DetectedTransition[][];
   stateSummaries: StateSummary[];
   latencies: LatencyStat[];
   gpsStops: GpsStop[];
@@ -194,6 +209,8 @@ const ANALOG_AFTER_SEC = 10;
 const GPS_STOP_SPEED_MPS = 1 / 3.6;
 const GPS_STOP_MIN_SEC = 3;
 const SIMULTANEOUS_WINDOW_SEC = 0.75;
+const CORRELATION_MIN_ABS = 0.65;
+const CORRELATION_MIN_SAMPLES = 8;
 
 const ACTION_RE =
   /\b(?:on|off|allume\w*|allum[ée]\w*|[eé]teins?|[eé]teint\w*|[eé]teindre|eteins?|eteint\w*|coupe\w*|active\w*|désactive\w*|desactive\w*|ouvre\w*|ferme\w*|arrête\w*|arrete\w*|monte\w*|augmente\w*|baisse\w*|diminue\w*|stop|marche|pousse\w*|regle\w*|mets|met|mettre|passe|branch\w*|d[eé]branch\w*|verrouill\w*|d[eé]verrouill\w*|enclench\w*|d[eé]senclench\w*|klaxonn\w*|acc[eé]l[eè]r\w*|freine\w*|freiner|ralenti\w*|braqu\w*|s[eé]lectionn\w*|choisi\w*|appui\w*|rel[aâ]ch\w*|d[eé]clench\w*|d[eé]marre\w*)\b/gi;
@@ -1047,6 +1064,130 @@ function computeStateSummary(
   };
 }
 
+function interpolateSample(
+  samples: ReadonlyArray<{ timeSec: number; value: number }>,
+  timeSec: number,
+): number | null {
+  if (samples.length === 0) return null;
+  if (timeSec < samples[0].timeSec || timeSec > samples[samples.length - 1].timeSec) {
+    return null;
+  }
+  let low = 0;
+  let high = samples.length - 1;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (samples[mid].timeSec < timeSec) low = mid + 1;
+    else high = mid;
+  }
+  const after = samples[low];
+  if (after.timeSec === timeSec) return after.value;
+  const before = samples[Math.max(0, low - 1)];
+  const span = after.timeSec - before.timeSec;
+  if (!(span > 0)) return after.value;
+  const ratio = (timeSec - before.timeSec) / span;
+  return before.value + (after.value - before.value) * ratio;
+}
+
+function correlationStrengthLabel(coefficient: number): string {
+  const abs = Math.abs(coefficient);
+  const strength = abs >= 0.85 ? 'très forte' : abs >= 0.7 ? 'forte' : 'modérée';
+  const direction = coefficient >= 0 ? 'positive' : 'négative';
+  return `${strength} ${direction}`;
+}
+
+function computeAnalogCorrelations(
+  numericSeriesByKey: Map<string, Array<{ timeSec: number; value: number }>>,
+  parameterMetaByKey: Map<
+    string,
+    { label: string; parameterDid: string; name: string; unit: string }
+  >,
+  analogKeys: Set<string>,
+): ParameterCorrelation[] {
+  const candidates: Array<{
+    key: string;
+    meta: { label: string; parameterDid: string; name: string; unit: string };
+    samples: Array<{ timeSec: number; value: number }>;
+  }> = [];
+  for (const key of analogKeys) {
+    const meta = parameterMetaByKey.get(key);
+    const raw = numericSeriesByKey.get(key);
+    if (!meta || !raw || raw.length < 4) continue;
+    const samples = [...raw].sort((a, b) => a.timeSec - b.timeSec);
+    let min = Number.POSITIVE_INFINITY;
+    let max = Number.NEGATIVE_INFINITY;
+    for (const sample of samples) {
+      if (sample.value < min) min = sample.value;
+      if (sample.value > max) max = sample.value;
+    }
+    if (!(max > min)) continue;
+    candidates.push({ key, meta, samples });
+  }
+  candidates.sort((a, b) => {
+    const rangeA =
+      Math.max(...a.samples.map((sample) => sample.value)) -
+      Math.min(...a.samples.map((sample) => sample.value));
+    const rangeB =
+      Math.max(...b.samples.map((sample) => sample.value)) -
+      Math.min(...b.samples.map((sample) => sample.value));
+    return rangeB - rangeA;
+  });
+  const limited = candidates.slice(0, 40);
+  const correlations: ParameterCorrelation[] = [];
+  for (let i = 0; i < limited.length; i++) {
+    for (let j = i + 1; j < limited.length; j++) {
+      const a = limited[i];
+      const b = limited[j];
+      const start = Math.max(a.samples[0].timeSec, b.samples[0].timeSec);
+      const end = Math.min(
+        a.samples[a.samples.length - 1].timeSec,
+        b.samples[b.samples.length - 1].timeSec,
+      );
+      if (!(end > start)) continue;
+      const count = Math.min(120, Math.max(20, Math.round((end - start) * 4)));
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (let index = 0; index < count; index++) {
+        const timeSec = start + ((end - start) * index) / Math.max(1, count - 1);
+        const va = interpolateSample(a.samples, timeSec);
+        const vb = interpolateSample(b.samples, timeSec);
+        if (va == null || vb == null || !Number.isFinite(va) || !Number.isFinite(vb)) continue;
+        xs.push(va);
+        ys.push(vb);
+      }
+      if (xs.length < CORRELATION_MIN_SAMPLES) continue;
+      const meanX = xs.reduce((sum, value) => sum + value, 0) / xs.length;
+      const meanY = ys.reduce((sum, value) => sum + value, 0) / ys.length;
+      let covariance = 0;
+      let varianceX = 0;
+      let varianceY = 0;
+      for (let index = 0; index < xs.length; index++) {
+        const dx = xs[index] - meanX;
+        const dy = ys[index] - meanY;
+        covariance += dx * dy;
+        varianceX += dx * dx;
+        varianceY += dy * dy;
+      }
+      if (varianceX <= 0 || varianceY <= 0) continue;
+      const coefficient = covariance / Math.sqrt(varianceX * varianceY);
+      if (!Number.isFinite(coefficient) || Math.abs(coefficient) < CORRELATION_MIN_ABS) continue;
+      correlations.push({
+        keyA: a.key,
+        labelA: a.meta.label,
+        parameterDidA: a.meta.parameterDid,
+        nameA: a.meta.name,
+        keyB: b.key,
+        labelB: b.meta.label,
+        parameterDidB: b.meta.parameterDid,
+        nameB: b.meta.name,
+        coefficient: Math.round(coefficient * 1000) / 1000,
+        sampleCount: xs.length,
+      });
+    }
+  }
+  correlations.sort((a, b) => Math.abs(b.coefficient) - Math.abs(a.coefficient));
+  return correlations.slice(0, 15);
+}
+
 function computeAnalogImpacts(
   actions: DetectedAction[],
   numericSeriesByKey: Map<string, Array<{ timeSec: number; value: number }>>,
@@ -1369,6 +1510,11 @@ export function buildInterpretation(
     parameterMetaByKey,
     analogKeys,
   );
+  const analogCorrelations = computeAnalogCorrelations(
+    numericSeriesByKey,
+    parameterMetaByKey,
+    analogKeys,
+  );
 
   const gps = context.gps ?? null;
   const gpsOffsetSec = gps?.offsetSec ?? 0;
@@ -1505,6 +1651,11 @@ export function buildInterpretation(
   if (simultaneousGroups.length > 0) {
     narrativeSentences.push(
       `${simultaneousGroups.length} groupe(s) de changements simultanés entre paramètres ont été repérés (corrélations possibles).`,
+    );
+  }
+  if (analogCorrelations.length > 0) {
+    narrativeSentences.push(
+      `${analogCorrelations.length} corrélation(s) forte(s) entre paramètres analogiques ont été mesurées (statistiques, sans preuve de causalité).`,
     );
   }
   if (gps && gps.track.hasTimestamps) {
@@ -1704,6 +1855,19 @@ export function buildInterpretation(
     if (hidden > 0) lines.push(`- … et ${hidden} autre(s) groupe(s) simultané(s).`);
   }
   lines.push('');
+  lines.push('Corrélations entre paramètres (courbes analogiques)');
+  if (analogCorrelations.length === 0) {
+    lines.push("- Aucune corrélation forte (|r| ≥ 0,65) détectée entre paramètres analogiques.");
+  } else {
+    for (const correlation of analogCorrelations) {
+      const sign = correlation.coefficient >= 0 ? '+' : '';
+      lines.push(
+        `- ${correlation.parameterDidA} ${correlation.nameA} ↔ ${correlation.parameterDidB} ${correlation.nameB} : r = ${sign}${correlation.coefficient.toFixed(2).replace('.', ',')} (${correlationStrengthLabel(correlation.coefficient)}, n=${correlation.sampleCount})`,
+      );
+    }
+    lines.push('- Une corrélation statistique ne prouve pas une relation de cause à effet.');
+  }
+  lines.push('');
   lines.push('États et durées');
   if (stateSummaries.length === 0) {
     lines.push('- Aucun état mesurable.');
@@ -1890,6 +2054,8 @@ export function buildInterpretation(
     matches,
     analogSummaries,
     analogImpacts,
+    analogCorrelations,
+    simultaneousGroups,
     stateSummaries,
     latencies,
     gpsStops,

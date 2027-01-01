@@ -306,6 +306,8 @@ describe('buildPdfReport', () => {
       matches: [],
       analogSummaries: [],
       analogImpacts: [],
+      analogCorrelations: [],
+      simultaneousGroups: [],
       stateSummaries: [],
       latencies: [],
       gpsStops: [],

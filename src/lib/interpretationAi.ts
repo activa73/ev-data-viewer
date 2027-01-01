@@ -187,6 +187,28 @@ export function buildAiInterpretationMessages(
     }
   }
 
+  if (result.analogCorrelations.length > 0) {
+    lines.push('');
+    lines.push('CORRÉLATIONS ENTRE PARAMÈTRES ANALOGIQUES (statistiques, pas causalité)');
+    for (const correlation of result.analogCorrelations.slice(0, 15)) {
+      lines.push(
+        `- ${clip(correlation.labelA, 70)} ↔ ${clip(correlation.labelB, 70)} : r=${correlation.coefficient.toFixed(2)} (n=${correlation.sampleCount})`,
+      );
+    }
+  }
+  if (result.simultaneousGroups.length > 0) {
+    lines.push('');
+    lines.push('CHANGEMENTS SIMULTANÉS ENTRE PARAMÈTRES');
+    for (const group of result.simultaneousGroups.slice(0, 15)) {
+      const details = group
+        .map(
+          (transition) =>
+            `${transition.parameterDid} ${clip(transition.parameterName, 50)} ${clip(transition.from, 14)}→${clip(transition.to, 14)}`,
+        )
+        .join(' ; ');
+      lines.push(`- ${formatClock(group[0].timeSec)} : ${details}`);
+    }
+  }
   lines.push('');
   lines.push('INDICES PRIORITAIRES POUR L’ANALYSE');
   const transitionCounts = new Map<string, number>();
@@ -227,6 +249,16 @@ export function buildAiInterpretationMessages(
   const unmatchedActions = result.actions.filter(
     (action) => !action.negated && !matchByAction.has(action),
   );
+  if (result.analogCorrelations.length > 0) {
+    lines.push(
+      `- Corrélations entre paramètres à exploiter : ${result.analogCorrelations.length} (voir section dédiée ; ne pas confondre corrélation et causalité).`,
+    );
+  }
+  if (result.simultaneousGroups.length > 0) {
+    lines.push(
+      `- Groupes de changements simultanés : ${result.simultaneousGroups.length}.`,
+    );
+  }
   if (unmatchedActions.length > 0) {
     lines.push(
       `- Annonces sans association retenue : ${unmatchedActions.length} — ${unmatchedActions
@@ -259,7 +291,8 @@ export function buildAiInterpretationMessages(
     '- Chaque affirmation importante doit citer un horodatage exact (mm:ss.mmm) et, si utile, l’ECU/DID et les valeurs avant/après.',
     '- Distingue explicitement les faits observés [FAIT], les interprétations [INTERPRÉTATION] et les hypothèses [HYPOTHÈSE].',
     '- Relie les annonces du conducteur aux réactions des calculateurs, aux variations analogiques, aux états, aux latences et au contexte GPS (arrêt/roulage).',
-    '- Analyse aussi les paramètres qui réagissent ensemble, les annonces sans effet, les changements non annoncés et les associations ambiguës.',
+    '- Analyse aussi les paramètres qui réagissent ensemble, les corrélations entre courbes analogiques, les changements simultanés, les annonces sans effet, les changements non annoncés et les associations ambiguës.',
+    '- Distingue toujours corrélation statistique et causalité ; propose des hypothèses causales seulement si les faits les soutiennent.',
     '- Classe les hypothèses par plausibilité (forte/moyenne/faible) et propose pour chacune un moyen simple de la vérifier.',
     '- Ne recopie pas la synthèse déterministe ; apporte une vraie valeur d’analyse et de diagnostic.',
     '- Si les preuves sont insuffisantes, dis-le clairement.',

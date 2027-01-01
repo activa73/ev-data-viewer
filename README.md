@@ -354,9 +354,10 @@ Le bouton **Outils** de l’en-tête regroupe cinq sections, dans cet ordre :
   à la demande puis mis en cache par le navigateur).
 - Le modèle reçoit uniquement les faits calculés localement (véhicule,
   paramètres, actions du transcript, associations, transitions, statistiques et
-  impacts analogiques, latences, GPS, contrôles de cohérence) et produit une
-  analyse causale structurée en français (résumé exécutif, chronologie, relations
-  entre paramètres, anomalies, conclusion et limites).
+  impacts analogiques, corrélations entre paramètres, changements simultanés,
+  latences, GPS, contrôles de cohérence) et produit une analyse causale
+  structurée en français (résumé exécutif, chronologie, relations entre
+  paramètres, anomalies, hypothèses classées, conclusion et limites).
 - La section **Analyse IA locale** est insérée dans le rapport d'interprétation
   éditable, exportable en `.txt` et reprise dans le rapport PDF. En cas d'échec
   du modèle, le rapport déterministe reste affiché.

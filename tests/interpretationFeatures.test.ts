@@ -409,3 +409,48 @@ describe('analyse enrichie — lexique et corrélations', () => {
     expect(result.narrative).toContain('changements simultanés');
   });
 });
+
+
+describe('corrélations entre paramètres', () => {
+  it('mesure les corrélations analogiques et les expose au rapport et au prompt IA', async () => {
+    const rows: SeriesRow[] = [];
+    for (let index = 0; index < 12; index++) {
+      rows.push(
+        row(index * 2, index * 1000, String(index), {
+          did: '0700',
+          parameterKey: '0xDA/0700',
+          parameterName: 'Température batterie (°C)',
+        }),
+      );
+      rows.push(
+        row(index * 2 + 1, index * 1000, String(index * 2 + 10), {
+          did: '0701',
+          parameterKey: '0xDA/0701',
+          parameterName: 'Température cellule (°C)',
+        }),
+      );
+    }
+    const series = makeSeries(
+      rows,
+      [
+        parameter('0xDA/0700', '0700', 'Température batterie (°C)'),
+        parameter('0xDA/0701', '0701', 'Température cellule (°C)'),
+      ],
+      rows[rows.length - 1].timestampMs + 1000,
+    );
+    const result = buildInterpretation(series, [], {
+      units: { '0xDA/0700': '°C', '0xDA/0701': '°C' },
+    });
+    expect(result.analogCorrelations.length).toBeGreaterThan(0);
+    const correlation = result.analogCorrelations[0];
+    expect(correlation.coefficient).toBeGreaterThan(0.95);
+    expect([correlation.keyA, correlation.keyB].sort()).toEqual(['0xDA/0700', '0xDA/0701']);
+    expect(result.text).toContain('Corrélations entre paramètres (courbes analogiques)');
+    expect(result.text).toContain('r = +1,00');
+    expect(result.narrative).toContain('corrélation(s)');
+    const { buildAiInterpretationMessages } = await import('../src/lib/interpretationAi');
+    const messages = buildAiInterpretationMessages(series, [], result);
+    expect(messages[1].content).toContain('CORRÉLATIONS ENTRE PARAMÈTRES ANALOGIQUES');
+    expect(messages[1].content).toContain('Température batterie');
+  });
+});
