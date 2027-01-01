@@ -298,7 +298,9 @@ Le bouton **Outils** de l’en-tête regroupe quatre sections, dans cet ordre :
   importer).
 - **Générateur de fichier** : choix d’un fichier primaire (type `pids-29bit.csv`),
   affichage plein écran dans un tableau filtrable colonne par colonne (filtres
-  type Excel), largeurs de colonnes ajustées automatiquement et redimensionnables
+  type Excel), boutons de préfiltre par ECU devant la recherche (`Tous` + un
+  bouton par valeur de la colonne `ecu`), largeurs de colonnes ajustées
+  automatiquement et redimensionnables
   (poignée sur le bord droit de chaque en-tête), colonnes réordonnables par
   glisser-déposer, masquage d’une colonne par clic droit sur son en-tête (avec
   option pour tout réafficher), cellules éditables en cliquant dedans, puis export des seules

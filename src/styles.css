@@ -2481,6 +2481,22 @@ select {
   z-index: 410;
 }
 
+.inputgen-ecu-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+
+.inputgen-ecu-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .inputgen-context-menu {
   position: fixed;
   z-index: 430;
