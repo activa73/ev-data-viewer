@@ -479,12 +479,15 @@ export class App {
               <span class="settings-hint">Réglage global repris par la section Transcription de la capture continue.</span>
             </section>
             <section class="settings-section">
-              <h4>Unités</h4>
+              <h4>Interprétation</h4>
               <div class="settings-field settings-field-wide">
                 <span class="settings-label">Dictionnaire d’objets pour l’interprétation</span>
                 <textarea class="settings-textarea" data-object-dictionary rows="4" spellcheck="false" placeholder="warning, clignotant = feux de détresse&#10;clim, climatisation = compresseur"></textarea>
                 <span class="settings-hint">Une entrée par ligne : termes entendus dans le transcript = mots-clés attendus dans le libellé du paramètre OBD (séparés par des virgules). Complète le dictionnaire intégré.</span>
               </div>
+            </section>
+            <section class="settings-section">
+              <h4>Unités</h4>
               <div class="settings-field settings-field-wide">
                 <span class="settings-label">Bibliothèque de formules et unités</span>
                 <div class="ecu-file-row">

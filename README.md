@@ -289,12 +289,13 @@ restent fixes.
 
 ### Panneau Outils
 
-Le bouton **Outils** de l’en-tête regroupe trois sections :
+Le bouton **Outils** de l’en-tête regroupe quatre sections, dans cet ordre :
 
 - **Transcription** : qualité du modèle Whisper (Rapide/Équilibré/Précis), réglage
   global repris par la section Transcription de la capture continue.
-- **Unités** : dictionnaire d’objets pour l’interprétation et bibliothèque de
-  formules et unités (ouvrir/modifier, exporter, importer).
+- **Interprétation** : dictionnaire d’objets pour l’interprétation.
+- **Unités** : bibliothèque de formules et unités (ouvrir/modifier, exporter,
+  importer).
 - **Générateur de fichier** : choix d’un fichier primaire (type `pids-29bit.csv`),
   affichage plein écran dans un tableau filtrable colonne par colonne (filtres
   type Excel), largeurs de colonnes ajustées automatiquement et redimensionnables
