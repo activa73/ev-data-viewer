@@ -300,7 +300,8 @@ Le bouton **Outils** de l’en-tête regroupe quatre sections, dans cet ordre :
   affichage plein écran dans un tableau filtrable colonne par colonne (filtres
   type Excel), largeurs de colonnes ajustées automatiquement et redimensionnables
   (poignée sur le bord droit de chaque en-tête), colonnes réordonnables par
-  glisser-déposer, cellules éditables en cliquant dedans, puis export des seules
+  glisser-déposer, masquage d’une colonne par clic droit sur son en-tête (avec
+  option pour tout réafficher), cellules éditables en cliquant dedans, puis export des seules
   lignes filtrées au même format que le fichier primaire (même en-tête, ordre des
   colonnes, séparateur, fins de ligne et BOM — l’ordre d’affichage et les largeurs
   ne modifient pas l’export). Le bouton d’export propose l’emplacement

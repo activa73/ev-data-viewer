@@ -41,6 +41,9 @@ export class InputGenerator {
   private readonly popoverSearch: HTMLInputElement;
   private readonly popoverSelectAll: HTMLInputElement;
   private readonly popoverList: HTMLElement;
+  private readonly contextMenu: HTMLElement;
+  private readonly hideColumnBtn: HTMLButtonElement;
+  private readonly showColumnsBtn: HTMLButtonElement;
 
   private tableData: InputTable | null = null;
   private filters = new Map<number, Set<string>>();
@@ -49,6 +52,8 @@ export class InputGenerator {
   private columnWidths: number[] = [];
   private dragColumn: number | null = null;
   private resizeState: { column: number; startX: number; startWidth: number } | null = null;
+  private contextColumn: number | null = null;
+  private hiddenColumns = new Map<number, number>();
 
   constructor(private readonly callbacks: InputGeneratorCallbacks) {
     this.overlay = document.createElement('div');
@@ -62,7 +67,7 @@ export class InputGenerator {
         <div class="library-toolbar">
           <div class="library-toolbar-info">
             <span data-inputgen-summary></span>
-            <span class="csp-hint">Filtrez chaque colonne avec ▾, cliquez dans une cellule pour la modifier, puis exportez uniquement les lignes filtrées au même format que le fichier primaire.</span>
+            <span class="csp-hint">Filtrez chaque colonne avec ▾, cliquez dans une cellule pour la modifier, clic droit sur un en-tête pour masquer une colonne, puis exportez uniquement les lignes filtrées au même format que le fichier primaire.</span>
           </div>
           <div class="library-search">
             <input type="search" data-inputgen-search placeholder="Rechercher dans les lignes…" aria-label="Rechercher dans les lignes" />
@@ -117,6 +122,18 @@ export class InputGenerator {
       </div>
     `;
     document.body.appendChild(this.popover);
+
+    this.contextMenu = document.createElement('div');
+    this.contextMenu.className = 'inputgen-context-menu hidden';
+    this.contextMenu.dataset.inputgenContextMenu = '';
+    this.contextMenu.innerHTML = `
+      <button type="button" data-inputgen-hide-column>Masquer la colonne</button>
+      <button type="button" data-inputgen-show-columns>Afficher toutes les colonnes masquées</button>
+    `;
+    document.body.appendChild(this.contextMenu);
+    this.hideColumnBtn = query(this.contextMenu, '[data-inputgen-hide-column]');
+    this.showColumnsBtn = query(this.contextMenu, '[data-inputgen-show-columns]');
+
     this.popoverTitle = query(this.popover, '[data-inputgen-popover-title]');
     this.popoverSearchWrap = query(this.popover, '[data-inputgen-popover-search-wrap]');
     this.popoverSearch = query(this.popover, '[data-inputgen-popover-search]');
@@ -138,6 +155,8 @@ export class InputGenerator {
       this.filters = new Map();
       this.visibleColumns = table.header.map((_, index) => index);
       this.columnWidths = this.computeColumnWidths(table);
+      this.hiddenColumns = new Map();
+      this.closeContextMenu();
       this.closeFilterPopover();
       const search = this.overlay.querySelector<HTMLInputElement>('[data-inputgen-search]');
       if (search) search.value = '';
@@ -180,6 +199,38 @@ export class InputGenerator {
       }
     });
 
+    this.headEl.addEventListener('contextmenu', (event) => {
+      const th = (event.target as HTMLElement).closest<HTMLElement>('th[data-gen-col]');
+      if (!th) return;
+      const column = Number(th.dataset.genCol);
+      if (!Number.isInteger(column)) return;
+      event.preventDefault();
+      this.closeFilterPopover();
+      this.contextColumn = column;
+      this.hideColumnBtn.disabled = this.visibleColumns.length <= 1;
+      this.showColumnsBtn.classList.toggle('hidden', this.hiddenColumns.size === 0);
+      this.contextMenu.classList.remove('hidden');
+      const menuRect = this.contextMenu.getBoundingClientRect();
+      const left = Math.min(event.clientX, window.innerWidth - menuRect.width - 8);
+      const top = Math.min(event.clientY, window.innerHeight - menuRect.height - 8);
+      this.contextMenu.style.left = `${Math.max(8, left)}px`;
+      this.contextMenu.style.top = `${Math.max(8, top)}px`;
+    });
+    this.contextMenu.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-inputgen-hide-column]')) {
+        this.hideContextColumn();
+        return;
+      }
+      if (target.closest('[data-inputgen-show-columns]')) {
+        this.showHiddenColumns();
+      }
+    });
+    document.addEventListener('pointerdown', (event) => {
+      const target = event.target as HTMLElement | null;
+      if (!target || this.contextMenu.classList.contains('hidden')) return;
+      if (!target.closest('[data-inputgen-context-menu]')) this.closeContextMenu();
+    });
     this.headEl.addEventListener('pointerdown', (event) => {
       const handle = (event.target as HTMLElement).closest<HTMLElement>('.inputgen-col-resize');
       if (!handle) return;
@@ -326,7 +377,8 @@ export class InputGenerator {
         if (event.key !== 'Escape' || this.overlay.classList.contains('hidden')) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        if (this.filterColumn != null) this.closeFilterPopover();
+        if (!this.contextMenu.classList.contains('hidden')) this.closeContextMenu();
+        else if (this.filterColumn != null) this.closeFilterPopover();
         else this.close();
       },
       true,
@@ -335,7 +387,50 @@ export class InputGenerator {
 
   close(): void {
     this.closeFilterPopover();
+    this.closeContextMenu();
     this.overlay.classList.add('hidden');
+  }
+
+  private closeContextMenu(): void {
+    this.contextColumn = null;
+    this.contextMenu.classList.add('hidden');
+  }
+
+  private hideContextColumn(): void {
+    const column = this.contextColumn;
+    this.closeContextMenu();
+    if (column == null) return;
+    if (this.visibleColumns.length <= 1) {
+      this.callbacks.onToast('Impossible de masquer la dernière colonne visible.', 'info');
+      return;
+    }
+    const position = this.visibleColumns.indexOf(column);
+    if (position < 0) return;
+    this.visibleColumns.splice(position, 1);
+    this.hiddenColumns.set(column, position);
+    if (this.tableData) {
+      this.renderHead(this.tableData);
+      this.renderTable();
+    }
+  }
+
+  private showHiddenColumns(): void {
+    this.closeContextMenu();
+    if (this.hiddenColumns.size === 0) return;
+    const hidden = [...this.hiddenColumns.entries()].sort((a, b) => a[1] - b[1]);
+    for (const [column, position] of hidden) {
+      if (this.visibleColumns.includes(column)) continue;
+      this.visibleColumns.splice(
+        Math.min(Math.max(0, position), this.visibleColumns.length),
+        0,
+        column,
+      );
+    }
+    this.hiddenColumns.clear();
+    if (this.tableData) {
+      this.renderHead(this.tableData);
+      this.renderTable();
+    }
   }
 
   private filteredEntries(): Array<{ row: string[]; index: number }> {
