@@ -50,3 +50,32 @@ export function dragHasFiles(dataTransfer: DragDataTransferLike | null | undefin
   }
   return false;
 }
+
+export interface FileLike {
+  name: string;
+  type: string;
+}
+
+export function isCsvCandidate(file: FileLike): boolean {
+  return /\.csv$/i.test(file.name) || file.type.includes('csv');
+}
+
+export function isJsonCandidate(file: FileLike): boolean {
+  return /\.json$/i.test(file.name) || file.type === 'application/json' || file.type.endsWith('+json');
+}
+
+export function isCspCandidate(file: FileLike): boolean {
+  return /\.csp$/i.test(file.name);
+}
+
+export function isPidsCsvCandidate(file: FileLike): boolean {
+  return /\.csv$/i.test(file.name) || file.type === 'text/csv';
+}
+
+export function isTranscriptCandidate(file: FileLike): boolean {
+  return /\.txt$/i.test(file.name) && !/\.csv\.txt$/i.test(file.name);
+}
+
+export function isGpxCandidate(file: FileLike): boolean {
+  return /\.gpx$/i.test(file.name) || file.type === 'application/gpx+xml';
+}

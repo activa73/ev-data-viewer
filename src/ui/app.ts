@@ -1,5 +1,13 @@
 import { AudioPlayer } from '../audio/audioPlayer';
-import { detectCsvKind, dragHasFiles, isAudioFileName } from '../lib/detect';
+import {
+  detectCsvKind,
+  dragHasFiles,
+  isAudioFileName,
+  isCsvCandidate,
+  isGpxCandidate,
+  isJsonCandidate,
+  isTranscriptCandidate,
+} from '../lib/detect';
 import { formatFileSize, formatOffsetMs } from '../lib/format';
 import { parseGpx } from '../lib/gpx';
 import { isInterpretationReport } from '../lib/interpretation';
@@ -39,22 +47,6 @@ const DEMO_FILES: Array<{ name: string; type: string }> = [
   { name: '20261229-175116_OBDCaptureSeries.csv', type: 'text/csv' },
   { name: '20261229-175116_OBDCaptureSeries.m4a', type: 'audio/mp4' },
 ];
-
-function isCsvCandidate(file: File): boolean {
-  return /\.csv$/i.test(file.name) || file.type.includes('csv');
-}
-
-function isJsonCandidate(file: File): boolean {
-  return /\.json$/i.test(file.name) || file.type === 'application/json' || file.type.endsWith('+json');
-}
-
-function isTranscriptCandidate(file: File): boolean {
-  return /\.txt$/i.test(file.name) && !/\.csv\.txt$/i.test(file.name);
-}
-
-function isGpxCandidate(file: File): boolean {
-  return /\.gpx$/i.test(file.name) || file.type === 'application/gpx+xml';
-}
 
 function describeReadError(error: unknown): string {
   const name =

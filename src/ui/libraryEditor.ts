@@ -9,16 +9,9 @@ import {
   type FormulaLibraryEntry,
 } from '../lib/formulaLibrary';
 import { saveTextWithPicker } from '../lib/fileSave';
+import { isCspCandidate, isPidsCsvCandidate } from '../lib/detect';
 import { isEcuDidKey } from '../lib/libraryKeys';
 import { query } from './dom';
-
-function isCspCandidate(file: File): boolean {
-  return /\.csp$/i.test(file.name);
-}
-
-function isPidsCsvCandidate(file: File): boolean {
-  return /\.csv$/i.test(file.name) || file.type === 'text/csv';
-}
 
 type ToastKind = 'info' | 'success' | 'error';
 
