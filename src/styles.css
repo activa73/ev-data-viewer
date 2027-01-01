@@ -2385,6 +2385,10 @@ select {
   backdrop-filter: blur(2px);
 }
 
+.settings-dialog.tools-dialog {
+  width: min(620px, 100%);
+}
+
 .settings-dialog {
   width: min(760px, 100%);
   max-height: calc(100vh - 32px);

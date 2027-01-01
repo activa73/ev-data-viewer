@@ -236,6 +236,7 @@ export class App {
   private readonly fileInput: HTMLInputElement;
   private readonly defaultAccept: string;
   private readonly settingsOverlay: HTMLElement;
+  private readonly toolsOverlay: HTMLElement;
   private readonly helpOverlay: HTMLElement;
   private readonly cspOverlay: HTMLElement;
   private readonly cspTableBody: HTMLElement;
@@ -325,7 +326,7 @@ export class App {
         </div>
         <div class="header-actions">
           <button type="button" class="btn" data-action="demo" title="Charger les fichiers d'exemple inclus">Exemple</button>
-          <button type="button" class="btn" data-action="open-library" title="Ouvrir et modifier les formules et unités">Formules &amp; unités</button>
+          <button type="button" class="btn" data-action="tools" title="Formules, unités et dictionnaire d’objets">Outils</button>
           <button type="button" class="btn" data-action="settings" title="Paramètres du véhicule et des calculateurs">Paramètres</button>
           <button type="button" class="btn primary" data-action="import">${ICONS.upload}<span>Importer</span></button>
           <button type="button" class="btn icon-only" data-action="help" title="Aide et raccourcis clavier" aria-label="Aide et raccourcis clavier">?</button>
@@ -420,21 +421,6 @@ export class App {
               <label class="settings-field">Nom du dongle OBD2
                 <input type="text" data-setting="dongle" placeholder="Vgate vLinker MC" autocomplete="off" />
               </label>
-              <div class="settings-field settings-field-wide">
-                <span class="settings-label">Dictionnaire d’objets pour l’interprétation</span>
-                <textarea class="settings-textarea" data-object-dictionary rows="3" spellcheck="false" placeholder="warning, clignotant = feux de détresse&#10;clim, climatisation = compresseur"></textarea>
-                <span class="settings-hint">Une entrée par ligne : termes entendus dans le transcript = mots-clés attendus dans le libellé du paramètre OBD (séparés par des virgules). Complète le dictionnaire intégré.</span>
-              </div>
-              <div class="settings-field settings-field-wide">
-                <span class="settings-label">Bibliothèque de formules et unités</span>
-                <div class="ecu-file-row">
-                  <input type="file" hidden accept=".json,.csp,.csv,application/json,text/csv" data-library-input />
-                  <button type="button" class="btn small" data-action="open-library">Ouvrir et modifier</button>
-                  <button type="button" class="btn small" data-action="export-library">Exporter la bibliothèque</button>
-                  <button type="button" class="btn small" data-action="import-library">Importer une bibliothèque (.json, .csp ou .csv)</button>
-                </div>
-                <span class="settings-hint">Ouvrez la bibliothèque pour consulter et modifier en direct les formules et unités associées aux couples ECU/DID. Un fichier Car Scanner (.csp) ou une liste de PID CSV (type pids-29bit.csv) ouvre un tableau permettant de choisir les formules et unités à exporter vers la bibliothèque.</span>
-              </div>
               <div class="settings-actions">
                 <span class="settings-saved" data-settings-saved>Enregistré localement</span>
                 <button type="button" class="btn small primary" data-action="close-settings">Fermer</button>
@@ -461,6 +447,37 @@ export class App {
                 </table>
               </div>
               <div class="settings-hint" data-ecu-count></div>
+            </section>
+          </div>
+        </div>
+      </div>
+      <div class="settings-overlay tools-overlay hidden" data-tools-overlay>
+        <div class="settings-dialog tools-dialog" role="dialog" aria-modal="true" aria-labelledby="tools-title">
+          <div class="panel-head settings-head">
+            <h3 id="tools-title">Outils</h3>
+            <button type="button" class="btn small icon-btn" data-action="close-tools" title="Fermer" aria-label="Fermer">${ICONS.close}</button>
+          </div>
+          <div class="settings-body">
+            <section class="settings-section">
+              <h4>Formules, unités et dictionnaire</h4>
+              <div class="settings-field settings-field-wide">
+                <span class="settings-label">Dictionnaire d’objets pour l’interprétation</span>
+                <textarea class="settings-textarea" data-object-dictionary rows="4" spellcheck="false" placeholder="warning, clignotant = feux de détresse&#10;clim, climatisation = compresseur"></textarea>
+                <span class="settings-hint">Une entrée par ligne : termes entendus dans le transcript = mots-clés attendus dans le libellé du paramètre OBD (séparés par des virgules). Complète le dictionnaire intégré.</span>
+              </div>
+              <div class="settings-field settings-field-wide">
+                <span class="settings-label">Bibliothèque de formules et unités</span>
+                <div class="ecu-file-row">
+                  <input type="file" hidden accept=".json,.csp,.csv,application/json,text/csv" data-library-input />
+                  <button type="button" class="btn small" data-action="open-library">Ouvrir et modifier</button>
+                  <button type="button" class="btn small" data-action="export-library">Exporter la bibliothèque</button>
+                  <button type="button" class="btn small" data-action="import-library">Importer une bibliothèque (.json, .csp ou .csv)</button>
+                </div>
+                <span class="settings-hint">Ouvrez la bibliothèque pour consulter et modifier en direct les formules et unités associées aux couples ECU/DID. Un fichier Car Scanner (.csp) ou une liste de PID CSV (type pids-29bit.csv) ouvre un tableau permettant de choisir les formules et unités à exporter vers la bibliothèque.</span>
+              </div>
+              <div class="settings-actions">
+                <button type="button" class="btn small primary" data-action="close-tools">Fermer</button>
+              </div>
             </section>
           </div>
         </div>
@@ -628,7 +645,7 @@ export class App {
             </table>
           </div>
           <div class="modal-actions library-actions">
-            <span class="csp-foot-note">Les modifications sont appliquées en direct aux captures ouvertes et conservées localement. Utilisez « Exporter la bibliothèque » dans les paramètres pour sauvegarder un fichier JSON.</span>
+            <span class="csp-foot-note">Les modifications sont appliquées en direct aux captures ouvertes et conservées localement. Utilisez « Exporter la bibliothèque » dans Outils pour sauvegarder un fichier JSON.</span>
             <button type="button" class="btn small primary" data-action="close-library">Fermer</button>
           </div>
         </div>
@@ -664,6 +681,7 @@ export class App {
     this.fileInput = query(root, '[data-file-input]');
     this.defaultAccept = this.fileInput.accept;
     this.settingsOverlay = query(root, '[data-settings-overlay]');
+    this.toolsOverlay = query(root, '[data-tools-overlay]');
     this.helpOverlay = query(root, '[data-help-overlay]');
     this.cspOverlay = query(root, '[data-csp-overlay]');
     this.cspTableBody = query(root, '[data-csp-tbody]');
@@ -733,6 +751,12 @@ export class App {
         case 'settings':
           this.openSettings();
           break;
+        case 'tools':
+          this.openTools();
+          break;
+        case 'close-tools':
+          this.closeTools();
+          break;
         case 'help':
           this.openHelp();
           break;
@@ -786,6 +810,15 @@ export class App {
 
     this.settingsOverlay.addEventListener('click', (event) => {
       if (event.target === this.settingsOverlay) this.closeSettings();
+    });
+    this.toolsOverlay.addEventListener('click', (event) => {
+      if (event.target === this.toolsOverlay) this.closeTools();
+    });
+    this.toolsOverlay.addEventListener('input', (event) => {
+      const input = event.target;
+      if (input instanceof HTMLTextAreaElement && input.dataset.objectDictionary != null) {
+        saveCustomObjectDictionaryText(input.value);
+      }
     });
     this.helpOverlay.addEventListener('click', (event) => {
       if (event.target === this.helpOverlay) this.closeHelp();
@@ -1058,10 +1091,15 @@ export class App {
         this.closeHelp();
         return;
       }
+      if (event.key === 'Escape' && !this.toolsOverlay.classList.contains('hidden')) {
+        this.closeTools();
+        return;
+      }
       if (event.key !== 'Escape' || this.settingsOverlay.classList.contains('hidden')) {
         if (
           event.key === '?' &&
           this.settingsOverlay.classList.contains('hidden') &&
+          this.toolsOverlay.classList.contains('hidden') &&
           this.helpOverlay.classList.contains('hidden') &&
           this.libraryOverlay.classList.contains('hidden') &&
           this.cspOverlay.classList.contains('hidden')
@@ -1195,6 +1233,19 @@ export class App {
   private closeSettings(): void {
     this.closeEcuViewer();
     this.settingsOverlay.classList.add('hidden');
+  }
+
+  private openTools(): void {
+    const objectDictionary = this.root.querySelector<HTMLTextAreaElement>(
+      '[data-object-dictionary]',
+    );
+    if (objectDictionary) objectDictionary.value = loadObjectDictionaryText();
+    this.toolsOverlay.classList.remove('hidden');
+    objectDictionary?.focus();
+  }
+
+  private closeTools(): void {
+    this.toolsOverlay.classList.add('hidden');
   }
 
   private openHelp(): void {
